@@ -394,13 +394,13 @@ export default function SpirePage() {
               play('tap');
               commitRun(selectTarget(run, uid), run);
             }}
-            onPlayCard={(cardUid) => {
+            onPlayCard={(cardUid, targetUid) => {
               const card = run.combat?.hand.find((c) => c.uid === cardUid);
               const def = card ? CARDS[card.defId] : null;
               if (def?.type === 'attack') play('correct');
               else if (def?.type === 'power') play('whoosh');
               else play('tap');
-              const next = playCard(run, cardUid);
+              const next = playCard(run, cardUid, targetUid);
               if (next.cardsPlayed > run.cardsPlayed) {
                 recordSpireCardPlayed(next.cardsPlayed - run.cardsPlayed);
               }
