@@ -40,13 +40,15 @@ export function SeasonsStage({ params }: { params: SeasonsParams }) {
     drawStarfield(ctx, STARS, w, h, t, reducedMotion);
 
     const topPad = 56;
-    const splitX = w * 0.56;
+    const stacked = h > w * 0.92;
 
-    // ---------- Left Panel: Earth's Orbit with Fixed Tilted Axis ----------
-    const ocx = splitX * 0.5;
-    const ocy = topPad + (h - topPad) * 0.52;
-    const rx = Math.min(splitX * 0.38, (h - topPad) * 0.39);
-    const ry = rx * 0.58;
+    // ---------- Orbit Panel: Earth's Orbit with Fixed Tilted Axis ----------
+    const orbitW = stacked ? w : w * 0.56;
+    const orbitH = stacked ? (h - topPad) * 0.52 : h - topPad;
+    const ocx = orbitW * 0.5;
+    const ocy = topPad + orbitH * 0.52;
+    const rx = Math.min(orbitW * 0.32, orbitH * 0.38);
+    const ry = rx * 0.56;
 
     // Orbit ring
     ctx.strokeStyle = 'rgba(129,140,248,0.35)';
@@ -68,12 +70,12 @@ export function SeasonsStage({ params }: { params: SeasonsParams }) {
       { deg: 0, text: 'MAR' },
     ];
     ctx.font = '600 10px ui-monospace, monospace';
-    ctx.fillStyle = 'rgba(148,163,184,0.72)';
+    ctx.fillStyle = 'rgba(148,163,184,0.78)';
     ctx.textAlign = 'center';
     for (const lb of labels) {
       const a = radOf(lb.deg);
-      const lx = ocx + Math.cos(a) * (rx + 18);
-      const ly = ocy + Math.sin(a) * (ry + 14);
+      const lx = ocx + Math.cos(a) * (rx + 28);
+      const ly = ocy + Math.sin(a) * (ry + 16);
       ctx.fillText(lb.text, lx, ly + 3);
     }
 
@@ -137,10 +139,10 @@ export function SeasonsStage({ params }: { params: SeasonsParams }) {
     ctx.fillText('N', ax * 1.22, ay * 1.22 + 3);
     ctx.restore();
 
-    // ---------- Right Panel: Close-Up Sunlight Beam Angle at Observer Latitude ----------
-    const panelX = splitX + 6;
-    const panelW = w - panelX - 12;
-    const panelY = topPad + 8;
+    // ---------- Sunlight Beam Panel: Close-Up Angle at Observer Latitude ----------
+    const panelX = stacked ? 14 : orbitW + 6;
+    const panelW = stacked ? w - 28 : w - panelX - 12;
+    const panelY = stacked ? topPad + orbitH + 6 : topPad + 8;
     const panelH = h - panelY - 14;
 
     ctx.fillStyle = 'rgba(15,23,42,0.72)';

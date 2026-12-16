@@ -59,7 +59,7 @@ export function MoonPhaseStage({ params }: { params: MoonEclipseParams }) {
     ctx.fillStyle = 'rgba(253,230,138,0.75)';
     ctx.font = '600 10px ui-sans-serif, system-ui';
     ctx.textAlign = 'right';
-    ctx.fillText('SUNLIGHT →', w - 8, topPad + 12);
+    ctx.fillText('← SUNLIGHT', w - 8, topPad + 12);
 
     // ---------- Main Left/Center: Top-Down Earth-Moon Orbit ----------
     const cx = w * 0.4;

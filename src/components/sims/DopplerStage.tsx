@@ -40,15 +40,18 @@ export function DopplerStage({ params }: { params: DopplerParams }) {
     drawStarfield(ctx, STARS, w, h * 0.56, t, reducedMotion);
 
     // ---------- Top Panel: Wavefront Emitter & Observer ----------
+    const stripH = Math.max(18, Math.min(26, h * 0.085));
+    const restY = h - stripH * 2 - 42;
+    const obsY = h - stripH - 22;
     const waveTop = 52;
-    const waveH = h * 0.42;
-    const cy = waveTop + waveH * 0.52;
+    const waveH = Math.max(h * 0.42, restY - waveTop - 20);
+    const cy = waveTop + waveH * 0.5;
     const observerX = 38;
     const sourceX = w * 0.58;
 
     // Animated wavefront rings emitted from the moving source
     const ringCount = 7;
-    const maxR = Math.min(w * 0.44, waveH * 1.15);
+    const maxR = Math.min(w * 0.44, waveH * 0.48);
     const phaseBase = reducedMotion ? 0.35 : (t * 0.55) % 1;
     // Visual compression factor scaled so Doppler stretch is unmistakable
     const driftFactor = beta * 2.1;
@@ -137,9 +140,6 @@ export function DopplerStage({ params }: { params: DopplerParams }) {
     const padR = 22;
     const pw = w - padL - padR;
     const xOfNm = (nm: number) => padL + ((nm - L_MIN) / (L_MAX - L_MIN)) * pw;
-    const stripH = Math.max(18, Math.min(26, h * 0.085));
-    const restY = h - stripH * 2 - 42;
-    const obsY = h - stripH - 22;
 
     const drawRainbow = (y: number) => {
       const stepW = pw / (L_MAX - L_MIN);
