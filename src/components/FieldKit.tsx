@@ -33,7 +33,7 @@ export function FieldKit() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `astracase-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `addysky-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     play('tap');

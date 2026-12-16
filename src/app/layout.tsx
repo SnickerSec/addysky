@@ -28,28 +28,28 @@ const monoFont = JetBrains_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'),
   title: {
-    default: 'AstraCase — Astronomy Investigations',
-    template: '%s · AstraCase',
+    default: 'AddySky — Astronomy Investigations',
+    template: '%s · AddySky',
   },
   description: 'Solve cosmic mysteries with hands-on simulations. Visual first, math second.',
   manifest: '/manifest.json',
-  applicationName: 'AstraCase',
+  applicationName: 'AddySky',
   openGraph: {
     type: 'website',
-    siteName: 'AstraCase',
-    title: 'AstraCase — Astronomy Investigations',
+    siteName: 'AddySky',
+    title: 'AddySky — Astronomy Investigations',
     description: 'Solve cosmic mysteries with hands-on orbital, spectral, and exoplanet transit simulations.',
-    images: [{ url: '/icons/icon-512.png', width: 512, height: 512, alt: 'AstraCase emblem' }],
+    images: [{ url: '/icons/icon-512.png', width: 512, height: 512, alt: 'AddySky emblem' }],
   },
   twitter: {
     card: 'summary',
-    title: 'AstraCase — Astronomy Investigations',
+    title: 'AddySky — Astronomy Investigations',
     description: 'Solve cosmic mysteries with hands-on simulations. Visual first, math second.',
     images: ['/icons/icon-512.png'],
   },
   appleWebApp: {
     capable: true,
-    title: 'AstraCase',
+    title: 'AddySky',
     statusBarStyle: 'black-translucent',
   },
   icons: {

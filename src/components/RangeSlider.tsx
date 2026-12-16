@@ -33,7 +33,7 @@ export function RangeSlider({ label, value, min, max, step, unit, onChange, form
       </div>
       <input
         type="range"
-        className="astra-range"
+        className="addysky-range"
         min={min}
         max={max}
         step={step}

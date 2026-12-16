@@ -48,7 +48,10 @@ export const MAX_SHIELDS = 2;
 export const SHIELD_COST = 50;
 export const BOOST_COST = 30;
 export const BOOST_MS = 10 * 60 * 1000;
-export const STORAGE_KEY = 'astracase.retention.v1';
+export const STORAGE_KEY = 'addysky.retention.v1';
+/** Pre-rebrand (AstraCase) identifiers, still read so existing saves and backups keep working. */
+export const LEGACY_STORAGE_KEY = 'astracase.retention.v1';
+const BACKUP_APP_NAMES: unknown[] = ['AddySky', 'AstraCase'];
 export const TIERS: LeagueTier[] = ['Protostar', 'Main Sequence', 'Blue Supergiant', 'Pulsar'];
 
 /* ----------------------------- date helpers ------------------------------ */
@@ -250,7 +253,7 @@ export function loadState(): RetentionState {
   const base = createInitialState();
   if (typeof window === 'undefined') return base;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return base;
     const parsed = JSON.parse(raw) as Partial<RetentionState>;
     return sanitizeLoadedState(parsed);
@@ -262,7 +265,7 @@ export function loadState(): RetentionState {
 export function exportStateJson(s: RetentionState): string {
   return JSON.stringify(
     {
-      app: 'AstraCase',
+      app: 'AddySky',
       version: 1,
       exportedAt: new Date().toISOString(),
       state: s,
@@ -280,12 +283,12 @@ export function importStateJson(
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     if (!parsed || typeof parsed !== 'object') return { ok: false, error: 'Backup file is not a valid JSON object.' };
     const candidate =
-      parsed.app === 'AstraCase' && parsed.state && typeof parsed.state === 'object'
+      BACKUP_APP_NAMES.includes(parsed.app) && parsed.state && typeof parsed.state === 'object'
         ? (parsed.state as Partial<RetentionState>)
         : 'completedNodeIds' in parsed || 'xp' in parsed
           ? (parsed as Partial<RetentionState>)
           : null;
-    if (!candidate) return { ok: false, error: 'This does not look like an AstraCase save backup.' };
+    if (!candidate) return { ok: false, error: 'This does not look like an AddySky save backup.' };
     const sanitized = rollover(sanitizeLoadedState(candidate, now), now);
     return { ok: true, state: sanitized };
   } catch {

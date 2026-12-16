@@ -147,11 +147,11 @@ export function HUD() {
     <>
       <header className="fixed inset-x-0 top-0 z-40 border-b border-white/5 bg-ink/95 pt-[var(--safe-top)] backdrop-blur-xl">
         <div className="mx-auto flex h-[var(--hud-h)] max-w-6xl items-center justify-between gap-1 px-2 sm:px-4">
-          <Link href="/atlas" className="hidden items-center gap-2 md:flex" aria-label="AstraCase home">
+          <Link href="/atlas" className="hidden items-center gap-2 md:flex" aria-label="AddySky home">
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-gold to-nebula text-ink">
               <Sparkles className="h-5 w-5" />
             </span>
-            <span className="font-display text-xl tracking-tight text-white">AstraCase</span>
+            <span className="font-display text-xl tracking-tight text-white">AddySky</span>
           </Link>
           <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
             {NAV.map(({ href, label, Icon }) => {

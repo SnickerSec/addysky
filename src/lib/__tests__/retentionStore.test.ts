@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   BOOST_COST,
+  LEGACY_STORAGE_KEY,
   MAX_CHARGES,
   SHIELD_COST,
+  STORAGE_KEY,
   buyBoost,
   buyShield,
   claimQuest,
@@ -12,11 +14,13 @@ import {
   exportStateJson,
   finishDailySky,
   importStateJson,
+  loadState,
   loseCharge,
   repairStreak,
   restoreCharges,
   rollover,
   sanitizeLoadedState,
+  saveState,
 } from '../retentionStore';
 
 describe('retentionStore rollover, streaks, and progression', () => {
@@ -130,5 +134,31 @@ describe('retentionStore rollover, streaks, and progression', () => {
     // Rejects invalid backups
     expect(importStateJson('not json').ok).toBe(false);
     expect(importStateJson('{"hello":"world"}').ok).toBe(false);
+  });
+});
+
+describe('AstraCase → AddySky rebrand compatibility', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('loads progress saved under the old key, then prefers the new key', () => {
+    const store = new Map([[LEGACY_STORAGE_KEY, JSON.stringify({ ...createInitialState(), xp: 120 })]]);
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => void store.set(k, v),
+      },
+    });
+    const loaded = loadState();
+    expect(loaded.xp).toBe(120);
+
+    saveState({ ...loaded, xp: 150 });
+    expect(store.has(STORAGE_KEY)).toBe(true);
+    expect(loadState().xp).toBe(150);
+  });
+
+  it('imports backups exported before the rebrand', () => {
+    const raw = JSON.stringify({ app: 'AstraCase', version: 1, state: { ...createInitialState(), xp: 120 } });
+    const res = importStateJson(raw);
+    expect(res.ok && res.state.xp).toBe(120);
   });
 });
