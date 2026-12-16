@@ -13,8 +13,11 @@ import { TransitStage } from './TransitStage';
 import { HrStage } from './HrStage';
 import { LifeStageView } from './LifeStage';
 import { DopplerStage } from './DopplerStage';
+import { SeasonsStage } from './SeasonsStage';
+import { MoonPhaseStage } from './MoonPhaseStage';
 import { describeLife, describeStar } from '@/lib/physics/stars';
 import { describeDoppler } from '@/lib/physics/doppler';
+import { describeMoonEclipse, describeSeasons } from '@/lib/physics/skyGeometry';
 import { play } from '@/lib/audio';
 import { SLIDERS, type SimParams, type SliderDef } from './sliders';
 
@@ -52,9 +55,23 @@ export function SimStage({ type, params }: { type: SimulatorType; params: SimPar
   );
   const life = useMemo(() => ({ mass: params.mass, life: params.life }), [params.mass, params.life]);
   const doppler = useMemo(() => ({ velocity: params.velocity ?? 0 }), [params.velocity]);
+  const seasons = useMemo(
+    () => ({
+      orbitAngle: params.orbitAngle ?? 90,
+      axialTilt: params.axialTilt ?? 23.5,
+      latitude: params.latitude ?? 40,
+    }),
+    [params.orbitAngle, params.axialTilt, params.latitude],
+  );
+  const moonEclipses = useMemo(
+    () => ({ moonAngle: params.moonAngle ?? 90, nodeTilt: params.nodeTilt ?? 3.5 }),
+    [params.moonAngle, params.nodeTilt],
+  );
   if (type === 'hr_diagram') return <HrStage params={hr} />;
   if (type === 'stellar_life') return <LifeStageView params={life} />;
   if (type === 'doppler_redshift') return <DopplerStage params={doppler} />;
+  if (type === 'seasons_tilt') return <SeasonsStage params={seasons} />;
+  if (type === 'moon_eclipses') return <MoonPhaseStage params={moonEclipses} />;
   if (type === 'orbital_sandbox') return <OrbitalStage params={orbital} />;
   if (type === 'stellar_spectra') return <SpectraStage params={spectra} />;
   // Remount when a target dip appears or goes away, so the light curve starts on the right scale.
@@ -67,6 +84,12 @@ export function describeOutcome(type: SimulatorType, p: SimParams): string {
   if (type === 'hr_diagram') return describeStar(p.radius, p.temperature);
   if (type === 'stellar_life') return describeLife(p.mass, p.life);
   if (type === 'doppler_redshift') return describeDoppler({ velocity: p.velocity ?? 0 });
+  if (type === 'seasons_tilt') {
+    return describeSeasons({ orbitAngle: p.orbitAngle ?? 90, axialTilt: p.axialTilt ?? 23.5, latitude: p.latitude ?? 40 });
+  }
+  if (type === 'moon_eclipses') {
+    return describeMoonEclipse({ moonAngle: p.moonAngle ?? 90, nodeTilt: p.nodeTilt ?? 3.5 });
+  }
   return describeTransit({
     planetRadius: p.planetRadius,
     starRadius: p.starRadius,

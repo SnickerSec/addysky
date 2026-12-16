@@ -32,10 +32,10 @@ export const UNITS: Unit[] = [
     blurb: 'What you see overhead, and why it changes',
     topics: [
       { title: 'Constellations and the celestial sphere', blurb: 'How the sky is mapped and why it seems to turn.', keywords: 'stars zodiac ecliptic pole polaris', reading: '2-1-the-sky-above' },
-      { title: 'Seasons', blurb: 'Why Earth’s tilt, not its distance, makes summer.', keywords: 'tilt solstice equinox axis sunlight', reading: '4-2-the-seasons' },
-      { title: 'Moon phases', blurb: 'Why the Moon’s shape changes over a month.', keywords: 'lunar crescent gibbous full new quarter', reading: '4-5-phases-and-motions-of-the-moon' },
+      { title: 'Seasons', blurb: 'Why Earth’s tilt, not its distance, makes summer.', keywords: 'tilt solstice equinox axis sunlight', reading: '4-2-the-seasons', nodeId: '6.1' },
+      { title: 'Moon phases', blurb: 'Why the Moon’s shape changes over a month.', keywords: 'lunar crescent gibbous full new quarter', reading: '4-5-phases-and-motions-of-the-moon', nodeId: '6.2' },
       { title: 'Tides', blurb: 'How the Moon’s gravity moves the oceans.', keywords: 'lunar ocean spring neap', reading: '4-6-ocean-tides-and-the-moon' },
-      { title: 'Eclipses', blurb: 'When the Sun, Earth and Moon line up.', keywords: 'solar lunar umbra penumbra shadow corona', reading: '4-7-eclipses-of-the-sun-and-moon' },
+      { title: 'Eclipses', blurb: 'When the Sun, Earth and Moon line up.', keywords: 'solar lunar umbra penumbra shadow corona', reading: '4-7-eclipses-of-the-sun-and-moon', nodeId: '6.3' },
     ],
   },
   {

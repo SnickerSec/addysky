@@ -79,7 +79,7 @@ export function computeObservatorySummary(state: RetentionState, spireCareer: Sp
   const masteredCount = CURRICULUM.filter((n) => isMastered(state.completedModes[n.id])).length;
   const overallPct = totalNodes > 0 ? Math.round((solvedCount / totalNodes) * 100) : 0;
 
-  const caseNumbers: CaseNumber[] = [1, 2, 3, 4, 5];
+  const caseNumbers: CaseNumber[] = [1, 2, 3, 4, 5, 6];
   const cases: CaseProgressItem[] = caseNumbers.map((caseNumber) => {
     const nodes = CURRICULUM.filter((n) => n.caseNumber === caseNumber);
     const solved = nodes.filter((n) => solvedSet.has(n.id)).length;
@@ -155,7 +155,7 @@ export function computeObservatorySummary(state: RetentionState, spireCareer: Sp
     {
       id: 'grand_atlas',
       name: 'Grand Atlas',
-      description: `Solve all ${totalNodes} investigations across all 5 Cases.`,
+      description: `Solve all ${totalNodes} investigations across all ${caseNumbers.length} Cases.`,
       earned: solvedCount >= totalNodes,
       progressText: `${solvedCount}/${totalNodes}`,
       tone: 'gold',

@@ -45,6 +45,8 @@ interface Props {
   playable?: boolean;
   selected?: boolean;
   compact?: boolean;
+  /** On phones, lay the card out as a full-width row (used when choosing between a few cards). */
+  row?: boolean;
   /** Optional live combat context to preview dynamically modified damage/block numbers. */
   playerStatuses?: Statuses;
   playerBlock?: number;
@@ -106,6 +108,7 @@ export function SpireCard({
   playable = true,
   selected = false,
   compact = false,
+  row = false,
   playerStatuses,
   playerBlock,
   targetStatuses,
@@ -123,6 +126,8 @@ export function SpireCard({
   const cost = cardCost(def, card.upgraded);
   const eff = card.upgraded ? def.upgraded : def.base;
   const style = TYPE_STYLE[def.type];
+  // Cards in the hand shrink on phones so about three fit side by side.
+  const inHand = !compact;
 
   let liveDmg: number | undefined;
   let liveBlock: number | undefined;
@@ -175,7 +180,11 @@ export function SpireCard({
       title={disabledReason ?? def.flavor}
       style={cardStyle}
       className={`group spire-card-sheen relative flex select-none flex-col justify-between overflow-hidden rounded-2xl border bg-gradient-to-b text-left transition-[transform,box-shadow,border-color,opacity,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${style.border} ${style.bg} ${
-        compact ? 'min-h-[158px] w-full p-2.5' : 'min-h-[192px] w-[148px] shrink-0 p-3 sm:w-[162px]'
+        row
+          ? 'min-h-[158px] w-full p-2.5 max-sm:min-h-[72px] max-sm:flex-row max-sm:items-center max-sm:gap-3'
+          : compact
+            ? 'min-h-[158px] w-full p-2.5'
+            : 'h-full min-h-[192px] w-[162px] shrink-0 p-3 max-md:min-h-[128px] max-md:w-[104px] max-md:rounded-xl max-md:p-1.5'
       } ${motionState === 'idle' ? 'spire-card-rest' : ''} ${motionClass} ${
         selected
           ? 'spire-card-selected z-30 ring-2 ring-gold shadow-[0_14px_34px_rgba(251,191,36,0.38)]'
@@ -199,7 +208,11 @@ export function SpireCard({
       )}
 
       {/* Top row: Energy orb + Name */}
-      <div className="relative z-10 flex items-start justify-between gap-1.5">
+      <div
+        className={`relative z-10 flex items-start justify-between gap-1.5 ${
+          inHand ? 'max-md:flex-wrap max-md:items-center' : row ? 'max-sm:w-[46%] max-sm:shrink-0' : ''
+        }`}
+      >
         <span
           className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border font-mono text-sm font-bold shadow transition-transform duration-200 group-hover:scale-110 ${
             playable
@@ -209,16 +222,17 @@ export function SpireCard({
         >
           {cost}
         </span>
-        <div className="min-w-0 flex-1">
+        {inHand && <CardGlyph icon={def.icon} className={`h-5 w-5 md:hidden ${style.icon}`} />}
+        <div className={`min-w-0 flex-1 ${inHand ? 'max-md:basis-full' : ''}`}>
           <p
-            className={`truncate font-display text-[13px] font-semibold leading-tight ${
+            className={`break-words font-display text-[13px] font-semibold leading-tight ${inHand ? 'max-md:text-[11px] max-md:leading-tight' : ''} ${
               card.upgraded ? 'text-mint-soft' : 'text-white'
             }`}
           >
             {def.name}
             {card.upgraded ? '+' : ''}
           </p>
-          <div className="mt-1 flex items-center gap-1.5">
+          <div className={`mt-1 flex items-center gap-1.5 ${inHand ? 'max-md:hidden' : ''}`}>
             <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${style.badge}`}>
               {def.type}
             </span>
@@ -228,7 +242,9 @@ export function SpireCard({
       </div>
 
       {/* Emblem */}
-      <div className="relative z-10 my-2 flex items-center justify-center">
+      <div
+        className={`relative z-10 my-2 flex items-center justify-center ${inHand ? 'max-md:hidden' : row ? 'max-sm:hidden' : ''}`}
+      >
         <span
           className={`grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-black/35 transition-all duration-200 group-hover:scale-110 ${style.icon} ${style.emblemGlow}`}
         >
@@ -239,6 +255,8 @@ export function SpireCard({
       {/* Rules text */}
       <p
         className={`relative z-10 text-center text-[11.5px] leading-snug transition-colors ${
+          inHand ? 'max-md:my-auto max-md:text-[11px]' : row ? 'max-sm:flex-1 max-sm:text-left max-sm:text-xs' : ''
+        } ${
           isBuffed ? 'font-medium text-mint-soft' : isNerfed ? 'text-coral-soft' : 'text-slate-200'
         }`}
       >

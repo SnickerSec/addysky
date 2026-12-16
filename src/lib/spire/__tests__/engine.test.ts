@@ -275,4 +275,35 @@ describe('Starspire roguelike deckbuilder engine', () => {
     expect(run.combat!.statuses.strength).toBe(2);
     expect(run.combat!.hand).toHaveLength(BASE_HAND_DRAW + 2);
   });
+
+  it('unlocks Case 6 Eclipse Seer loadout and Syzygy Alignment rare power', () => {
+    const unlocked = getAtlasSpireUnlocks(['6.1', '6.2', '6.3'], {
+      '6.1': ['intuition', 'class'],
+      '6.2': ['class', 'deep_dive'],
+      '6.3': ['intuition', 'class'],
+    });
+    expect(unlocked.unlockedLoadoutIds).toContain('eclipse');
+    expect(unlocked.masteredLoadoutIds).toContain('eclipse');
+    expect(unlocked.unlockedCardIds).toContain('syzygy_alignment');
+
+    let run = createNewRun(99, {
+      loadoutId: 'eclipse',
+      unlockedCardIds: unlocked.unlockedCardIds,
+      mastered: true,
+    });
+    expect(run.relicIds).toEqual(['horizon_lens']);
+    expect(run.deck.some((c) => c.defId === 'tidal_lock' && c.upgraded)).toBe(true);
+
+    run = enterNode(run, availableNodeIds(run)[0]);
+    run = {
+      ...run,
+      combat: {
+        ...run.combat!,
+        hand: [{ uid: 'syz-1', defId: 'syzygy_alignment', upgraded: false }],
+      },
+    };
+    run = playCard(run, 'syz-1');
+    expect(run.combat!.statuses.dexterity).toBe(2);
+    expect(run.combat!.statuses.orbitShield).toBe(3);
+  });
 });
