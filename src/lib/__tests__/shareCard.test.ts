@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dailySkyCard, spireRunCard } from '../shareCard';
-import { createNewRun } from '../spire/engine';
+import { createDailyRun, createNewRun } from '../spire/engine';
 
 describe('share cards', () => {
   it('sums up a Daily Sky without the questions', () => {
@@ -22,6 +22,22 @@ describe('share cards', () => {
     expect(won.headline).toBe('Victory');
     expect(won.text).toContain('Cosmic Boss defeated');
     expect(won.text).toContain('https://addysky.com/spire');
+  });
+
+  it('names the day and special rule of a daily run', () => {
+    const run = { ...createDailyRun('2026-12-16'), dailyModifier: 'fragile_hull' as const, loadoutId: 'orbital' as const };
+    const card = spireRunCard({ ...run, phase: 'victory', floor: 8, combatsWon: 6, cardsPlayed: 90 });
+    expect(card.eyebrow).toBe('Starspire Daily · Wed, Dec 16');
+    expect(card.detail).toContain('Glass Observatory');
+    expect(card.fileName).toBe('addysky-starspire-daily-2026-12-16.png');
+    expect(card.text.split('\n')).toHaveLength(5);
+    expect(card.text).toContain('AddySky Starspire Daily · Wed, Dec 16\n👑 Cosmic Boss defeated\n🃏 ');
+  });
+
+  it('shows the Ascension level only when there is one', () => {
+    const at = (ascension: number) => spireRunCard({ ...createNewRun(1, { ascension }), phase: 'defeat', floor: 3 }).eyebrow;
+    expect(at(0)).toBe('Starspire');
+    expect(at(3)).toBe('Starspire · Ascension 3');
   });
 
   it('handles old saved runs that have no loadout', () => {

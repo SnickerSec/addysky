@@ -1,4 +1,4 @@
-import { EXPEDITION_LOADOUTS } from '@/lib/spire/content';
+import { DAILY_MODIFIERS, EXPEDITION_LOADOUTS } from '@/lib/spire/content';
 import { TOTAL_FLOORS } from '@/lib/spire/engine';
 import type { SpireRun } from '@/lib/spire/types';
 
@@ -59,23 +59,36 @@ export function dailySkyCard(r: {
   };
 }
 
+/** '2026-12-16' to 'Wed, Dec 16'. Midday, so no time zone can tip it into the next day. */
+function dayLabel(dayKey: string): string {
+  return new Date(`${dayKey}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
 export function spireRunCard(run: SpireRun): ShareCard {
   const won = run.phase === 'victory';
   const loadout = EXPEDITION_LOADOUTS[run.loadoutId ?? 'standard'].name;
+  const modifier = run.dailyModifier && DAILY_MODIFIERS[run.dailyModifier]?.name;
+  const setup = modifier ? `${loadout} · ${modifier}` : loadout;
+  const mode = run.dailyDate
+    ? `Starspire Daily · ${dayLabel(run.dailyDate)}`
+    : run.ascension
+      ? `Starspire · Ascension ${run.ascension}`
+      : 'Starspire';
   const result = won ? 'Cosmic Boss defeated' : `Reached Floor ${run.floor} of ${TOTAL_FLOORS}`;
   return {
-    eyebrow: 'Starspire',
+    eyebrow: mode,
     headline: won ? 'Victory' : `Floor ${run.floor}/${TOTAL_FLOORS}`,
-    detail: won ? `Cosmic Boss defeated · ${loadout}` : loadout,
+    detail: won && !modifier ? `Cosmic Boss defeated · ${loadout}` : setup,
     stats: [
       { value: String(run.combatsWon), label: run.combatsWon === 1 ? 'Battle won' : 'Battles won' },
       { value: String(run.cardsPlayed), label: run.cardsPlayed === 1 ? 'Card played' : 'Cards played' },
     ],
     accent: won ? GOLD : CORAL,
-    fileName: 'addysky-starspire.png',
+    fileName: run.dailyDate ? `addysky-starspire-daily-${run.dailyDate}.png` : 'addysky-starspire.png',
     text: [
-      `AddySky Starspire · ${loadout}`,
+      `AddySky ${mode}`,
       `${won ? '👑' : '🚀'} ${result}`,
+      `🃏 ${setup}`,
       `⚔️ ${count(run.combatsWon, 'battle')} won, ${count(run.cardsPlayed, 'card')} played`,
       `https://${SHARE_HOST}/spire`,
     ].join('\n'),
