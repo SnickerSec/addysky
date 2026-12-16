@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { spectralClass, wienPeakNm } from '@/lib/physics/blackbody';
 import { H_ALPHA_NM, hubbleDistanceMpc, velocityFromWavelengthKms } from '@/lib/physics/doppler';
+import { extraSynodicDegrees, moonCycleDay, moonIlluminationPct, noonSunAltitudeDeg, sunMoonDiameterRatio } from '@/lib/physics/skyGeometry';
 import { circularVelocityKms, escapeVelocityKms } from '@/lib/physics/orbital';
 import { eventHorizonKm, lifeStages, luminosity, mainSequenceLifetimeYears, mainSequenceLuminosity, stageAt, starGroup } from '@/lib/physics/stars';
 import { transitGeometry } from '@/lib/physics/transit';
@@ -46,6 +47,14 @@ describe('Class level answers match the simulators', () => {
   it('Doppler and Hubble expansion', () => {
     within(target('5.1').expectedValue, velocityFromWavelengthKms(689.1, H_ALPHA_NM), 0.5);
     within(target('5.2').expectedValue, hubbleDistanceMpc(21000), 0.5);
+  });
+  it('seasons, Moon phases, and eclipses', () => {
+    within(target('6.1').expectedValue, noonSunAltitudeDeg(40, 23.5, 90), 0.5);
+    within(getNode('6.1')!.content.deep_dive.question.numericTarget!.expectedValue, noonSunAltitudeDeg(40, 23.5, 270), 0.5);
+    within(target('6.2').expectedValue, moonCycleDay(90), 0.5);
+    within(getNode('6.2')!.content.deep_dive.question.numericTarget!.expectedValue, moonIlluminationPct(120), 0.5);
+    within(target('6.3').expectedValue, sunMoonDiameterRatio(), 0.5);
+    within(getNode('6.3')!.content.deep_dive.question.numericTarget!.expectedValue, extraSynodicDegrees(), 0.5);
   });
 });
 

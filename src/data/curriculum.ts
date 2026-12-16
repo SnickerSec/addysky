@@ -1,7 +1,15 @@
 import { CLASS_CONTENT, type ClassContent } from './classLevel';
 
 export type MathMode = 'intuition' | 'class' | 'deep_dive';
-export type SimulatorType = 'orbital_sandbox' | 'stellar_spectra' | 'exoplanet_transit' | 'hr_diagram' | 'stellar_life' | 'doppler_redshift';
+export type SimulatorType =
+  | 'orbital_sandbox'
+  | 'stellar_spectra'
+  | 'exoplanet_transit'
+  | 'hr_diagram'
+  | 'stellar_life'
+  | 'doppler_redshift'
+  | 'seasons_tilt'
+  | 'moon_eclipses';
 
 /**
  * Consequence-feedback keys:
@@ -41,7 +49,7 @@ export interface ModeContent {
   };
 }
 
-export type CaseNumber = 1 | 2 | 3 | 4 | 5;
+export type CaseNumber = 1 | 2 | 3 | 4 | 5 | 6;
 
 export interface InvestigationNode {
   id: string;
@@ -94,6 +102,11 @@ export const CASE_META: Record<CaseNumber, { title: string; constellation: strin
     title: 'The Expanding Sky',
     constellation: 'Virgo',
     blurb: 'Reading motion and cosmic distance from shifted starlight.',
+  },
+  6: {
+    title: 'Earth, Sun & Moon',
+    constellation: 'Ursa Major',
+    blurb: 'How axial tilt, lunar phases, and orbital alignment shape our sky.',
   },
 };
 
@@ -167,7 +180,7 @@ export const CURRICULUM: InvestigationNode[] = [
     skyTip:
       'Between Lyra’s two lower parallelogram stars (Sheliak and Sulafat) hides M57, the Ring Nebula — the gas a dying star escaped with. A small telescope at 100× shows a tiny smoke ring.',
     title: 'Breaking Free',
-    coordinates: { x: 68, y: 13 },
+    coordinates: { x: 68, y: 11 },
     prerequisites: ['1.1'],
     xpReward: 45,
     simulator: 'orbital_sandbox',
@@ -230,7 +243,7 @@ export const CURRICULUM: InvestigationNode[] = [
     skyTip:
       'On winter evenings face south: Orion’s shoulder Betelgeuse glows orange-red (~3,500 K) while his foot Rigel blazes blue-white (~12,000 K). Compare them side by side — you are seeing temperature with your own eyes.',
     title: 'Color as a Thermometer',
-    coordinates: { x: 32, y: 22 },
+    coordinates: { x: 32, y: 18 },
     prerequisites: ['1.1'],
     xpReward: 45,
     simulator: 'stellar_spectra',
@@ -287,7 +300,7 @@ export const CURRICULUM: InvestigationNode[] = [
     skyTip:
       'Below Orion’s Belt hangs a fuzzy “star” in the Sword — the Orion Nebula, a stellar nursery 1,340 light-years away. Binoculars reveal its glowing hydrogen cloud; its red Hα light is the same Balmer line you just decoded.',
     title: 'Cosmic Barcodes',
-    coordinates: { x: 70, y: 31 },
+    coordinates: { x: 70, y: 25 },
     prerequisites: ['2.1'],
     xpReward: 50,
     simulator: 'stellar_spectra',
@@ -349,7 +362,7 @@ export const CURRICULUM: InvestigationNode[] = [
     skyTip:
       'Cygnus the Swan flies along the summer Milky Way as the “Northern Cross”. Its tail star Deneb is a white supergiant ~2,600 light-years away. NASA’s Kepler telescope stared at this patch of sky for 4 years hunting transits.',
     title: 'The Blinking Star',
-    coordinates: { x: 30, y: 40 },
+    coordinates: { x: 30, y: 32 },
     prerequisites: ['2.1'],
     xpReward: 50,
     simulator: 'exoplanet_transit',
@@ -413,7 +426,7 @@ export const CURRICULUM: InvestigationNode[] = [
     skyTip:
       'Cygnus’s beak, Albireo, looks like one star — but any small telescope splits it into a gold and a sapphire-blue pair, a stunning colour-temperature contrast. Kepler-186f, the first Earth-sized planet in a habitable zone, orbits a dim star in Cygnus.',
     title: 'Measuring an Unseen Planet',
-    coordinates: { x: 66, y: 49 },
+    coordinates: { x: 66, y: 39 },
     prerequisites: ['3.1', '1.2'],
     xpReward: 60,
     simulator: 'exoplanet_transit',
@@ -488,7 +501,7 @@ export const CURRICULUM: InvestigationNode[] = [
     skyTip:
       'Follow Orion’s Belt up and to the right (from the northern hemisphere) to a bright orange star. That’s Aldebaran, the eye of Taurus the Bull, a giant about 44 times as wide as the Sun and 65 light-years away.',
     title: 'The Star Chart',
-    coordinates: { x: 32, y: 58 },
+    coordinates: { x: 32, y: 46 },
     prerequisites: ['3.2'],
     xpReward: 50,
     simulator: 'hr_diagram',
@@ -549,7 +562,7 @@ export const CURRICULUM: InvestigationNode[] = [
     skyTip:
       'The Pleiades look like a tiny misty dipper to the right of Aldebaran (from the northern hemisphere). Binoculars show dozens of blue stars. The cluster is only about 100 million years old, so its hot, short-lived stars are still shining.',
     title: 'Live Fast, Die Young',
-    coordinates: { x: 68, y: 67 },
+    coordinates: { x: 68, y: 53 },
     prerequisites: ['4.1'],
     xpReward: 50,
     simulator: 'stellar_life',
@@ -600,7 +613,7 @@ export const CURRICULUM: InvestigationNode[] = [
     skyTip:
       'Near ζ Tauri, the tip of the Bull’s southern horn, a small telescope under dark skies shows a faint smudge. It’s the wreck of a star that people saw explode in the year 1054. A neutron star spins at its center 30 times a second.',
     title: 'How Stars End',
-    coordinates: { x: 34, y: 76 },
+    coordinates: { x: 34, y: 60 },
     prerequisites: ['4.2'],
     xpReward: 60,
     simulator: 'stellar_life',
@@ -654,7 +667,7 @@ export const CURRICULUM: InvestigationNode[] = [
     skyTip:
       'Follow the arc of the Big Dipper’s handle (“arc to Arcturus, speed on to Spica”) to reach Spica, the luminous blue binary anchoring Virgo. Spica’s two stars orbit each other every 4 days, making their spectral lines swing back and forth via the Doppler effect.',
     title: 'Chasing the Shifting Lines',
-    coordinates: { x: 68, y: 85 },
+    coordinates: { x: 68, y: 67 },
     prerequisites: ['4.3'],
     xpReward: 55,
     simulator: 'doppler_redshift',
@@ -708,7 +721,7 @@ export const CURRICULUM: InvestigationNode[] = [
     skyTip:
       'Sweeping a small telescope across the northern bowl of Virgo reveals a treasure chest of over a thousand galaxies — the Virgo Cluster, ~54 million light-years away. Its giant elliptical heart, M87, is receding from us at ~1,300 km/s.',
     title: 'Measuring the Expanding Universe',
-    coordinates: { x: 32, y: 94 },
+    coordinates: { x: 32, y: 74 },
     prerequisites: ['5.1'],
     xpReward: 60,
     simulator: 'doppler_redshift',
@@ -756,6 +769,182 @@ export const CURRICULUM: InvestigationNode[] = [
             too_low: 'Check both steps: z = (715.4 − 656.3) / 656.3 ≈ 0.09, then v = c·z ≈ 27,000 km/s, then divide by 70.',
             too_high: 'Make sure you subtracted rest λ₀ = 656.3 nm before dividing to get z ≈ 0.09, then divided v ≈ 27,000 km/s by 70.',
             correct: '386 Mpc — over 1.25 billion light-years away! From a single dark line in a spectrum, you just measured across the cosmos.',
+          },
+        },
+      },
+    },
+  },
+
+  /* ----------------------- CASE 6: EARTH, SUN & MOON ---------------------- */
+  {
+    id: '6.1',
+    caseNumber: 6,
+    caseTitle: CASE_META[6].title,
+    constellationName: 'Ursa Major',
+    featuredStar: 'Polaris (via the Big Dipper)',
+    viewingSeason: 'Year-round (Northern sky)',
+    viewingGear: 'Naked eye',
+    skyTip:
+      'Find the two outer stars of the Big Dipper’s bowl (Merak and Dubhe) and follow them five bowl-widths straight to Polaris. Earth’s 23.5° tilted spin axis points right at Polaris all year long — that fixed tilt is what creates our seasons.',
+    title: 'Why Earth Has Seasons',
+    coordinates: { x: 68, y: 81 },
+    prerequisites: ['5.2'],
+    xpReward: 50,
+    simulator: 'seasons_tilt',
+    simulatorDefaults: { orbitAngle: 270, axialTilt: 23.5, latitude: 40 },
+    lockedParams: ['axialTilt', 'latitude'],
+    content: {
+      intuition: {
+        briefing:
+          'Many people guess summer happens when Earth is closer to the Sun — yet Earth is actually closest to the Sun in early January! Seasons come from Earth’s fixed 23.5° axial tilt, which leans your hemisphere toward the Sun in summer and away in winter.',
+        missionGoal: 'Drag Earth Orbit Position from December (270°) until the Northern Hemisphere tilts maximally toward the Sun at the June Solstice, then lock it in.',
+        formulaReveal:
+          'Solar declination: δ = 23.5° × sin(orbit angle)\nNoon Sun altitude: h = 90° − |latitude − δ|\n\nAt 40°N:\nJune Solstice (90°): h = 73.5° (~15h daylight, 96% beam)\nDec Solstice (270°): h = 26.5° (~9h daylight, 45% beam)',
+        question: {
+          prompt: 'Lock in the orbit angle that brings peak Northern Hemisphere summer (the June Solstice).',
+          numericTarget: { unit: '°', expectedValue: 90, tolerancePercent: 12, simParam: 'orbitAngle' },
+          consequenceFeedback: {
+            too_low:
+              'You’re still in spring — watch the North Pole arrow (`N`) lean closer to the Sun and Noon Sun altitude climb toward 73.5° around 90°.',
+            too_high:
+              'You’ve moved past the June Solstice toward autumn and winter — pull Orbit Position back near 90° where daylight and beam intensity peak.',
+            correct:
+              'June Solstice (90°)! With the North Pole leaning toward the Sun, noon rays strike at a steep 73.5° angle and daylight stretches to ~15 hours.',
+          },
+        },
+      },
+      deep_dive: {
+        briefing:
+          'Because Earth’s spin axis stays tilted by 23.5°, the Sun’s declination swings between +23.5° on the June Solstice and −23.5° on the December Solstice. Noon altitude follows h_noon = 90° − |φ − δ|, directly controlling how spread out each square meter of sunlight becomes.',
+        missionGoal: 'Calculate the Sun’s maximum noon altitude at latitude 40°N on the December Solstice (δ = −23.5°).',
+        formulaReveal:
+          'h_noon = 90° − |φ − δ|\n\nAt φ = 40°N on the December Solstice (δ = −23.5°):\n|40° − (−23.5°)| = 63.5°\nh_noon = 90° − 63.5° = 26.5°',
+        question: {
+          prompt: 'What is the Sun’s noon altitude (in degrees) at 40°N on the December Solstice (δ = −23.5°)?',
+          numericTarget: { unit: '°', expectedValue: 26.5, tolerancePercent: 4 },
+          consequenceFeedback: {
+            too_low: 'Check your subtraction: 40° − (−23.5°) = 63.5°, and 90° − 63.5° = 26.5°.',
+            too_high: 'Careful with the minus sign on δ = −23.5°! Subtracting a negative adds 23.5°, pulling the winter Sun 47° lower than in June.',
+            correct: '26.5°! At that shallow angle, sin(26.5°) ≈ 0.45 — the exact same sunbeam spreads across more than twice as much ground as in June.',
+          },
+        },
+      },
+    },
+  },
+  {
+    id: '6.2',
+    caseNumber: 6,
+    caseTitle: CASE_META[6].title,
+    constellationName: 'Ursa Major',
+    featuredStar: 'Dubhe',
+    viewingSeason: 'Year-round (Northern sky)',
+    viewingGear: 'Naked eye',
+    skyTip:
+      'Watch the Moon over a single week alongside high northern stars like Dubhe: each night it shifts about 12° eastward across the background stars as its illuminated fraction smoothly grows from crescent to quarter to full.',
+    title: 'The Changing Face of the Moon',
+    coordinates: { x: 32, y: 88 },
+    prerequisites: ['6.1'],
+    xpReward: 50,
+    simulator: 'moon_eclipses',
+    simulatorDefaults: { moonAngle: 45, nodeTilt: 3.5 },
+    lockedParams: ['nodeTilt'],
+    content: {
+      intuition: {
+        briefing:
+          'Half of the Moon is ALWAYS lit by the Sun (just like Earth!). Moon phases aren’t caused by Earth’s shadow — they happen because as the Moon orbits us every 29.5 days, we view its sunlit half from changing angles.',
+        missionGoal: 'Slide Moon Orbit Angle until Earth sees a 100% lit Full Moon directly opposite the Sun, then lock it in.',
+        formulaReveal:
+          'Lit fraction = (1 − cos θ) / 2\n\nθ = 0° → New Moon (0%)\nθ = 90° → First Quarter (50%)\nθ = 180° → Full Moon (100%)\nθ = 270° → Last Quarter (50%)',
+        question: {
+          prompt: 'Lock in the Moon Orbit Angle where Earth sees a Full Moon.',
+          numericTarget: { unit: '°', expectedValue: 180, tolerancePercent: 8, simParam: 'moonAngle' },
+          consequenceFeedback: {
+            too_low:
+              'Not quite opposite the Sun yet — keep moving the Moon past First Quarter until the View from Earth shows a complete lit disk at 180°.',
+            too_high:
+              'You’ve moved past Full Moon into the waning phases — slide back to 180°, directly opposite the Sun.',
+            correct:
+              'Full Moon at 180°! Notice Earth’s shadow missed the Moon because of its 3.5° orbital tilt — so the entire sun-facing side shines straight back at us.',
+          },
+        },
+      },
+      deep_dive: {
+        briefing:
+          'As the Moon’s elongation angle θ increases from 0° (New) to 180° (Full), the sunlit fraction visible from Earth follows the smooth phase law f = (1 − cos θ) / 2.',
+        missionGoal: 'Compute the exact illuminated percentage of a Waxing Gibbous Moon at orbital angle θ = 120°.',
+        formulaReveal:
+          'f = (1 − cos θ) / 2\n\nAt θ = 120°, cos(120°) = −0.5:\nf = (1 − (−0.5)) / 2 = 1.5 / 2 = 0.75 = 75%',
+        question: {
+          prompt: 'At Moon Orbit Angle θ = 120° (Waxing Gibbous), what percentage of the Moon’s disk is illuminated?',
+          numericTarget: { unit: '%', expectedValue: 75, tolerancePercent: 3 },
+          consequenceFeedback: {
+            too_low: 'Remember cos(120°) is negative (−0.5), so 1 − cos(120°) = 1.5, not 0.5.',
+            too_high: 'Divide (1 − cos 120°) = 1.5 by 2 to get 0.75, or 75%.',
+            correct: '75% illuminated! Because the phase curve follows (1 − cos θ)/2, brightness ramps fastest near the quarters and lingers near New and Full.',
+          },
+        },
+      },
+    },
+  },
+  {
+    id: '6.3',
+    caseNumber: 6,
+    caseTitle: CASE_META[6].title,
+    constellationName: 'Ursa Major',
+    featuredStar: 'Mizar & Alcor',
+    viewingSeason: 'Spring & summer overhead',
+    viewingGear: 'Naked eye',
+    skyTip:
+      'Look at the bend in the Big Dipper’s handle for Mizar and its faint companion Alcor — a famous naked-eye acuity test. Just as sharp alignment splits Mizar and Alcor, razor-thin alignment along the ecliptic creates solar and lunar eclipses.',
+    title: 'Shadows in Alignment',
+    coordinates: { x: 68, y: 95 },
+    prerequisites: ['6.2'],
+    xpReward: 55,
+    simulator: 'moon_eclipses',
+    simulatorDefaults: { moonAngle: 180, nodeTilt: 4.0 },
+    content: {
+      intuition: {
+        briefing:
+          'Slide Ecliptic Offset down from +4.0° to 0.0° at Full Moon (180°) to watch the Moon slip into Earth’s shadow and glow copper-red — then slide Moon Angle to 0° for a Total Solar Eclipse! Why doesn’t this happen every single month?',
+        missionGoal: 'Experiment with Ecliptic Offset at 0° and 180°, then answer why eclipses are rare.',
+        formulaReveal:
+          'The Moon’s orbit is tilted by ~5.1° relative to Earth’s orbital plane (the ecliptic).\n\nEclipses only happen during eclipse seasons (~twice a year) when New or Full Moon occurs near an orbital node (offset ≈ 0°).',
+        question: {
+          prompt: 'Why don’t we see a solar eclipse at every New Moon and a lunar eclipse at every Full Moon?',
+          options: [
+            'The Moon’s orbit is tilted by about 5°, so most months its shadow passes above or below Earth.',
+            'The Moon stops reflecting sunlight during most months.',
+            'Earth’s shadow is too short to reach the Moon’s orbit.',
+            'Eclipses only occur when Earth is farthest from the Sun in July.',
+          ],
+          correctOption: 0,
+          consequenceFeedback: {
+            'The Moon’s orbit is tilted by about 5°, so most months its shadow passes above or below Earth.':
+              'Exactly right! Try sliding Ecliptic Offset from +4° down to 0° — only when New or Full Moon meets a node do the shadows line up.',
+            'The Moon stops reflecting sunlight during most months.':
+              'The Moon reflects sunlight every single day — look at the bottom ecliptic alignment bar to see why the shadow misses!',
+            'Earth’s shadow is too short to reach the Moon’s orbit.':
+              'Earth’s umbra actually extends over 1.3 million km — more than three times the Moon’s distance! Slide Ecliptic Offset to 0° at 180° to see it engulf the Moon.',
+            'Eclipses only occur when Earth is farthest from the Sun in July.':
+              'Eclipses can happen in any month whenever the Moon crosses the ecliptic plane at New or Full phase.',
+            correct:
+              'Exactly right! Try sliding Ecliptic Offset from +4° down to 0° — only when New or Full Moon meets a node do the shadows line up.',
+          },
+        },
+      },
+      deep_dive: {
+        briefing:
+          'The Moon completes one 360° orbit relative to distant stars in a sidereal month (27.32 days), yet takes 29.53 days to return to New Moon (the synodic month) because Earth has moved forward around the Sun in the meantime.',
+        missionGoal: 'Calculate how many extra degrees past 360° the Moon must travel after one sidereal month to catch up to New Moon.',
+        formulaReveal:
+          'Extra time = 29.53 − 27.32 = 2.21 days\nExtra angle = (2.21 / 27.32) × 360° ≈ 29.1°\n\nThat matches how far Earth orbits the Sun in ~29.5 days (~29°)!',
+        question: {
+          prompt: 'How many extra degrees past 360° must the Moon orbit after a sidereal month (27.32 d) to reach New Moon (29.53 d)?',
+          numericTarget: { unit: '°', expectedValue: 29.1, tolerancePercent: 4 },
+          consequenceFeedback: {
+            too_low: 'Divide the extra 2.21 days by the 27.32-day sidereal month, then multiply by 360°.',
+            too_high: 'The Moon advances about 13.2° per day, so 2.21 extra days is just under 30°.',
+            correct: '29.1°! In one lunar month Earth glides nearly a twelfth of the way around the Sun (~30°), so the Moon has to travel ~389° to line up again.',
           },
         },
       },
@@ -1123,6 +1312,73 @@ export const REVIEW_BANK: ReviewQuestion[] = [
     correct: 1,
     explanation: 'Beyond our Local Group, Hubble expansion dominates — every distant galaxy cluster recedes with redshift proportional to distance.',
   },
+  // Case 6: Seasons, Moon Phases & Eclipses
+  {
+    id: 'r-6.1-a',
+    nodeId: '6.1',
+    prompt: 'What actually causes Earth’s seasons?',
+    options: ['Earth’s 23.5° axial tilt changing Sun angle and daylight length', 'Earth getting much closer to the Sun in June', 'The Moon blocking sunlight in winter', 'The Sun pulsing brighter every summer'],
+    correct: 0,
+    explanation: 'Earth is actually closest to the Sun in January — seasons are driven by our fixed 23.5° axial tilt.',
+  },
+  {
+    id: 'r-6.1-b',
+    nodeId: '6.1',
+    prompt: 'If Earth had zero axial tilt (0°), how would daylight length change over the year?',
+    options: ['Every day would be ~12 hours of daylight with virtually no seasons', 'Winters would become twice as cold', 'The Sun would never rise at the equator', 'Summers would last 9 months'],
+    correct: 0,
+    explanation: 'With 0° tilt, solar declination stays at 0° year-round, keeping noon altitude and ~12-hour days constant.',
+  },
+  {
+    id: 'r-6.2-a',
+    nodeId: '6.2',
+    prompt: 'What causes the Moon’s phases over a month?',
+    options: ['Earth’s shadow falling across the Moon', 'Our changing viewing angle on the Moon’s sunlit half as it orbits Earth', 'Clouds on the Moon', 'The Moon spinning away from the Sun'],
+    correct: 1,
+    explanation: 'Half the Moon is always sunlit; phases are simply how much of that bright hemisphere faces Earth.',
+  },
+  {
+    id: 'r-6.2-b',
+    nodeId: '6.2',
+    prompt: 'About how many days after New Moon does a Full Moon occur?',
+    options: ['~7.4 days', '~14.8 days', '~27.3 days', '~29.5 days'],
+    correct: 1,
+    explanation: 'Full Moon sits halfway (180°) through the 29.53-day synodic cycle — about 14.8 days after New Moon.',
+  },
+  {
+    id: 'r-6.3-a',
+    nodeId: '6.3',
+    prompt: 'During which Moon phase can a Total Solar Eclipse occur?',
+    options: ['Full Moon', 'First Quarter', 'New Moon', 'Last Quarter'],
+    correct: 2,
+    explanation: 'The Moon must pass directly between Earth and the Sun — which only happens at New Moon near an orbital node.',
+  },
+  {
+    id: 'r-6.3-b',
+    nodeId: '6.3',
+    prompt: 'Why does the Moon glow copper-red during a Total Lunar Eclipse instead of vanishing completely?',
+    options: ['Moon rocks glow from lava', 'Earth’s atmosphere bends red sunset light into the shadow cone', 'Starlight turns the Moon red', 'Mars reflects light onto it'],
+    correct: 1,
+    explanation: 'Earth’s atmosphere scatters blue light and refracts long-wavelength red sunlight right onto the eclipsed Moon.',
+  },
+  {
+    id: 's-big-dipper',
+    nodeId: '6.1',
+    sky: true,
+    prompt: 'Tonight’s Sky: Two stars on the outer bowl of the Big Dipper point straight to Polaris. Why does Polaris barely move all night?',
+    options: ['It sits almost directly above Earth’s North Pole spin axis', 'It is the closest star to Earth', 'It orbits Earth once every 24 hours', 'It is actually a stationary planet'],
+    correct: 0,
+    explanation: 'Earth’s rotation axis currently points within 1° of Polaris, making the whole northern sky appear to wheel around it.',
+  },
+  {
+    id: 's-lunar-eclipse',
+    nodeId: '6.3',
+    sky: true,
+    prompt: 'Tonight’s Sky: A Total Lunar Eclipse is visible from the entire night side of Earth, while a Total Solar Eclipse covers only a narrow track. Why?',
+    options: ['Earth’s shadow is much wider than the Moon, while the Moon’s shadow cone barely grazes Earth', 'Lunar eclipses happen closer to the Sun', 'The Sun shrinks during lunar eclipses', 'Solar eclipses only happen at midnight'],
+    correct: 0,
+    explanation: 'Earth is nearly 4× wider than the Moon, casting a huge shadow that engulfs the whole Moon for over an hour.',
+  },
 ];
 
 export interface ChartStar {
@@ -1135,7 +1391,7 @@ export interface ChartStar {
 }
 
 export const STAR_CHART: Record<
-  'Lyra' | 'Orion' | 'Cygnus' | 'Taurus' | 'Virgo',
+  'Lyra' | 'Orion' | 'Cygnus' | 'Taurus' | 'Virgo' | 'Ursa Major',
   { season: string; summary: string; stars: ChartStar[]; lines: Array<[number, number]> }
 > = {
   Lyra: {
@@ -1244,6 +1500,28 @@ export const STAR_CHART: Record<
       [3, 4],
       [1, 5],
       [5, 0],
+      [5, 6],
+    ],
+  },
+  'Ursa Major': {
+    season: 'Visible year-round (peaks March – June)',
+    summary: 'Home to the iconic Big Dipper asterism whose outer bowl stars point straight to Polaris and Earth’s North Celestial Pole.',
+    stars: [
+      { name: 'Dubhe', x: 84, y: 24, mag: 1.8, spectral: 'K0III · ~4,660 K', note: 'Northern pointer star — draw a line from Merak through Dubhe to find Polaris.' },
+      { name: 'Merak', x: 80, y: 54, mag: 2.4, spectral: 'A1V · ~9,400 K', note: 'Southern pointer star of the Dipper’s bowl, surrounded by a dusty debris disk.' },
+      { name: 'Phecda', x: 56, y: 58, mag: 2.4, spectral: 'A0V · ~9,350 K', note: 'Fast-spinning white star at the lower-inner corner of the bowl.' },
+      { name: 'Megrez', x: 54, y: 36, mag: 3.3, spectral: 'A3V · ~9,480 K', note: 'Faintest of the seven Dipper stars, joining the bowl to the handle.' },
+      { name: 'Alioth', x: 38, y: 34, mag: 1.8, spectral: 'A1III · ~9,000 K', note: 'Brightest star in Ursa Major — chemically peculiar magnetic star.' },
+      { name: 'Mizar', x: 24, y: 30, mag: 2.2, spectral: 'A2V quadruple', note: 'Paired visually with faint Alcor — actually a six-star gravitational system!' },
+      { name: 'Alkaid', x: 10, y: 46, mag: 1.9, spectral: 'B3V · ~15,500 K', note: 'Hot blue-white star at the handle’s tip; follow its arc toward Arcturus and Spica.' },
+    ],
+    lines: [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 0],
+      [3, 4],
+      [4, 5],
       [5, 6],
     ],
   },

@@ -1,5 +1,6 @@
 import type { SimulatorType } from '@/data/curriculum';
 import { formatWide, stageAt } from '@/lib/physics/stars';
+import { orbitSeasonLabel } from '@/lib/physics/skyGeometry';
 
 export type SimParams = Record<string, number>;
 
@@ -74,6 +75,56 @@ export const SLIDERS: Record<SimulatorType, SliderDef[]> = {
       unit: 'km/s',
       format: (v) => `${v > 0 ? '+' : ''}${Math.round(v).toLocaleString()}`,
       hint: 'Negative = approaching (blueshift) · Positive = receding (redshift)',
+    },
+  ],
+  seasons_tilt: [
+    {
+      key: 'orbitAngle',
+      label: 'Earth Orbit Position',
+      min: 0,
+      max: 360,
+      step: 5,
+      unit: '°',
+      format: (v) => `${Math.round(v)}° (${orbitSeasonLabel(v)})`,
+    },
+    {
+      key: 'axialTilt',
+      label: 'Axial Tilt',
+      min: 0,
+      max: 45,
+      step: 0.5,
+      unit: '°',
+      format: (v) => v.toFixed(1),
+    },
+    {
+      key: 'latitude',
+      label: 'Observer Latitude',
+      min: 0,
+      max: 75,
+      step: 1,
+      unit: '°N',
+      format: (v) => Math.round(v).toString(),
+    },
+  ],
+  moon_eclipses: [
+    {
+      key: 'moonAngle',
+      label: 'Moon Orbit Angle',
+      min: 0,
+      max: 360,
+      step: 5,
+      unit: '°',
+      format: (v) => Math.round(v).toString(),
+    },
+    {
+      key: 'nodeTilt',
+      label: 'Ecliptic Offset (5° Tilt)',
+      min: -5,
+      max: 5,
+      step: 0.1,
+      unit: '°',
+      format: (v) => `${v >= 0 ? '+' : ''}${v.toFixed(1)}`,
+      hint: '0° lines up with the Sun-Earth shadow plane for eclipses',
     },
   ],
 };

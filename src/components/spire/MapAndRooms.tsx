@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import {
   ArrowRight,
@@ -58,13 +58,21 @@ export function StarMapView({ run, onSelectNode }: { run: SpireRun; onSelectNode
 
   const rowH = 86;
   const height = TOTAL_FLOORS * rowH + 36;
+  const mapRef = useRef<HTMLDivElement>(null);
+
+  // Phones show part of the chart at a time, so bring the next choices into view.
+  useEffect(() => {
+    if (run.floor < 1 || !window.matchMedia('(max-width: 767px)').matches) return;
+    mapRef.current?.querySelector('button:not(:disabled)')?.scrollIntoView({ block: 'center' });
+  }, [run.floor]);
+
   const pos = (n: MapNode) => ({
     x: n.floor === TOTAL_FLOORS ? 50 : n.col === 0 ? 22 : n.col === 1 ? 50 : 78,
     y: (n.floor - 1) * rowH + 44,
   });
 
   return (
-    <section className="animate-rise relative overflow-hidden rounded-3xl border border-card-line bg-gradient-to-b from-[#0E1326] to-card p-4 sm:p-6">
+    <section className="animate-rise relative overflow-hidden rounded-3xl border border-card-line bg-gradient-to-b from-[#0E1326] to-card p-4 max-md:p-3 sm:p-6">
       {/* Subtle twinkling starfield */}
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
         {MAP_STARS.map((st, i) => (
@@ -88,9 +96,9 @@ export function StarMapView({ run, onSelectNode }: { run: SpireRun; onSelectNode
       <div className="relative z-10 mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">Sector Chart</p>
-          <h2 className="font-display text-2xl text-white">Choose your next star system</h2>
+          <h2 className="font-display text-2xl text-white max-md:text-lg">Choose your next star system</h2>
         </div>
-        <div className="flex flex-wrap gap-2 text-[11px] text-haze">
+        <div className="flex flex-wrap gap-2 text-[11px] text-haze max-md:hidden">
           <span className="inline-flex items-center gap-1"><Swords className="h-3.5 w-3.5 text-coral" /> Skirmish</span>
           <span className="inline-flex items-center gap-1"><Flame className="h-3.5 w-3.5 text-orange-400" /> Elite</span>
           <span className="inline-flex items-center gap-1"><Wrench className="h-3.5 w-3.5 text-mint" /> Rest</span>
@@ -99,7 +107,7 @@ export function StarMapView({ run, onSelectNode }: { run: SpireRun; onSelectNode
         </div>
       </div>
 
-      <div className="relative mx-auto w-full max-w-md" style={{ height }}>
+      <div ref={mapRef} className="relative mx-auto h-[520px] w-full max-w-md md:h-[724px]">
         <svg className="absolute inset-0 h-full w-full overflow-visible" viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" aria-hidden>
           {run.map.flatMap((from) =>
             from.nextIds.map((tid) => {
@@ -128,7 +136,7 @@ export function StarMapView({ run, onSelectNode }: { run: SpireRun; onSelectNode
         </svg>
 
         {byFloor.map((row, idx) => (
-          <div key={idx} className="pointer-events-none absolute left-0 text-[10px] font-mono text-haze" style={{ top: idx * rowH + 38 }}>
+          <div key={idx} className="pointer-events-none absolute left-0 text-[10px] font-mono text-haze" style={{ top: `${((idx * rowH + 38) / height) * 100}%` }}>
             F{idx + 1}
           </div>
         ))}
@@ -147,12 +155,12 @@ export function StarMapView({ run, onSelectNode }: { run: SpireRun; onSelectNode
               onClick={() => onSelectNode(node.id)}
               aria-label={`Floor ${node.floor} ${meta.label}${isOpen ? ' — available' : node.visited ? ' — visited' : ''}`}
               className="group absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center"
-              style={{ left: `${p.x}%`, top: p.y }}
+              style={{ left: `${p.x}%`, top: `${(p.y / height) * 100}%` }}
             >
-              <span className="relative grid h-12 w-12 place-items-center">
+              <span className="relative grid h-12 w-12 place-items-center max-md:h-11 max-md:w-11">
                 {isOpen && <span className="absolute inset-0 animate-pulseRing rounded-full bg-gold/35" />}
                 <span
-                  className={`relative grid h-12 w-12 place-items-center rounded-full border-2 transition-transform duration-200 ease-out ${
+                  className={`relative grid h-12 w-12 place-items-center rounded-full border-2 max-md:h-11 max-md:w-11 transition-transform duration-200 ease-out ${
                     isCurrent
                       ? 'border-gold bg-gold text-ink shadow-[0_0_24px_rgba(251,191,36,0.5)]'
                       : node.visited
@@ -165,7 +173,7 @@ export function StarMapView({ run, onSelectNode }: { run: SpireRun; onSelectNode
                   {node.visited && !isCurrent ? <Check className="h-5 w-5" /> : <Icon className="h-5 w-5" />}
                 </span>
               </span>
-              <span className={`mt-1 text-[11px] font-semibold ${isOpen || isCurrent ? 'text-white' : 'text-haze'}`}>
+              <span className={`mt-1 text-[11px] font-semibold max-md:mt-0.5 max-md:leading-none ${isOpen || isCurrent ? 'text-white' : 'text-haze'}`}>
                 {meta.label}
               </span>
             </button>
@@ -198,9 +206,9 @@ export function RewardView({
   const relic = r.relicId ? RELICS[r.relicId] : null;
 
   return (
-    <section className="mx-auto max-w-2xl animate-rise rounded-3xl border border-gold/35 bg-card p-5">
+    <section className="mx-auto max-w-2xl animate-rise rounded-3xl border border-gold/35 bg-card p-5 max-md:p-3.5">
       <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">Sector Cleared</p>
-      <h2 className="mt-1 font-display text-3xl text-white">Spoils of the cosmos</h2>
+      <h2 className="mt-1 font-display text-3xl text-white max-md:text-2xl">Spoils of the cosmos</h2>
       <div className="mt-3 flex flex-wrap gap-2 text-xs">
         <span className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-3 py-1 font-semibold text-gold">
           <Sparkles className="h-3.5 w-3.5" /> +{r.xpAwarded} AddySky XP
@@ -215,7 +223,7 @@ export function RewardView({
         )}
       </div>
 
-      <div className="mt-4 space-y-2.5">
+      <div className="mt-4 space-y-2.5 max-md:mt-3 max-md:space-y-2">
         <button
           type="button"
           disabled={r.stardustClaimed}
@@ -254,16 +262,17 @@ export function RewardView({
         )}
       </div>
 
-      <div className="mt-5">
+      <div className="mt-5 max-md:mt-3">
         <h3 className="mb-2 text-xs font-bold uppercase tracking-widest text-haze">
           {r.cardPicked ? 'Card added to your deck' : 'Draft 1 card to add to your deck (or skip)'}
         </h3>
         {!r.cardPicked ? (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 max-sm:gap-2 sm:grid-cols-3">
             {r.cards.map((defId, idx) => (
               <SpireCard
                 key={defId}
                 compact
+                row
                 card={{ uid: `rew-${defId}`, defId, upgraded: false }}
                 entrance="reveal"
                 entranceDelayMs={idx * 90}
@@ -279,7 +288,7 @@ export function RewardView({
       <button
         type="button"
         onClick={onContinue}
-        className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gold text-sm font-bold text-ink transition hover:brightness-105 active:scale-[0.98]"
+        className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gold text-sm font-bold text-ink transition hover:brightness-105 active:scale-[0.98] max-md:mt-3"
       >
         Continue to Star Map <ArrowRight className="h-4 w-4" />
       </button>
@@ -305,9 +314,9 @@ export function RestView({
   const upgradable = run.deck.filter((c) => !c.upgraded);
 
   return (
-    <section className="mx-auto max-w-2xl animate-rise rounded-3xl border border-mint/35 bg-card p-5">
+    <section className="mx-auto max-w-2xl animate-rise rounded-3xl border border-mint/35 bg-card p-5 max-md:p-3.5">
       <p className="text-xs font-bold uppercase tracking-[0.2em] text-mint">Orbital Observatory</p>
-      <h2 className="mt-1 font-display text-3xl text-white">Quiet anchor between storms</h2>
+      <h2 className="mt-1 font-display text-3xl text-white max-md:text-2xl">Quiet anchor between storms</h2>
       <p className="mt-1 text-sm text-slate-300">Take a moment to repair your vessel or calibrate one card to its upgraded `+` version.</p>
 
       {!picking ? (
@@ -343,7 +352,7 @@ export function RestView({
         <div className="mt-4">
           <div className="mb-3 flex items-center justify-between">
             <p className="text-xs font-bold uppercase tracking-widest text-gold">Pick a card to upgrade to +</p>
-            <button type="button" onClick={() => setPicking(false)} className="text-xs font-semibold text-haze hover:text-white">
+            <button type="button" onClick={() => setPicking(false)} className="min-h-10 shrink-0 px-2 text-xs font-semibold text-haze hover:text-white">
               ← Back
             </button>
           </div>
@@ -388,11 +397,11 @@ export function ShopView({
   const relicDef = shop.relic ? RELICS[shop.relic.id] : null;
 
   return (
-    <section className="mx-auto max-w-3xl animate-rise rounded-3xl border border-gold/35 bg-card p-5">
+    <section className="mx-auto max-w-3xl animate-rise rounded-3xl border border-gold/35 bg-card p-5 max-md:p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">Nebula Outpost</p>
-          <h2 className="mt-1 font-display text-3xl text-white">Astronomer’s Exchange</h2>
+          <h2 className="mt-1 font-display text-3xl text-white max-md:text-2xl">Astronomer’s Exchange</h2>
         </div>
         <span className="rounded-full bg-gold/15 px-3.5 py-1.5 font-mono text-sm font-bold text-gold">
           ✦ <RollingNumber value={run.stardust} duration={450} /> Stardust
@@ -468,7 +477,7 @@ export function ShopView({
             <p className="text-xs font-bold uppercase tracking-widest text-coral-soft">
               Choose a card to purge (✦ {shop.removePrice})
             </p>
-            <button type="button" onClick={() => setRemoving(false)} className="text-xs font-semibold text-haze hover:text-white">
+            <button type="button" onClick={() => setRemoving(false)} className="min-h-10 shrink-0 px-2 text-xs font-semibold text-haze hover:text-white">
               ← Back to shop
             </button>
           </div>
@@ -508,9 +517,9 @@ export function EventView({
   if (!ev) return null;
 
   return (
-    <section className="mx-auto max-w-xl animate-rise rounded-3xl border border-nebula/40 bg-card p-5">
+    <section className="mx-auto max-w-xl animate-rise rounded-3xl border border-nebula/40 bg-card p-5 max-md:p-3.5">
       <p className="text-xs font-bold uppercase tracking-[0.2em] text-nebula">{ev.eyebrow}</p>
-      <h2 className="mt-1 font-display text-3xl text-white">{ev.title}</h2>
+      <h2 className="mt-1 font-display text-3xl text-white max-md:text-2xl">{ev.title}</h2>
       <p className="mt-3 text-[15px] leading-relaxed text-slate-300">{ev.description}</p>
 
       {!run.eventOutcome ? (
@@ -565,7 +574,7 @@ export function RunEndView({ run, onNewRun }: { run: SpireRun; onNewRun: () => v
       <p className="mt-4 text-xs font-bold uppercase tracking-[0.2em] text-gold">
         {won ? 'Starspire Conquered!' : 'Vessel Lost in Deep Space'}
       </p>
-      <h2 className="mt-1 font-display text-3xl text-white">
+      <h2 className="mt-1 font-display text-3xl text-white max-md:text-2xl">
         {won ? 'You tamed the Cosmic Boss' : `Reached Floor ${run.floor} of ${TOTAL_FLOORS}`}
       </h2>
       <p className="mt-2 text-sm text-slate-300">
