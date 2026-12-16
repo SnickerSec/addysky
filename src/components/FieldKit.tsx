@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Copy, Download, Gem, RotateCcw, Shield, Upload, Volume2, VolumeX, Zap } from 'lucide-react';
+import { Cloud, CloudOff, Copy, Download, Gem, RotateCcw, Shield, Upload, Volume2, VolumeX, Zap } from 'lucide-react';
 import { BottomSheet } from './BottomSheet';
 import { formatCountdown, useNow, useStore } from './StoreProvider';
 import { MathDial } from './HUD';
@@ -11,7 +11,7 @@ import { loadSpireCareer, loadSpireRun } from '@/lib/spire/engine';
 import { haptic, play } from '@/lib/audio';
 
 export function FieldKit() {
-  const { state, ui, setUi, buyShield, buyBoost, claimQuest, toggleSound, importBackup, resetAll } = useStore();
+  const { state, ui, setUi, buyShield, buyBoost, claimQuest, toggleSound, importBackup, resetAll, onlineSave } = useStore();
   const now = useNow(1000);
   const [msg, setMsg] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -142,6 +142,8 @@ export function FieldKit() {
           </span>
         </button>
 
+        <OnlineSave now={now} />
+
         {/* Backup & Restore */}
         <div className="rounded-2xl border border-card-line p-3">
           <p className="text-sm font-medium text-white">Save backup</p>
@@ -218,7 +220,7 @@ export function FieldKit() {
           </button>
         ) : (
           <div className="rounded-2xl border border-coral/40 bg-coral/5 p-3 text-sm">
-            <p className="mb-2 text-coral-soft">Erase XP, streak, gems, solved cases, and Starspire records on this device?</p>
+            <p className="mb-2 text-coral-soft">Erase XP, streak, gems, solved cases, and Starspire records{onlineSave.status === 'off' ? ' on this device' : ', including your online copy'}?</p>
             <div className="flex gap-2">
               <button onClick={() => setConfirmReset(false)} className="min-h-11 flex-1 rounded-xl bg-white/5 text-white">
                 Keep
@@ -238,6 +240,98 @@ export function FieldKit() {
         )}
       </div>
     </BottomSheet>
+  );
+}
+
+function savedAgo(ms: number): string {
+  const min = Math.floor(ms / 60_000);
+  if (min < 1) return 'just now';
+  if (min < 60) return `${min} min ago`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `${h} hr ago`;
+  const d = Math.floor(h / 24);
+  return d === 1 ? 'yesterday' : `${d} days ago`;
+}
+
+function OnlineSave({ now }: { now: number }) {
+  const { onlineSave, deleteOnlineSave, turnOnOnlineSave } = useStore();
+  const { status, savedAt } = onlineSave;
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const off = status === 'off';
+  const text = {
+    checking: 'Checking your online copy…',
+    empty: 'Your progress will save automatically once you start playing.',
+    saving: 'Saving…',
+    saved: savedAt ? `Saved online ${savedAgo(now - savedAt)}.` : 'Saved online.',
+    local: 'Saved on this device. It will save online when the connection is back.',
+    off: 'Off. Your progress is only saved on this device.',
+  }[status];
+  const Icon = off || status === 'local' ? CloudOff : Cloud;
+
+  return (
+    <div className="rounded-2xl border border-card-line p-3">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium text-white">Online saving</p>
+          <p className="text-xs text-haze">{text}</p>
+          {!off && <p className="mt-1 text-xs text-haze">Only game progress is saved, with no name or email. It works in this browser only.</p>}
+        </div>
+        <Icon className={`h-5 w-5 shrink-0 ${status === 'saved' ? 'text-mint' : 'text-haze'}`} aria-hidden />
+      </div>
+      {off ? (
+        <button
+          type="button"
+          onClick={turnOnOnlineSave}
+          className="mt-2.5 min-h-11 w-full rounded-xl bg-white/5 text-xs font-semibold text-slate-200 hover:bg-white/10"
+        >
+          Turn on online saving
+        </button>
+      ) : confirming ? (
+        <div className="mt-2.5 rounded-xl border border-coral/40 bg-coral/5 p-3 text-sm">
+          <p className="mb-2 text-coral-soft">
+            Delete your online copy? Your progress stays on this device, and online saving turns off.
+          </p>
+          {failed && (
+            <p role="alert" className="mb-2 text-xs text-white">
+              Couldn&apos;t reach the server, so nothing was deleted. Try again later.
+            </p>
+          )}
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setConfirming(false)} className="min-h-11 flex-1 rounded-xl bg-white/5 text-white">
+              Keep
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                setFailed(false);
+                const ok = await deleteOnlineSave();
+                setBusy(false);
+                setFailed(!ok);
+                if (ok) setConfirming(false);
+              }}
+              className="min-h-11 flex-1 rounded-xl bg-coral font-semibold text-ink disabled:opacity-50"
+            >
+              {busy ? 'Deleting…' : 'Delete'}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => {
+            setFailed(false);
+            setConfirming(true);
+          }}
+          className="mt-1 min-h-11 text-xs text-haze underline underline-offset-2 hover:text-coral"
+        >
+          Delete my online data
+        </button>
+      )}
+    </div>
   );
 }
 

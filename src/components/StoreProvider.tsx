@@ -2,7 +2,17 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import * as S from '@/lib/retentionStore';
-import { SPIRE_SYNC_EVENT, saveSpireCareer, saveSpireRun } from '@/lib/spire/engine';
+import {
+  SPIRE_CAREER_KEY,
+  SPIRE_RUN_KEY,
+  SPIRE_SYNC_EVENT,
+  loadSpireCareer,
+  loadSpireRun,
+  saveSpireCareer,
+  saveSpireRun,
+} from '@/lib/spire/engine';
+import { PROGRESS_SAVED_EVENT } from '@/lib/saveEvents';
+import { SYNC_META_KEY, createProgressSync, parseMeta, type SyncMeta, type SyncStatus } from '@/lib/progressSync';
 import type { MathMode } from '@/data/curriculum';
 import { installAudioUnlock, play, setSoundEnabled } from '@/lib/audio';
 
@@ -40,6 +50,15 @@ interface StoreApi {
   dismissNotice: (id: string) => void;
   importBackup: (raw: string) => { ok: true } | { ok: false; error: string };
   resetAll: () => void;
+  onlineSave: { status: SyncStatus; savedAt: number | null };
+  /** Deletes the online copy and turns online saving off; resolves false if the server couldn't be reached. */
+  deleteOnlineSave: () => Promise<boolean>;
+  turnOnOnlineSave: () => void;
+}
+
+/** One online save at a time across open tabs; older browsers without locks go one tab at a time. */
+function tabLock<T>(job: () => Promise<T>): Promise<T> {
+  return navigator.locks ? (navigator.locks.request('addysky-sync', job) as Promise<T>) : job();
 }
 
 const Ctx = createContext<StoreApi | null>(null);
@@ -49,6 +68,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [ui, setUiState] = useState<UI>({ fieldKitOpen: false, repairOpen: false });
   const ref = useRef(state);
+  const [onlineSave, setOnlineSave] = useState<StoreApi['onlineSave']>({ status: 'checking', savedAt: null });
+  const syncRef = useRef<ReturnType<typeof createProgressSync> | null>(null);
 
   const commit = useCallback((next: S.RetentionState) => {
     ref.current = next;
@@ -75,6 +96,70 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       document.removeEventListener('visibilitychange', onVis);
       window.clearInterval(iv);
       removeUnlock();
+    };
+  }, [commit]);
+
+  // Mirror progress online. Runs after the hydration effect above, so local progress is loaded first.
+  useEffect(() => {
+    let memoryMeta: string | null = null; // Used when the browser blocks localStorage.
+    const sync = createProgressSync({
+      // Prefer localStorage: every tab shares it, while this tab's memory may be out of date.
+      read: () => ({ state: S.loadState(ref.current), spire: { career: loadSpireCareer(), activeRun: loadSpireRun() } }),
+      apply: (save) => {
+        commit(S.rollover(save.state));
+        saveSpireCareer(save.spire.career);
+        saveSpireRun(save.spire.activeRun);
+        window.dispatchEvent(new Event(SPIRE_SYNC_EVENT));
+      },
+      readMeta: () => {
+        try {
+          return parseMeta(window.localStorage.getItem(SYNC_META_KEY) ?? memoryMeta);
+        } catch {
+          return parseMeta(memoryMeta);
+        }
+      },
+      writeMeta: (meta: SyncMeta) => {
+        memoryMeta = JSON.stringify(meta);
+        try {
+          window.localStorage.setItem(SYNC_META_KEY, memoryMeta);
+        } catch {
+          /* kept in memory for this visit */
+        }
+      },
+      fetch: (...args) => window.fetch(...args),
+      lock: tabLock,
+      onStatus: (status, savedAt) => setOnlineSave({ status, savedAt }),
+    });
+    syncRef.current = sync;
+    const onHide = () => document.visibilityState === 'hidden' && void sync.sync(true);
+    // Another tab saved: follow it, so this tab can't later overwrite newer progress.
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (!e.persisted) return; // A page restored by the back button missed any storage events.
+      ref.current = S.loadState(ref.current);
+      setState(ref.current);
+      window.dispatchEvent(new Event(SPIRE_SYNC_EVENT));
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === S.STORAGE_KEY && e.newValue) {
+        ref.current = S.loadState(ref.current);
+        setState(ref.current);
+      } else if (e.key === SPIRE_RUN_KEY || e.key === SPIRE_CAREER_KEY) {
+        window.dispatchEvent(new Event(SPIRE_SYNC_EVENT));
+      }
+    };
+    window.addEventListener(PROGRESS_SAVED_EVENT, sync.changed);
+    window.addEventListener('online', sync.online);
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('pageshow', onPageShow);
+    document.addEventListener('visibilitychange', onHide);
+    void sync.sync();
+    return () => {
+      sync.stop();
+      window.removeEventListener(PROGRESS_SAVED_EVENT, sync.changed);
+      window.removeEventListener('online', sync.online);
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('pageshow', onPageShow);
+      document.removeEventListener('visibilitychange', onHide);
     };
   }, [commit]);
 
@@ -165,8 +250,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         saveSpireCareer({ runsPlayed: 0, wins: 0, bestFloor: 0 });
         if (typeof window !== 'undefined') window.dispatchEvent(new Event(SPIRE_SYNC_EVENT));
       },
+      onlineSave,
+      deleteOnlineSave: () => syncRef.current?.deleteOnline() ?? Promise.resolve(false),
+      turnOnOnlineSave: () => void syncRef.current?.turnOn(),
     }),
-    [state, hydrated, ui, setUi, update, commit],
+    [state, hydrated, ui, setUi, update, commit, onlineSave],
   );
 
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
