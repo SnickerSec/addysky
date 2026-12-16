@@ -4,6 +4,7 @@ import { C_KMS, H_ALPHA_NM, HUBBLE_H0, hubbleDistanceMpc, observedWavelengthNm }
 import { circularVelocityKms, escapeVelocityKms } from './physics/orbital';
 import { moonCycleDay, moonIlluminationPct, moonPhaseNameFromAngle, noonSunAltitudeDeg } from './physics/skyGeometry';
 import { hzCenterAu, relativeTidalForce } from './physics/habitableTides';
+import { aphelionAu, orbitalPeriodYears, perihelionAu } from './physics/kepler';
 import { lightGatheringRatio, rayleighLimitArcsec } from './physics/optics';
 import { eventHorizonKm, luminosity } from './physics/stars';
 import { hashString, mulberry32 } from './retentionStore';
@@ -333,6 +334,49 @@ export function generateProceduralQuestions(seed: string): ReviewQuestion[] {
     options: [thetaFmt, ...dOpt.wrong],
     correct: 0,
     explanation: `θ = 1.22 × (${dOpt.wl}×10⁻⁹ / ${dOpt.d}) × 206,265" ≈ ${thetaFmt}.`,
+  });
+
+  // 15. Kepler's Third Law orbital period (node 9.2)
+  const k3Cases = [
+    { a: 4, wrong: ['4 yr', '16 yr', '64 yr'] },
+    { a: 9, wrong: ['9 yr', '18 yr', '81 yr'] },
+    { a: 16, wrong: ['16 yr', '32 yr', '256 yr'] },
+    { a: 0.25, wrong: ['0.25 yr', '0.5 yr', '0.0625 yr'] },
+  ];
+  const k3Pick = k3Cases[Math.floor(rng() * k3Cases.length)];
+  const k3P = orbitalPeriodYears(k3Pick.a, 1);
+  const k3Label = k3P < 1 ? `${k3P.toFixed(3)} yr` : `${Math.round(k3P)} yr`;
+  out.push({
+    id: `proc-kepler3-${seed}-${k3Pick.a}`,
+    nodeId: '9.2',
+    sky: true,
+    prompt: `A planet orbits a 1 M☉ star at semi-major axis a = ${k3Pick.a} AU. Using Kepler’s Third Law (P² = a³), what is its orbital period?`,
+    options: [k3Label, ...k3Pick.wrong],
+    correct: 0,
+    explanation: `P = √(a³) = √(${k3Pick.a}³) = ${k3Label}.`,
+  });
+
+  // 16. Perihelion / Aphelion ellipse geometry (node 9.1 / 9.3)
+  const ellCases = [
+    { a: 4, e: 0.5, askPeri: true, wrong: ['6.0 AU', '4.0 AU', '1.0 AU'] },
+    { a: 6, e: 0.5, askPeri: false, wrong: ['3.0 AU', '6.0 AU', '12.0 AU'] },
+    { a: 10, e: 0.8, askPeri: true, wrong: ['18.0 AU', '8.0 AU', '5.0 AU'] },
+    { a: 10, e: 0.8, askPeri: false, wrong: ['2.0 AU', '8.0 AU', '10.0 AU'] },
+  ];
+  const ellPick = ellCases[Math.floor(rng() * ellCases.length)];
+  const ellVal = ellPick.askPeri ? perihelionAu(ellPick.a, ellPick.e) : aphelionAu(ellPick.a, ellPick.e);
+  out.push({
+    id: `proc-ellipse-${seed}-${ellPick.a}-${ellPick.e}-${ellPick.askPeri ? 'q' : 'Q'}`,
+    nodeId: ellPick.e >= 0.8 ? '9.3' : '9.1',
+    sky: true,
+    prompt: ellPick.askPeri
+      ? `A comet orbits with semi-major axis a = ${ellPick.a} AU and eccentricity e = ${ellPick.e.toFixed(1)}. What is its closest approach (perihelion q = a(1 − e))?`
+      : `A comet orbits with semi-major axis a = ${ellPick.a} AU and eccentricity e = ${ellPick.e.toFixed(1)}. What is its farthest distance (aphelion Q = a(1 + e))?`,
+    options: [`${ellVal.toFixed(1)} AU`, ...ellPick.wrong],
+    correct: 0,
+    explanation: ellPick.askPeri
+      ? `Perihelion q = a(1 − e) = ${ellPick.a} × (1 − ${ellPick.e.toFixed(1)}) = ${ellVal.toFixed(1)} AU.`
+      : `Aphelion Q = a(1 + e) = ${ellPick.a} × (1 + ${ellPick.e.toFixed(1)}) = ${ellVal.toFixed(1)} AU.`,
   });
 
   return out;

@@ -11,7 +11,8 @@ export type SimulatorType =
   | 'seasons_tilt'
   | 'moon_eclipses'
   | 'habitable_tides'
-  | 'telescope_optics';
+  | 'telescope_optics'
+  | 'kepler_orbits';
 
 /**
  * Consequence-feedback keys:
@@ -51,7 +52,7 @@ export interface ModeContent {
   };
 }
 
-export type CaseNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+export type CaseNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 
 export interface InvestigationNode {
   id: string;
@@ -119,6 +120,11 @@ export const CASE_META: Record<CaseNumber, { title: string; constellation: strin
     title: 'Telescopes & Starlight Optics',
     constellation: 'Perseus',
     blurb: 'Why giant mirrors capture fainter galaxies and sharper waves split close double stars.',
+  },
+  9: {
+    title: 'Laws of Planetary Motion',
+    constellation: 'Draco',
+    blurb: 'Elliptical paths, equal-area speed sweeps, Kepler’s harmonic law, and plunging comets.',
   },
 };
 
@@ -1251,6 +1257,180 @@ export const CURRICULUM: InvestigationNode[] = [
       },
     },
   },
+  // =========================================================================
+  // CASE 9: LAWS OF PLANETARY MOTION (Draco) — Kepler's Laws & Comets
+  // =========================================================================
+  {
+    id: '9.1',
+    caseNumber: 9,
+    caseTitle: CASE_META[9].title,
+    constellationName: 'Draco',
+    featuredStar: 'Thuban',
+    viewingSeason: 'Circumpolar (peaks May – August)',
+    viewingGear: 'Naked eye',
+    skyTip:
+      'Trace Draco’s winding tail between the Big Dipper and Little Dipper to spot modest star Thuban. Five thousand years ago, Earth’s slow axial wobble pointed our North Pole straight at Thuban — it was the Pole Star when Egypt’s Great Pyramids were built!',
+    title: 'Ellipses & Equal Areas',
+    coordinates: { x: 32, y: 100 },
+    prerequisites: ['8.2'],
+    xpReward: 50,
+    simulator: 'kepler_orbits',
+    simulatorDefaults: { semiMajorAxis: 2.0, eccentricity: 0.02, starMass: 1.0 },
+    lockedParams: ['semiMajorAxis', 'starMass'],
+    content: {
+      intuition: {
+        briefing:
+          'Planets don’t travel in perfect circles — Kepler discovered they trace ellipses with the Sun offset at one focus (F₁). Slowly drag Eccentricity up from 0.02 to 0.70 and compare the fat golden wedge near the star with the long skinny blue wedge far away: both take the exact same time (P/12)!',
+        missionGoal: 'Watch how the planet’s speed changes across the two shaded equal-time wedges, then pick the rule Kepler discovered.',
+        formulaReveal:
+          'Kepler’s First & Second Laws:\n1. Every orbit is an ellipse with the star at one focus (q = a(1−e), Q = a(1+e)).\n2. A line from star to planet sweeps equal areas in equal times — so planets move fastest at perihelion and slowest at aphelion!',
+        question: {
+          prompt: 'In an eccentric orbit, the golden wedge near the star is short and wide, while the blue wedge far away is long and skinny — yet both cover the exact same area in the same time. What does that mean for the planet’s speed?',
+          options: [
+            'The planet speeds up near perihelion and slows down near aphelion',
+            'The planet moves at one constant speed all the way around its ellipse',
+            'The planet moves fastest when farthest from the star',
+            'The planet stops briefly at the empty focus F₂',
+          ],
+          correctOption: 0,
+          consequenceFeedback: {
+            'The planet speeds up near perihelion and slows down near aphelion':
+              'Exactly! To sweep the same wedge area with a shorter radius near the star, the planet must travel a much longer arc — whipping past perihelion fast and coasting slowly through aphelion.',
+            'The planet moves at one constant speed all the way around its ellipse':
+              'Only a perfect circle (e = 0) has constant speed! On an ellipse, gravity accelerates the planet as it falls inward toward perihelion.',
+            'The planet moves fastest when farthest from the star':
+              'Look at the green velocity arrow: it shrinks to its shortest length at aphelion (Q) and stretches longest at perihelion (q)!',
+            'The planet stops briefly at the empty focus F₂':
+              'Nothing sits at F₂ — it’s pure geometry! The planet stays on the elliptical path the entire time.',
+          },
+        },
+      },
+      deep_dive: {
+        briefing:
+          'Conservation of angular momentum (r × v = constant at the apsides) gives an exact speed ratio between perihelion and aphelion: v_p / v_a = Q / q = (1 + e) / (1 − e).',
+        missionGoal: 'Calculate how many times faster a body moves at perihelion than at aphelion in an orbit with eccentricity e = 0.60.',
+        formulaReveal:
+          'From angular momentum conservation:\nq · v_p = Q · v_a  ⇒  v_p / v_a = (1 + e) / (1 − e)\n\nFor e = 0.60:\n(1 + 0.60) / (1 − 0.60) = 1.60 / 0.40 = 4.0× faster!',
+        question: {
+          prompt: 'For an eccentric orbit with e = 0.60, how many times faster does the planet travel at perihelion than at aphelion?',
+          numericTarget: { unit: '×', expectedValue: 4, tolerancePercent: 2 },
+          consequenceFeedback: {
+            too_low: 'Compute (1 + e) / (1 − e) = (1 + 0.60) / (1 − 0.60) = 1.60 / 0.40.',
+            too_high: 'Divide 1.60 by 0.40 — it simplifies cleanly to a single whole number!',
+            correct: '4.0× faster at perihelion! That angular-momentum whip is Kepler’s Second Law expressed in velocity.',
+          },
+        },
+      },
+    },
+  },
+  {
+    id: '9.2',
+    caseNumber: 9,
+    caseTitle: CASE_META[9].title,
+    constellationName: 'Draco',
+    featuredStar: 'Eltanin',
+    viewingSeason: 'Summer & autumn evenings',
+    viewingGear: 'Naked eye',
+    skyTip:
+      'Find the diamond-shaped head of Draco high overhead in summer — orange giant Eltanin is its brightest star. Observing Eltanin’s tiny annual shift led James Bradley to discover the aberration of starlight in 1728, proving Earth truly orbits the Sun!',
+    title: 'The Harmonic Law (P² = a³)',
+    coordinates: { x: 68, y: 100 },
+    prerequisites: ['9.1'],
+    xpReward: 55,
+    simulator: 'kepler_orbits',
+    simulatorDefaults: { semiMajorAxis: 1.0, eccentricity: 0.05, starMass: 1.0 },
+    lockedParams: ['eccentricity', 'starMass'],
+    deepSetup: {
+      defaults: { semiMajorAxis: 4.0, eccentricity: 0.1, starMass: 1.0 },
+      locked: ['semiMajorAxis', 'eccentricity'],
+    },
+    content: {
+      intuition: {
+        briefing:
+          'Farther planets don’t just have longer tracks to travel — weaker gravity makes them move slower too! That double penalty creates Kepler’s Third Law: P² = a³ (for a 1 M☉ star). Slide Semi-Major Axis (a) outward until the Period badge hits exactly 8.00 years.',
+        missionGoal: 'Dial Semi-Major Axis (a) around a 1.0 M☉ star until the orbital period reaches 8.0 years, then lock it in.',
+        formulaReveal:
+          'Kepler’s Third Law (Harmonic Law):\nP² = a³  ⇒  P = a^(3/2)\n\nWhen a = 4.0 AU:\na³ = 64  ⇒  P = √64 = 8.0 years!',
+        question: {
+          prompt: 'Lock in the Semi-Major Axis (in AU) around a 1 M☉ star that gives an orbital period of exactly 8.0 years:',
+          numericTarget: { unit: 'AU', expectedValue: 4.0, tolerancePercent: 6, simParam: 'semiMajorAxis' },
+          consequenceFeedback: {
+            too_low: 'Period is still under 8 years! Slide Semi-Major Axis farther out until the Period badge reads ~8.0 yr.',
+            too_high: 'Period is over 8 years now — remember 4³ = 64 = 8², so pull Semi-Major Axis back toward 4.0 AU.',
+            correct: '4.00 AU! Notice eccentricity doesn’t even affect orbital period — only semi-major axis a and star mass M set the clock.',
+          },
+        },
+      },
+      deep_dive: {
+        briefing:
+          'Newton generalized Kepler’s Third Law to include gravity’s driver — mass: P² = a³ / M (in years, AU, and solar masses). That lets astronomers weigh any star simply by timing a planet’s orbit!',
+        missionGoal: 'Find a star’s mass (in M☉) if a planet orbiting at a = 4.0 AU completes one full orbit in P = 4.0 years.',
+        formulaReveal:
+          'Newton’s generalized Kepler III:\nP² = a³ / M  ⇒  M = a³ / P²\n\nFor a = 4.0 AU, P = 4.0 yr:\nM = 4³ / 4² = 64 / 16 = 4.0 M☉!',
+        question: {
+          prompt: 'A planet orbits at a = 4.0 AU with period P = 4.0 years. Using M = a³ / P², what is the host star’s mass (in M☉)?',
+          numericTarget: { unit: 'M☉', expectedValue: 4, tolerancePercent: 3 },
+          consequenceFeedback: {
+            too_low: 'Around a 1 M☉ star, a = 4 AU takes 8 years — to complete the orbit in half the time (4 yr), the star must be 4× more massive!',
+            too_high: 'Compute a³ / P² = 64 / 16.',
+            correct: '4.0 M☉! Timing orbits is the single most accurate way astronomers weigh stars, binary pairs, and even the supermassive black hole at our Galaxy’s core.',
+          },
+        },
+      },
+    },
+  },
+  {
+    id: '9.3',
+    caseNumber: 9,
+    caseTitle: CASE_META[9].title,
+    constellationName: 'Draco',
+    featuredStar: 'Rastaban',
+    viewingSeason: 'Summer & autumn evenings',
+    viewingGear: 'Binoculars',
+    skyTip:
+      'Beside Eltanin in Draco’s head gleams yellow supergiant Rastaban — right near the radiant of the October Draconid meteor shower, debris shed by periodic comet 21P/Giacobini-Zinner along its eccentric ellipse!',
+    title: 'Comet Plunge & Halley’s Orbit',
+    coordinates: { x: 40, y: 100 },
+    prerequisites: ['9.2'],
+    xpReward: 55,
+    simulator: 'kepler_orbits',
+    simulatorDefaults: { semiMajorAxis: 17.8, eccentricity: 0.2, starMass: 1.0 },
+    lockedParams: ['semiMajorAxis', 'starMass'],
+    content: {
+      intuition: {
+        briefing:
+          'Halley’s Comet has a huge semi-major axis (a = 17.8 AU) — spending almost its entire 75-year orbit frozen in the outer solar system! Drag Eccentricity all the way up past 0.90 until its closest approach (q) plunges inside Earth’s 1 AU orbit and watch twin solar-wind tails ignite!',
+        missionGoal: 'Stretch Halley’s eccentricity above 0.90 so perihelion plunges inside ~1 AU (near Halley’s real e = 0.967), then lock it in.',
+        formulaReveal:
+          'Comet Perihelion & Aphelion:\nq = a(1 − e),   Q = a(1 + e)\n\nFor Halley’s Comet (a = 17.8 AU, e = 0.967):\nq ≈ 0.59 AU (inside Venus’s orbit!) · Q ≈ 35.0 AU (past Neptune!)',
+        question: {
+          prompt: 'Lock in a comet-like Eccentricity (around 0.94–0.97) that sends this 17.8 AU orbit diving into the inner solar system with blazing tails:',
+          numericTarget: { unit: '', expectedValue: 0.94, tolerancePercent: 6, simParam: 'eccentricity' },
+          consequenceFeedback: {
+            too_low: 'Still far outside Earth’s orbit! Push Eccentricity above 0.90 so q drops near 1 AU and sunlight vaporizes the icy coma.',
+            too_high: 'Right on the edge of escape! Keep e in the bound Halley-comet range (0.90–0.97).',
+            correct: 'Comet plunge unlocked! Notice its blue ion tail always points straight AWAY from the Sun — blown outward by the solar wind, even as the comet flies away!',
+          },
+        },
+      },
+      deep_dive: {
+        briefing:
+          'Halley’s Comet orbits our 1 M☉ Sun with semi-major axis a = 17.8 AU and extreme eccentricity e = 0.967. Even with that wildly stretched ellipse, Kepler’s Third Law still predicts its exact return period.',
+        missionGoal: 'Calculate Halley’s Comet’s orbital period (in years) from a = 17.8 AU using P = √(a³).',
+        formulaReveal:
+          'Kepler’s Third Law (independent of eccentricity!):\nP = √(a³) = a^(3/2)\n\nFor Halley (a = 17.8 AU):\n17.8³ ≈ 5,639.8  ⇒  P = √5,639.8 ≈ 75.1 years!',
+        question: {
+          prompt: 'Halley’s Comet has semi-major axis a = 17.8 AU around the Sun (1 M☉). What is its orbital period (in years)?',
+          numericTarget: { unit: 'yr', expectedValue: 75.1, tolerancePercent: 3 },
+          consequenceFeedback: {
+            too_low: 'Cube 17.8 first (17.8 × 17.8 × 17.8 ≈ 5,640), then take the square root.',
+            too_high: 'Remember to take the SQUARE ROOT of 17.8³ (~5,640) — Halley returns roughly once per human lifetime (~75 years).',
+            correct: '75.1 years! Edmond Halley used Newton’s laws in 1705 to predict its 1758 return — and it will blaze back through our skies again in 2061!',
+          },
+        },
+      },
+    },
+  },
 ];
 
 export function getNode(id: string): InvestigationNode | undefined {
@@ -1765,6 +1945,57 @@ export const REVIEW_BANK: ReviewQuestion[] = [
     correct: 0,
     explanation: 'Diffraction angle θ is directly proportional to wavelength λ, so 4× longer waves widen the Airy disk by 4×.',
   },
+  {
+    id: 'r-9.1-a',
+    nodeId: '9.1',
+    sky: true,
+    prompt: 'According to Kepler’s Second Law (equal areas in equal times), where in an elliptical orbit does a planet or comet move fastest?',
+    options: ['At perihelion (closest to the star)', 'At aphelion (farthest from the star)', 'Halfway between perihelion and aphelion', 'Its orbital speed never changes'],
+    correct: 0,
+    explanation: 'Closer to the star the radius vector is shorter, so the body must sweep a faster arc at perihelion to cover the same area per unit time.',
+  },
+  {
+    id: 'r-9.1-b',
+    nodeId: '9.1',
+    prompt: 'An asteroid has semi-major axis a = 4.0 AU and eccentricity e = 0.50. What is its perihelion distance q = a(1 − e)?',
+    options: ['2.0 AU', '6.0 AU', '4.0 AU', '1.0 AU'],
+    correct: 0,
+    explanation: 'Closest approach is q = a(1 − e) = 4.0 × (1 − 0.50) = 2.0 AU (while aphelion is Q = 4.0 × 1.50 = 6.0 AU).',
+  },
+  {
+    id: 'r-9.2-a',
+    nodeId: '9.2',
+    sky: true,
+    prompt: 'A planet orbits a 1 M☉ star at semi-major axis a = 4 AU. Using Kepler’s Third Law (P² = a³), what is its orbital period?',
+    options: ['8 years', '4 years', '16 years', '64 years'],
+    correct: 0,
+    explanation: 'P = √(a³) = √(4³) = √64 = 8 years.',
+  },
+  {
+    id: 'r-9.2-b',
+    nodeId: '9.2',
+    prompt: 'How does Newton’s generalized Kepler’s Third Law (P² = a³ / M) change a planet’s orbital period if the host star’s mass M quadruples at the same distance a?',
+    options: ['The orbital period is cut in half (twice as fast)', 'The orbital period doubles', 'The orbital period drops to one-fourth', 'Star mass does not affect orbital period'],
+    correct: 0,
+    explanation: 'Since P = √(a³ / M), multiplying M by 4 divides P by √4 = 2.',
+  },
+  {
+    id: 'r-9.3-a',
+    nodeId: '9.3',
+    sky: true,
+    prompt: 'Tonight’s Sky: Which direction does a comet’s glowing blue ion tail always point as it loops around the Sun?',
+    options: ['Directly away from the Sun, pushed outward by the solar wind', 'Straight behind the comet’s direction of motion like smoke from a train', 'Directly toward the Sun due to gravity', 'Northward toward Polaris'],
+    correct: 0,
+    explanation: 'Solar wind particles and radiation pressure blow comet tails away from the Sun — so a receding comet actually flies tail-first!',
+  },
+  {
+    id: 'r-9.3-b',
+    nodeId: '9.3',
+    prompt: 'Halley’s Comet orbits with a = 17.8 AU and extreme eccentricity e = 0.967. Where does it spend the vast majority of its 75-year orbit?',
+    options: ['Moving slowly in the frigid outer solar system near aphelion', 'Racing tightly around the inner planets', 'Split evenly between inside and outside Earth’s orbit', 'Hovering stationary at the empty focus'],
+    correct: 0,
+    explanation: 'By Kepler’s Second Law, Halley crawls at under 1 km/s near aphelion (35 AU) and whips past the Sun at ~55 km/s in just a few months.',
+  },
 ];
 
 export interface ChartStar {
@@ -1777,7 +2008,7 @@ export interface ChartStar {
 }
 
 export const STAR_CHART: Record<
-  'Lyra' | 'Orion' | 'Cygnus' | 'Taurus' | 'Virgo' | 'Ursa Major' | 'Cassiopeia' | 'Perseus',
+  'Lyra' | 'Orion' | 'Cygnus' | 'Taurus' | 'Virgo' | 'Ursa Major' | 'Cassiopeia' | 'Perseus' | 'Draco',
   { season: string; summary: string; stars: ChartStar[]; lines: Array<[number, number]> }
 > = {
   Lyra: {
@@ -1945,6 +2176,30 @@ export const STAR_CHART: Record<
       [0, 3],
       [3, 4],
       [4, 5],
+    ],
+  },
+  Draco: {
+    season: 'Visible year-round (peaks May – September)',
+    summary: 'The sinuous northern dragon coiling around the north ecliptic pole, home to ancient pole star Thuban and the Draconid meteor radiant.',
+    stars: [
+      { name: 'Eltanin', x: 80, y: 74, mag: 2.2, spectral: 'K5III · ~3,930 K', note: 'Brightest star in Draco; measuring its tiny annual aberration proved Earth orbits the Sun.' },
+      { name: 'Rastaban', x: 68, y: 82, mag: 2.8, spectral: 'G2Ib · ~5,160 K', note: 'Yellow supergiant marking the dragon’s eye beside the October Draconid comet-shower radiant.' },
+      { name: 'Kuma', x: 64, y: 66, mag: 4.9, spectral: 'A4V + A4V', note: 'Identical twin white stars easily split in binoculars — nicknamed the “Cat’s Eyes”.' },
+      { name: 'Grumium', x: 76, y: 60, mag: 3.7, spectral: 'K2III · ~4,440 K', note: 'Orange giant completing Draco’s distinctive four-star lozenge head.' },
+      { name: 'Altais', x: 62, y: 42, mag: 3.1, spectral: 'G9III · ~4,820 K', note: 'Yellow giant along Draco’s upper coil overlooking the Cat’s Eye Nebula (NGC 6543).' },
+      { name: 'Edasich', x: 42, y: 30, mag: 3.3, spectral: 'K2III · ~4,500 K', note: 'Orange giant hosting a massive gas giant planet on a strongly eccentric (e = 0.71!) orbit.' },
+      { name: 'Thuban', x: 24, y: 46, mag: 3.7, spectral: 'A0III · ~10,100 K', note: 'Earth’s Pole Star ~4,800 years ago when the Great Pyramids of Giza were built.' },
+      { name: 'Giausar', x: 14, y: 24, mag: 3.8, spectral: 'M0III · ~3,900 K', note: 'Cool red giant anchoring the far tip of Draco’s tail.' },
+    ],
+    lines: [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 0],
+      [3, 4],
+      [4, 5],
+      [5, 6],
+      [6, 7],
     ],
   },
 };

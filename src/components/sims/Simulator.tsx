@@ -17,11 +17,13 @@ import { SeasonsStage } from './SeasonsStage';
 import { MoonPhaseStage } from './MoonPhaseStage';
 import { HabitableTidesStage } from './HabitableTidesStage';
 import { TelescopeOpticsStage } from './TelescopeOpticsStage';
+import { KeplerStage } from './KeplerStage';
 import { describeLife, describeStar } from '@/lib/physics/stars';
 import { describeDoppler } from '@/lib/physics/doppler';
 import { describeMoonEclipse, describeSeasons } from '@/lib/physics/skyGeometry';
 import { describeHabitableTides } from '@/lib/physics/habitableTides';
 import { describeOptics } from '@/lib/physics/optics';
+import { describeKeplerOrbit } from '@/lib/physics/kepler';
 import { play } from '@/lib/audio';
 import { SLIDERS, type SimParams, type SliderDef } from './sliders';
 
@@ -89,6 +91,14 @@ export function SimStage({ type, params, realStars }: { type: SimulatorType; par
     }),
     [params.aperture, params.wavelength, params.separation, params.seeing],
   );
+  const keplerOrbits = useMemo(
+    () => ({
+      semiMajorAxis: params.semiMajorAxis ?? 1.0,
+      eccentricity: params.eccentricity ?? 0.017,
+      starMass: params.starMass ?? 1.0,
+    }),
+    [params.semiMajorAxis, params.eccentricity, params.starMass],
+  );
   if (type === 'hr_diagram') return <HrStage params={hr} realStars={realStars} />;
   if (type === 'stellar_life') return <LifeStageView params={life} />;
   if (type === 'doppler_redshift') return <DopplerStage params={doppler} />;
@@ -96,6 +106,7 @@ export function SimStage({ type, params, realStars }: { type: SimulatorType; par
   if (type === 'moon_eclipses') return <MoonPhaseStage params={moonEclipses} />;
   if (type === 'habitable_tides') return <HabitableTidesStage params={habitableTides} />;
   if (type === 'telescope_optics') return <TelescopeOpticsStage params={telescopeOptics} />;
+  if (type === 'kepler_orbits') return <KeplerStage params={keplerOrbits} />;
   if (type === 'orbital_sandbox') return <OrbitalStage params={orbital} />;
   if (type === 'stellar_spectra') return <SpectraStage params={spectra} />;
   // Remount when a target dip appears or goes away, so the light curve starts on the right scale.
@@ -128,6 +139,13 @@ export function describeOutcome(type: SimulatorType, p: SimParams): string {
       wavelength: p.wavelength ?? 550,
       separation: p.separation ?? 0.12,
       seeing: p.seeing ?? 0,
+    });
+  }
+  if (type === 'kepler_orbits') {
+    return describeKeplerOrbit({
+      semiMajorAxis: p.semiMajorAxis ?? 1.0,
+      eccentricity: p.eccentricity ?? 0.017,
+      starMass: p.starMass ?? 1.0,
     });
   }
   return describeTransit({

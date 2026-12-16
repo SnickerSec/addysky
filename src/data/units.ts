@@ -45,8 +45,8 @@ export const UNITS: Unit[] = [
     topics: [
       { title: 'Circular orbits', blurb: 'Find the one speed that keeps a planet in a perfect circle.', keywords: 'orbital velocity speed centripetal gravity newton', reading: '3-3-newtons-universal-law-of-gravitation', nodeId: '1.1' },
       { title: 'Escape speed', blurb: 'Launch a probe fast enough that it never comes back.', keywords: 'escape velocity energy ellipse hyperbola parabola spacecraft', reading: '3-5-motions-of-satellites-and-spacecraft', nodeId: '1.2' },
-      { title: 'Kepler’s laws', blurb: 'The three rules every planet’s orbit follows.', keywords: 'kepler ellipse period semimajor axis eccentricity third law', reading: '3-1-the-laws-of-planetary-motion' },
-      { title: 'Newton’s laws of motion', blurb: 'Force, mass, acceleration and momentum.', keywords: 'newton inertia force momentum density', reading: '3-2-newtons-great-synthesis' },
+      { title: 'Kepler’s laws', blurb: 'The three rules every planet’s orbit follows.', keywords: 'kepler ellipse period semimajor axis eccentricity third law', reading: '3-1-the-laws-of-planetary-motion', nodeId: '9.1' },
+      { title: 'Newton’s laws of motion', blurb: 'Force, mass, acceleration and momentum.', keywords: 'newton inertia force momentum density kepler mass', reading: '3-2-newtons-great-synthesis', nodeId: '9.2' },
     ],
   },
   {
@@ -72,7 +72,7 @@ export const UNITS: Unit[] = [
       { title: 'Giant planets', blurb: 'Jupiter, Saturn, Uranus and Neptune.', keywords: 'jovian gas giant ice giant jupiter saturn uranus neptune', reading: '11-2-the-giant-planets' },
       { title: 'Moons and rings', blurb: 'From Io’s volcanoes to Saturn’s rings.', keywords: 'galilean io europa ganymede callisto titan saturn', reading: '12-1-ring-and-moon-systems-introduced' },
       { title: 'Asteroids', blurb: 'Rocky leftovers between Mars and Jupiter.', keywords: 'belt ceres impact meteor', reading: '13-1-asteroids' },
-      { title: 'Comets', blurb: 'Icy visitors and why they grow tails.', keywords: 'tail coma oort kuiper halley', reading: '13-3-the-long-haired-comets' },
+      { title: 'Comets', blurb: 'Icy visitors and why they grow tails.', keywords: 'tail coma oort kuiper halley eccentricity perihelion aphelion', reading: '13-3-the-long-haired-comets', nodeId: '9.3' },
     ],
   },
   {

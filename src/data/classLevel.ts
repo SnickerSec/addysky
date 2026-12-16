@@ -880,4 +880,160 @@ export const CLASS_CONTENT: Record<string, ClassContent> = {
       },
     ],
   },
+  '9.1': {
+    briefing:
+      'An ellipse is defined by its semi-major axis a (average distance from the star) and eccentricity e (0 = circle, approaching 1 = long cigar). The closest approach is perihelion q = a(1 − e), and the farthest point is aphelion Q = a(1 + e).',
+    missionGoal: 'Calculate the perihelion distance q (in AU) of an asteroid orbiting with a = 4.0 AU and eccentricity e = 0.50.',
+    formulaReveal:
+      'Perihelion & Aphelion:\nq = a(1 − e),   Q = a(1 + e)\n\nFor a = 4.0 AU, e = 0.50:\nq = 4.0 × (1 − 0.50) = 2.0 AU',
+    setup: { defaults: { semiMajorAxis: 4.0, eccentricity: 0.5, starMass: 1.0 }, locked: ['starMass'] },
+    question: {
+      prompt: 'An asteroid orbits with semi-major axis a = 4.0 AU and eccentricity e = 0.50. What is its perihelion distance q (in AU)?',
+      numericTarget: { unit: 'AU', expectedValue: 2.0, tolerancePercent: 2 },
+      consequenceFeedback: {
+        too_low: 'Multiply a = 4.0 AU by (1 − 0.50) = 0.50.',
+        too_high: '6.0 AU is aphelion a(1 + e)! For closest approach (perihelion), subtract e: a(1 − e).',
+        correct: '2.0 AU! Notice that (q + Q) / 2 = (2.0 + 6.0) / 2 = 4.0 AU — semi-major axis a is always the exact average of perihelion and aphelion.',
+      },
+    },
+    example: {
+      problem: 'Mercury orbits with a = 0.39 AU and e = 0.21. Find its perihelion q.',
+      steps: ['Compute 1 − e = 1 − 0.21 = 0.79.', 'Multiply 0.39 × 0.79 ≈ 0.31 AU.'],
+      answer: 'About 0.31 AU from the Sun.',
+    },
+    hints: [
+      'Use the perihelion formula q = a(1 − e).',
+      'First compute 1 − 0.50 = 0.50.',
+      'Multiply 4.0 × 0.50.',
+    ],
+    practice: [
+      {
+        prompt: 'What is the aphelion distance Q (in AU) of the same asteroid (a = 4.0 AU, e = 0.50)?',
+        numeric: { value: 6.0, unit: 'AU', tolerancePercent: 2 },
+        solution: 'Q = a(1 + e) = 4.0 × (1 + 0.50) = 6.0 AU.',
+      },
+      {
+        prompt: 'A planet has perihelion q = 1.0 AU and aphelion Q = 3.0 AU. What is its semi-major axis a (in AU)?',
+        numeric: { value: 2.0, unit: 'AU', tolerancePercent: 2 },
+        solution: 'a = (q + Q) / 2 = (1.0 + 3.0) / 2 = 2.0 AU.',
+      },
+      {
+        prompt: 'What sits at the second focus (F₂) of a planet’s elliptical orbit?',
+        choices: {
+          options: [
+            'Empty space — the host star occupies only one focus (F₁)',
+            'A hidden companion star',
+            'The planet’s largest moon',
+            'The center of the Milky Way',
+          ],
+          correct: 0,
+        },
+        solution: 'In Kepler’s First Law, the Sun sits at one focus and the second focus is simply an empty geometric point.',
+      },
+    ],
+  },
+  '9.2': {
+    briefing:
+      'Kepler’s Third Law links orbital size and duration cleanly: for planets orbiting a 1 M☉ star, P² = a³ (with P in Earth years and a in AU). Taking the square root gives P = √(a³) = a^(3/2).',
+    missionGoal: 'Calculate the orbital period P (in Earth years) of a ringed giant planet orbiting a 1 M☉ star at a = 9.0 AU.',
+    formulaReveal:
+      'Kepler’s Third Law (for 1 M☉):\nP² = a³  ⇒  P = √(a³) = (√a)³\n\nFor a = 9.0 AU:\n√9 = 3  ⇒  P = 3³ = 27 years!',
+    setup: { defaults: { semiMajorAxis: 9.0, eccentricity: 0.05, starMass: 1.0 }, locked: ['eccentricity', 'starMass'] },
+    question: {
+      prompt: 'A giant planet orbits a 1 M☉ star at semi-major axis a = 9.0 AU. What is its orbital period P (in years)?',
+      numericTarget: { unit: 'yr', expectedValue: 27, tolerancePercent: 2 },
+      consequenceFeedback: {
+        too_low: 'Remember P grows faster than a: compute √(9³) = (√9)³ = 3³.',
+        too_high: '729 is a³ = P² — take the square root of 729 to get P!',
+        correct: '27 years! Saturn sits right nearby at a = 9.54 AU and takes 29.5 years to circle the Sun.',
+      },
+    },
+    example: {
+      problem: 'An asteroid orbits the Sun at a = 4.0 AU. What is its orbital period?',
+      steps: ['Compute a³ = 4³ = 64.', 'Take the square root: P = √64 = 8.0 years.'],
+      answer: '8.0 years.',
+    },
+    hints: [
+      'Use Kepler’s Third Law: P² = a³.',
+      'A handy shortcut: P = (√a)³.',
+      'Since √9 = 3, compute 3 × 3 × 3.',
+    ],
+    practice: [
+      {
+        prompt: 'A dwarf planet orbits our Sun with period P = 64 years. Using a = P^(2/3) (cube root of P²), what is its semi-major axis a (in AU)?',
+        numeric: { value: 16, unit: 'AU', tolerancePercent: 2 },
+        solution: 'Cube root of 64 is 4, and 4² = 16 AU (check: 16³ = 4096 = 64²).',
+      },
+      {
+        prompt: 'Using Newton’s P² = a³ / M, what is the orbital period (in years) of a planet at a = 1.0 AU around a 4.0 M☉ star?',
+        numeric: { value: 0.5, unit: 'yr', tolerancePercent: 3 },
+        solution: 'P = √(1³ / 4) = √0.25 = 0.50 years (6 months).',
+      },
+      {
+        prompt: 'Two comets share the exact same semi-major axis a = 10 AU around the Sun, but Comet A is nearly circular (e = 0.05) while Comet B is stretched (e = 0.90). Which has the longer orbital period?',
+        choices: {
+          options: [
+            'Neither — they have the exact same orbital period because P depends only on a and M',
+            'Comet B takes twice as long',
+            'Comet A takes longer because its circle is wider',
+            'Comet B escapes immediately',
+          ],
+          correct: 0,
+        },
+        solution: 'Eccentricity e does not appear in P² = a³ / M — any two orbits with equal semi-major axis around the same star have identical periods!',
+      },
+    ],
+  },
+  '9.3': {
+    briefing:
+      'Periodic comets dive from the icy outer solar system on extreme ellipses (e > 0.8). Halley’s Comet has a = 17.8 AU and e = 0.967 — whipping inside Venus’s orbit at perihelion before coasting past Neptune at aphelion Q = a(1 + e).',
+    missionGoal: 'Calculate Halley’s Comet’s aphelion distance Q (in AU) from a = 17.8 AU and e = 0.967.',
+    formulaReveal:
+      'Aphelion Distance:\nQ = a(1 + e)\n\nFor Halley’s Comet (a = 17.8 AU, e = 0.967):\nQ = 17.8 × 1.967 ≈ 35.0 AU (beyond Neptune at 30 AU!)',
+    setup: { defaults: { semiMajorAxis: 17.8, eccentricity: 0.967, starMass: 1.0 }, locked: ['starMass'] },
+    question: {
+      prompt: 'Halley’s Comet has semi-major axis a = 17.8 AU and eccentricity e = 0.967. What is its aphelion distance Q (in AU)?',
+      numericTarget: { unit: 'AU', expectedValue: 35.0, tolerancePercent: 2 },
+      consequenceFeedback: {
+        too_low: 'Multiply a = 17.8 AU by (1 + 0.967) = 1.967 — aphelion is nearly 2× the semi-major axis!',
+        too_high: 'Even at e = 1, Q cannot exceed 2a = 35.6 AU. Compute 17.8 × 1.967.',
+        correct: '35.0 AU — out in the Kuiper Belt beyond Neptune! Every 75 years it dives back to 0.59 AU and lights up our sky.',
+      },
+    },
+    example: {
+      problem: 'A short-period comet has a = 5.0 AU and e = 0.80. Find its aphelion Q.',
+      steps: ['Compute 1 + e = 1 + 0.80 = 1.80.', 'Multiply 5.0 × 1.80 = 9.0 AU.'],
+      answer: '9.0 AU (near Saturn’s orbit).',
+    },
+    hints: [
+      'Aphelion is the farthest point: Q = a(1 + e).',
+      'Add 1 + 0.967 = 1.967.',
+      'Multiply 17.8 × 1.967.',
+    ],
+    practice: [
+      {
+        prompt: 'What is Halley’s Comet’s perihelion distance q = a(1 − e) in AU (with a = 17.8 AU, e = 0.967)?',
+        numeric: { value: 0.59, unit: 'AU', tolerancePercent: 4 },
+        solution: 'q = 17.8 × (1 − 0.967) = 17.8 × 0.033 ≈ 0.59 AU — closer to the Sun than Venus (0.72 AU)!',
+      },
+      {
+        prompt: 'Using v_p / v_a = (1 + e) / (1 − e), roughly how many times faster does a comet with e = 0.90 travel at perihelion than at aphelion?',
+        numeric: { value: 19, unit: '×', tolerancePercent: 3 },
+        solution: '(1 + 0.90) / (1 − 0.90) = 1.90 / 0.10 = 19× faster!',
+      },
+      {
+        prompt: 'Why do meteor showers like the Perseids and Draconids repeat on the same calendar dates every year?',
+        choices: {
+          options: [
+            'Earth crosses the same trail of dusty debris left along a parent comet’s elliptical orbit each year',
+            'Comets explode on the exact same date annually',
+            'The Moon shakes loose dust every August and October',
+            'Solar flares create meteors on a yearly cycle',
+          ],
+          correct: 0,
+        },
+        solution: 'As a comet heats near perihelion, dust grains spread along its orbit; each year Earth passes through that intersection and sweeps them up as shooting stars!',
+      },
+    ],
+  },
 };

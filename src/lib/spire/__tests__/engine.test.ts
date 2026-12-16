@@ -380,6 +380,42 @@ describe('Starspire roguelike deckbuilder engine', () => {
     expect(run.combat!.hand.length).toBe(2);
   });
 
+  it('unlocks Case 9 Keplerian Navigator loadout and Perihelion Whip rare attack', () => {
+    const unlocked = getAtlasSpireUnlocks(['9.1', '9.2', '9.3'], {
+      '9.1': ['intuition', 'class'],
+      '9.2': ['class', 'deep_dive'],
+      '9.3': ['intuition', 'class'],
+    });
+    expect(unlocked.unlockedLoadoutIds).toContain('kepler');
+    expect(unlocked.masteredLoadoutIds).toContain('kepler');
+    expect(unlocked.unlockedCardIds).toContain('perihelion_whip');
+
+    let run = createNewRun(109, {
+      loadoutId: 'kepler',
+      unlockedCardIds: unlocked.unlockedCardIds,
+      mastered: true,
+    });
+    expect(run.maxHp).toBe(74);
+    expect(run.relicIds).toEqual(['kepler_orrery']);
+    expect(run.deck.some((c) => c.defId === 'kepler_resonance' && c.upgraded)).toBe(true);
+
+    run = enterNode(run, availableNodeIds(run)[0]);
+    const target = run.combat!.enemies[0];
+    const startHp = target.hp;
+    const beforeEnergy = run.combat!.energy;
+    run = {
+      ...run,
+      combat: {
+        ...run.combat!,
+        hand: [{ uid: 'whip-1', defId: 'perihelion_whip', upgraded: false }],
+      },
+    };
+    run = playCard(run, 'whip-1', target.uid);
+    expect(run.combat!.enemies[0].hp).toBe(startHp - 12);
+    expect(run.combat!.energy).toBe(beforeEnergy); // costs 1, refunds 1
+    expect(run.combat!.hand.length).toBe(1); // draws 1
+  });
+
   it('generates deterministic Daily Seeded Runs and applies Ascension 1–5 scaling and progression', () => {
     const d1 = dailyChallengeForDate('2026-12-16');
     const d2 = dailyChallengeForDate('2026-12-16');
