@@ -49,7 +49,7 @@ function StreakStat({ onOpen }: { onOpen: () => void }) {
       aria-label={`Streak ${state.streakCount} days, ${state.nebulaShields} Nebula Shields`}
       className="relative flex h-11 min-w-11 items-center gap-1 rounded-xl px-1.5 hover:bg-white/5"
     >
-      <Flame className={`h-5 w-5 ${lit ? 'fill-orange-400 text-orange-400 animate-flicker' : 'text-slate-500'}`} />
+      <Flame className={`h-5 w-5 shrink-0 ${lit ? 'fill-orange-400 text-orange-400 animate-flicker' : 'text-slate-500'}`} />
       <span className={`text-sm font-bold tabular-nums ${lit ? 'text-orange-300' : 'text-slate-400'}`}>{state.streakCount}</span>
     </button>
   );
@@ -64,7 +64,7 @@ function GemStat() {
       aria-label={`${state.gems} Starlight Gems — open Field Kit${claimable ? ', quest reward claimable' : ''}`}
       className="relative flex h-11 min-w-11 items-center gap-1 rounded-xl px-1.5 hover:bg-white/5"
     >
-      <Gem className="h-5 w-5 text-sky-300" />
+      <Gem className="h-5 w-5 shrink-0 text-sky-300" />
       <RollingNumber value={state.gems} className="text-sm font-bold text-sky-200" />
       {claimable && <span className="absolute right-0.5 top-1.5 h-2 w-2 rounded-full bg-gold ring-2 ring-ink lg:hidden" />}
     </button>
@@ -80,11 +80,11 @@ function XpStat() {
       className={`flex h-11 items-center gap-1 rounded-xl px-1.5 ${boost ? 'bg-gold/10 ring-1 ring-gold/40' : ''}`}
       aria-label={`${state.xp} XP${boost ? ', 2x boost active' : ''}`}
     >
-      {boost ? <Zap className="h-4 w-4 fill-gold text-gold" /> : <Sparkles className="h-4 w-4 text-gold" />}
+      {boost ? <Zap className="h-4 w-4 shrink-0 fill-gold text-gold" /> : <Sparkles className="h-4 w-4 shrink-0 text-gold" />}
       <span className="flex flex-col items-start leading-none">
         <RollingNumber value={state.xp} className="text-sm font-bold text-gold-soft" />
         {boost && (
-          <span className="mt-0.5 text-xs font-bold tabular-nums text-gold">
+          <span className="mt-0.5 whitespace-nowrap text-xs font-bold tabular-nums text-gold">
             2× {formatCountdown((state.xpBoostExpiresAt ?? now) - now)}
           </span>
         )}
@@ -115,16 +115,16 @@ export function HUD() {
           <Link
             href="/"
             aria-label="AddySky home"
-            className="group relative hidden shrink-0 flex-col items-start justify-center rounded-xl px-1.5 py-0.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold md:inline-flex"
+            className="group relative hidden min-h-11 shrink-0 flex-col items-start justify-center rounded-xl px-1 py-0.5 transition min-[360px]:inline-flex xl:px-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
           >
-            <span className="font-brand bg-gradient-to-r from-gold-soft via-white to-nebula-soft bg-clip-text px-0.5 pb-1 text-[32px] font-normal leading-none tracking-normal text-transparent [-webkit-text-stroke:0.6px_transparent] transition-[filter] duration-200 group-hover:drop-shadow-[0_0_12px_rgba(251,191,36,0.45)]">
+            <span className="font-brand bg-gradient-to-r from-gold-soft via-white to-nebula-soft bg-clip-text px-0.5 pb-1 text-[26px] xl:text-[32px] font-normal leading-none tracking-normal text-transparent [-webkit-text-stroke:0.6px_transparent] transition-[filter] duration-200 group-hover:drop-shadow-[0_0_12px_rgba(251,191,36,0.45)]">
               AddySky
             </span>
             <svg
               aria-hidden="true"
               viewBox="0 0 112 10"
               fill="none"
-              className="-mt-1 h-2.5 w-[116px] overflow-visible opacity-80 transition duration-200 group-hover:opacity-100"
+              className="-mt-1 h-2.5 w-[94px] xl:w-[116px] overflow-visible opacity-80 transition duration-200 group-hover:opacity-100"
             >
               <defs>
                 <linearGradient id="addysky-trail" x1="0" y1="7" x2="102" y2="2" gradientUnits="userSpaceOnUse">
@@ -146,7 +146,7 @@ export function HUD() {
               />
             </svg>
           </Link>
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
+          <nav className="hidden items-center gap-0.5 md:flex xl:gap-1" aria-label="Primary">
             {NAV.map(({ href, label, Icon }) => {
               const on = href === '/' ? pathname === '/' || pathname.startsWith('/case') || pathname.startsWith('/start') : pathname.startsWith(href);
               const showDot = href === '/daily' && skyDue;
@@ -173,7 +173,7 @@ export function HUD() {
               {claimable && <span role="img" aria-label="Quest reward claimable" className="h-2 w-2 rounded-full bg-gold" />}
             </button>
           </nav>
-          <div className="flex min-w-0 flex-1 items-center justify-between gap-0.5 md:flex-none md:justify-end md:gap-2">
+          <div className="flex min-w-0 flex-1 items-center justify-between gap-0.5 min-[360px]:flex-none min-[360px]:justify-end xl:gap-2">
             <StreakStat onOpen={() => setSheet('streak')} />
             <GemStat />
             <XpStat />
