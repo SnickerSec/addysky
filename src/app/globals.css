@@ -1,0 +1,124 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --hud-h: 56px;
+  --nav-h: 64px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  color-scheme: dark;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --hud-h: 64px;
+    --nav-h: 0px;
+  }
+}
+
+html,
+body {
+  background: #0b0e17;
+  color: #e2e8f0;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+body {
+  min-height: 100dvh;
+  overflow-x: hidden;
+  background-image:
+    radial-gradient(1200px 600px at 85% -10%, rgba(129, 140, 248, 0.12), transparent 60%),
+    radial-gradient(900px 500px at -10% 30%, rgba(251, 191, 36, 0.05), transparent 60%);
+  background-attachment: fixed;
+}
+
+button,
+a {
+  touch-action: manipulation;
+}
+
+/* ---------- thumb-friendly range slider (28px thumb) ---------- */
+.astra-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 28px;
+  background: transparent;
+  touch-action: none;
+  cursor: pointer;
+}
+.astra-range:disabled {
+  cursor: not-allowed;
+}
+.astra-range::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--accent) 0%, var(--accent) var(--pct), #262d44 var(--pct), #262d44 100%);
+}
+.astra-range::-moz-range-track {
+  height: 8px;
+  border-radius: 999px;
+  background: #262d44;
+}
+.astra-range::-moz-range-progress {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+.astra-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 1.75rem; /* h-7 */
+  width: 1.75rem; /* w-7 */
+  margin-top: -10px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 35%, #fff, #fde68a 55%, var(--accent));
+  border: 3px solid #0b0e17;
+  box-shadow: 0 0 0 2px var(--accent), 0 4px 14px rgba(0, 0, 0, 0.5), 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent);
+  transition: transform 0.12s ease;
+}
+.astra-range::-moz-range-thumb {
+  height: 1.75rem;
+  width: 1.75rem;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 35%, #fff, #fde68a 55%, var(--accent));
+  border: 3px solid #0b0e17;
+  box-shadow: 0 0 0 2px var(--accent), 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+.astra-range:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+.astra-range:focus-visible {
+  outline: none;
+}
+.astra-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 2px var(--accent), 0 0 0 6px rgba(251, 191, 36, 0.35);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+.formula {
+  white-space: pre-wrap;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

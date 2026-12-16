@@ -1,0 +1,160 @@
+'use client';
+
+import { useState } from 'react';
+import { Gem, RotateCcw, Shield, Volume2, VolumeX, Zap } from 'lucide-react';
+import { BottomSheet } from './BottomSheet';
+import { formatCountdown, useNow, useStore } from './StoreProvider';
+import { MathDial } from './HUD';
+import { QuestList } from './QuestList';
+import { BOOST_COST, MAX_SHIELDS, SHIELD_COST, isBoostActive } from '@/lib/retentionStore';
+import { haptic } from '@/lib/audio';
+
+export function FieldKit() {
+  const { state, ui, setUi, buyShield, buyBoost, claimQuest, toggleSound, resetAll } = useStore();
+  const now = useNow(1000);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const boost = isBoostActive(state, now);
+  const close = () => {
+    setUi({ fieldKitOpen: false });
+    setMsg(null);
+    setConfirmReset(false);
+  };
+  const shieldFull = state.nebulaShields >= MAX_SHIELDS;
+
+  return (
+    <BottomSheet open={ui.fieldKitOpen} onClose={close} title="Field Kit">
+      <div className="mb-4 flex items-center justify-between rounded-2xl bg-sky-400/10 px-4 py-3">
+        <span className="text-sm text-slate-300">Starlight Gems</span>
+        <span className="flex items-center gap-1.5 text-lg font-bold text-sky-200">
+          <Gem className="h-5 w-5 text-sky-300" /> {state.gems}
+        </span>
+      </div>
+
+      <h3 className="mb-2 text-xs font-bold uppercase tracking-widest text-haze">Daily Quests</h3>
+      <QuestList quests={state.dailyQuests} onClaim={claimQuest} />
+
+      <h3 className="mb-2 mt-6 text-xs font-bold uppercase tracking-widest text-haze">Supply Shop</h3>
+      <div className="space-y-2.5">
+        <ShopItem
+          Icon={Shield}
+          tint="text-nebula"
+          title="Nebula Shield"
+          desc={`Protects your streak for one missed day. You hold ${state.nebulaShields}/${MAX_SHIELDS}.`}
+          cost={SHIELD_COST}
+          disabled={shieldFull || state.gems < SHIELD_COST}
+          cta={shieldFull ? 'Full' : 'Buy'}
+          onBuy={() => {
+            if (buyShield()) setMsg('Shield equipped — your streak is safer tonight.');
+            else {
+              haptic(30);
+              setMsg(shieldFull ? 'You already carry the maximum shields.' : 'Not enough gems yet — claim quests to earn more.');
+            }
+          }}
+        />
+        <ShopItem
+          Icon={Zap}
+          tint="text-gold"
+          title="2× XP Boost · 10 min"
+          desc={boost ? `Active — ${formatCountdown((state.xpBoostExpiresAt ?? now) - now)} left. Buying adds 10 more minutes.` : 'Double every XP reward for the next 10 minutes.'}
+          cost={BOOST_COST}
+          disabled={state.gems < BOOST_COST}
+          cta={boost ? 'Extend' : 'Activate'}
+          onBuy={() => {
+            if (buyBoost()) setMsg('2× XP Boost activated — go crack a case!');
+            else {
+              haptic(30);
+              setMsg('Not enough gems yet — claim quests to earn more.');
+            }
+          }}
+        />
+      </div>
+      {msg && <p className="mt-3 animate-fade rounded-xl bg-white/5 p-3 text-center text-sm text-slate-200">{msg}</p>}
+
+      <h3 className="mb-2 mt-6 text-xs font-bold uppercase tracking-widest text-haze">Settings</h3>
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between rounded-2xl border border-card-line p-3">
+          <div>
+            <p className="text-sm font-medium text-white">Math Dial</p>
+            <p className="text-xs text-haze">Switch anytime — progress is kept.</p>
+          </div>
+          <MathDial />
+        </div>
+        <button
+          onClick={toggleSound}
+          className="flex min-h-12 w-full items-center justify-between rounded-2xl border border-card-line p-3 text-left"
+        >
+          <span className="text-sm font-medium text-white">Sound effects</span>
+          <span className="flex items-center gap-2 text-sm text-haze">
+            {state.soundEnabled ? <Volume2 className="h-5 w-5 text-gold" /> : <VolumeX className="h-5 w-5" />}
+            {state.soundEnabled ? 'On' : 'Muted'}
+          </span>
+        </button>
+        {!confirmReset ? (
+          <button
+            onClick={() => setConfirmReset(true)}
+            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl text-xs text-haze hover:text-coral"
+          >
+            <RotateCcw className="h-3.5 w-3.5" /> Reset all progress
+          </button>
+        ) : (
+          <div className="rounded-2xl border border-coral/40 bg-coral/5 p-3 text-sm">
+            <p className="mb-2 text-coral-soft">Erase XP, streak, gems and every solved case on this device?</p>
+            <div className="flex gap-2">
+              <button onClick={() => setConfirmReset(false)} className="min-h-11 flex-1 rounded-xl bg-white/5 text-white">
+                Keep
+              </button>
+              <button
+                onClick={() => {
+                  resetAll();
+                  close();
+                  window.location.href = '/';
+                }}
+                className="min-h-11 flex-1 rounded-xl bg-coral font-semibold text-ink"
+              >
+                Erase
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </BottomSheet>
+  );
+}
+
+function ShopItem(props: {
+  Icon: typeof Shield;
+  tint: string;
+  title: string;
+  desc: string;
+  cost: number;
+  cta: string;
+  disabled: boolean;
+  onBuy: () => void;
+}) {
+  const { Icon } = props;
+  return (
+    <div className="flex items-center gap-3 rounded-2xl border border-card-line bg-ink-700/60 p-3">
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/5">
+        <Icon className={`h-6 w-6 ${props.tint}`} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-white">{props.title}</p>
+        <p className="text-xs leading-snug text-haze">{props.desc}</p>
+      </div>
+      <button
+        onClick={props.onBuy}
+        aria-disabled={props.disabled}
+        className={`flex h-12 min-w-16 shrink-0 flex-col items-center justify-center rounded-xl px-3 text-xs font-bold ${
+          props.disabled ? 'bg-white/5 text-slate-500' : 'bg-sky-400 text-ink active:scale-95'
+        }`}
+      >
+        {props.cta}
+        <span className="flex items-center gap-0.5 font-mono text-[10px]">
+          <Gem className="h-3 w-3" />
+          {props.cost}
+        </span>
+      </button>
+    </div>
+  );
+}
