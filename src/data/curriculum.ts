@@ -1,7 +1,7 @@
 import { CLASS_CONTENT, type ClassContent } from './classLevel';
 
 export type MathMode = 'intuition' | 'class' | 'deep_dive';
-export type SimulatorType = 'orbital_sandbox' | 'stellar_spectra' | 'exoplanet_transit';
+export type SimulatorType = 'orbital_sandbox' | 'stellar_spectra' | 'exoplanet_transit' | 'hr_diagram' | 'stellar_life';
 
 /**
  * Consequence-feedback keys:
@@ -41,9 +41,11 @@ export interface ModeContent {
   };
 }
 
+export type CaseNumber = 1 | 2 | 3 | 4;
+
 export interface InvestigationNode {
   id: string;
-  caseNumber: 1 | 2 | 3;
+  caseNumber: CaseNumber;
   caseTitle: string;
   constellationName: string; // Unlocked on completion in Sky Atlas
   skyTip: string; // Real-world night-sky observation tip
@@ -59,13 +61,15 @@ export interface InvestigationNode {
   simulatorDefaults: Record<string, number>;
   /** Simulator parameters frozen for this mission (shown with a lock). */
   lockedParams?: string[];
+  /** Deep Dive setup when it needs a different one from the defaults above. */
+  deepSetup?: { defaults: Record<string, number>; locked: string[] };
   /** Featured star on the collector card. */
   featuredStar: string;
   /** Class-level content lives in classLevel.ts. */
   content: Record<Exclude<MathMode, 'class'>, ModeContent>;
 }
 
-export const CASE_META: Record<1 | 2 | 3, { title: string; constellation: string; blurb: string }> = {
+export const CASE_META: Record<CaseNumber, { title: string; constellation: string; blurb: string }> = {
   1: {
     title: 'The Gravitational Dance',
     constellation: 'Lyra',
@@ -81,6 +85,11 @@ export const CASE_META: Record<1 | 2 | 3, { title: string; constellation: string
     constellation: 'Cygnus',
     blurb: 'Finding planets by the shadows they cast.',
   },
+  4: {
+    title: 'Lives of the Stars',
+    constellation: 'Taurus',
+    blurb: 'How a star’s mass decides its whole life.',
+  },
 };
 
 export const CURRICULUM: InvestigationNode[] = [
@@ -95,7 +104,7 @@ export const CURRICULUM: InvestigationNode[] = [
     skyTip:
       'Look almost straight overhead on summer evenings (northern hemisphere) for Vega, the brilliant blue-white star of Lyra. It is the 5th-brightest star in the night sky and anchors the Summer Triangle with Deneb and Altair.',
     title: 'Threading the Needle',
-    coordinates: { x: 30, y: 8 },
+    coordinates: { x: 30, y: 5 },
     prerequisites: [],
     xpReward: 40,
     simulator: 'orbital_sandbox',
@@ -153,7 +162,7 @@ export const CURRICULUM: InvestigationNode[] = [
     skyTip:
       'Between Lyra’s two lower parallelogram stars (Sheliak and Sulafat) hides M57, the Ring Nebula — the gas a dying star escaped with. A small telescope at 100× shows a tiny smoke ring.',
     title: 'Breaking Free',
-    coordinates: { x: 68, y: 24 },
+    coordinates: { x: 68, y: 16 },
     prerequisites: ['1.1'],
     xpReward: 45,
     simulator: 'orbital_sandbox',
@@ -216,7 +225,7 @@ export const CURRICULUM: InvestigationNode[] = [
     skyTip:
       'On winter evenings face south: Orion’s shoulder Betelgeuse glows orange-red (~3,500 K) while his foot Rigel blazes blue-white (~12,000 K). Compare them side by side — you are seeing temperature with your own eyes.',
     title: 'Color as a Thermometer',
-    coordinates: { x: 32, y: 42 },
+    coordinates: { x: 32, y: 27 },
     prerequisites: ['1.1'],
     xpReward: 45,
     simulator: 'stellar_spectra',
@@ -273,7 +282,7 @@ export const CURRICULUM: InvestigationNode[] = [
     skyTip:
       'Below Orion’s Belt hangs a fuzzy “star” in the Sword — the Orion Nebula, a stellar nursery 1,340 light-years away. Binoculars reveal its glowing hydrogen cloud; its red Hα light is the same Balmer line you just decoded.',
     title: 'Cosmic Barcodes',
-    coordinates: { x: 70, y: 58 },
+    coordinates: { x: 70, y: 38 },
     prerequisites: ['2.1'],
     xpReward: 50,
     simulator: 'stellar_spectra',
@@ -335,7 +344,7 @@ export const CURRICULUM: InvestigationNode[] = [
     skyTip:
       'Cygnus the Swan flies along the summer Milky Way as the “Northern Cross”. Its tail star Deneb is a white supergiant ~2,600 light-years away. NASA’s Kepler telescope stared at this patch of sky for 4 years hunting transits.',
     title: 'The Blinking Star',
-    coordinates: { x: 30, y: 74 },
+    coordinates: { x: 30, y: 49 },
     prerequisites: ['2.1'],
     xpReward: 50,
     simulator: 'exoplanet_transit',
@@ -399,7 +408,7 @@ export const CURRICULUM: InvestigationNode[] = [
     skyTip:
       'Cygnus’s beak, Albireo, looks like one star — but any small telescope splits it into a gold and a sapphire-blue pair, a stunning colour-temperature contrast. Kepler-186f, the first Earth-sized planet in a habitable zone, orbits a dim star in Cygnus.',
     title: 'Measuring an Unseen Planet',
-    coordinates: { x: 66, y: 92 },
+    coordinates: { x: 66, y: 60 },
     prerequisites: ['3.1', '1.2'],
     xpReward: 60,
     simulator: 'exoplanet_transit',
@@ -463,6 +472,172 @@ export const CURRICULUM: InvestigationNode[] = [
       },
     },
   },
+  {
+    id: '4.1',
+    caseNumber: 4,
+    caseTitle: CASE_META[4].title,
+    constellationName: 'Taurus',
+    featuredStar: 'Aldebaran',
+    viewingSeason: 'Winter evenings',
+    viewingGear: 'Naked eye',
+    skyTip:
+      'Follow Orion’s Belt up and to the right (from the northern hemisphere) to a bright orange star. That’s Aldebaran, the eye of Taurus the Bull, a giant about 44 times as wide as the Sun and 65 light-years away.',
+    title: 'The Star Chart',
+    coordinates: { x: 32, y: 71 },
+    prerequisites: ['3.2'],
+    xpReward: 50,
+    simulator: 'hr_diagram',
+    simulatorDefaults: { temperature: 5772, radius: 1, targetTemp: 3900, targetRadius: 44 },
+    deepSetup: { defaults: { temperature: 5772, radius: 1 }, locked: [] },
+    content: {
+      intuition: {
+        briefing:
+          'The H-R diagram sorts stars by temperature (hot on the left) and brightness (bright at the top). Most stars, including the Sun, fall on a diagonal band called the main sequence. A cool star can still be very bright if it’s huge.',
+        missionGoal: 'Turn your Sun into Aldebaran. Change its temperature and radius until it sits inside the dashed ring.',
+        formulaReveal:
+          'Two things make a star bright: being hot and being big.\n\nbrightness = radius² × temperature⁴\n(all compared with the Sun)\n\nAldebaran: 44² × (3,900 / 5,772)⁴ ≈ 400 Suns',
+        question: {
+          prompt: 'Lock in the radius that matches Aldebaran. Check that the temperature matches too.',
+          numericTarget: { unit: 'R☉', expectedValue: 44, tolerancePercent: 12, simParam: 'radius' },
+          simChecks: {
+            secondaryParam: {
+              simParam: 'temperature',
+              expectedValue: 3900,
+              tolerancePercent: 6,
+              failLow: 'The size is right, but your star is too cool, so it sits to the right of the ring. Warm it up a little.',
+              failHigh: 'The size is right, but your star is too hot, so it sits to the left of the ring. Cool it down.',
+            },
+          },
+          consequenceFeedback: {
+            too_low: 'Your star is too small. A cool star gives off little light from each patch of its surface, so it needs a lot of surface to be this bright. Make it bigger.',
+            too_high: 'Your star is too big. With that much surface, it would outshine Aldebaran. Shrink it.',
+            correct: 'That’s a red giant. It’s cooler than the Sun but about 400 times brighter, because it’s 44 times as wide.',
+          },
+        },
+      },
+      deep_dive: {
+        briefing:
+          'A star radiates like a blackbody, so L = 4πR²σT⁴. Dividing by the Sun’s values removes the constants. On log–log axes each radius becomes a straight line of slope 4, which is why the dashed lines on the diagram are parallel.',
+        missionGoal: 'Rigel shines at about 120,000 L☉ with a 12,100 K surface. Calculate its radius, then check it on the diagram.',
+        formulaReveal:
+          'L = 4πR²σT⁴\nL/L☉ = (R/R☉)² (T/T☉)⁴,  T☉ = 5,772 K\n\nR/R☉ = √(L/L☉) / (T/T☉)²\n\nlog L = 2 log R + 4 log T  (solar units)',
+        question: {
+          prompt: 'What is Rigel’s radius, in solar radii?',
+          numericTarget: { unit: 'R☉', expectedValue: 78.8, tolerancePercent: 5 },
+          consequenceFeedback: {
+            too_low: 'Too small. Take the square root of L only, then divide by (T/T☉)² = 4.39. Dividing by T⁴ after the root gives about 18.',
+            too_high: 'Too big. If you got about 165, you divided by T/T☉ and forgot to square it. If you got thousands, you still need the square root.',
+            correct: '√120,000 = 346, and (12,100 / 5,772)² = 4.39, so R ≈ 79 R☉. Rigel is both hot and huge, so it’s a blue supergiant.',
+          },
+        },
+      },
+    },
+  },
+  {
+    id: '4.2',
+    caseNumber: 4,
+    caseTitle: CASE_META[4].title,
+    constellationName: 'Taurus',
+    featuredStar: 'The Pleiades (M45)',
+    viewingSeason: 'Winter evenings',
+    viewingGear: 'Binoculars',
+    skyTip:
+      'The Pleiades look like a tiny misty dipper to the right of Aldebaran (from the northern hemisphere). Binoculars show dozens of blue stars. The cluster is only about 100 million years old, so its hot, short-lived stars are still shining.',
+    title: 'Live Fast, Die Young',
+    coordinates: { x: 68, y: 82 },
+    prerequisites: ['4.1'],
+    xpReward: 50,
+    simulator: 'stellar_life',
+    simulatorDefaults: { mass: 6, life: 30 },
+    content: {
+      intuition: {
+        briefing:
+          'A heavier star has more fuel, so you might expect it to live longer. It’s the opposite. Heavy stars burn their fuel so fast that they run out first. Small stars sip theirs slowly and last for ages.',
+        missionGoal: 'On Earth, animals took about 4 billion years to appear. Find the heaviest star that stays steady that long.',
+        formulaReveal:
+          'lifetime = fuel ÷ how fast it burns\n\nTwice the mass means twice the fuel, but it burns about 11 times faster. The star lasts less than a fifth as long.\n\nlifetime ≈ 10 billion years ÷ mass^2.5\n(mass compared with the Sun)',
+        question: {
+          prompt: 'Lock in the mass of a star with a main-sequence life of 4 billion years.',
+          numericTarget: { unit: 'M☉', expectedValue: 1.443, tolerancePercent: 6, simParam: 'mass' },
+          consequenceFeedback: {
+            too_low: 'This star does last long enough, but a heavier one would too. Raise the mass until its life is down to 4 billion years.',
+            too_high: 'This star runs out of hydrogen too soon, before animals would have had time to appear. Try a lighter one.',
+            correct: 'A star only about 1.4 times as heavy as the Sun lasts 4 billion years, less than half as long. That’s one reason to look for life around stars like ours or smaller.',
+          },
+        },
+      },
+      deep_dive: {
+        briefing:
+          'Fuel scales with M and the burn rate is L ∝ M^3.5, so t ∝ M/L = M^−2.5. All the stars in a cluster form together, and the heaviest leave the main sequence first. The brightest star still on it, the turnoff point, tells you the cluster’s age.',
+        missionGoal: 'A cluster’s turnoff stars shine at 11.3 L☉. Find their mass, then the cluster’s age.',
+        formulaReveal:
+          'L/L☉ = (M/M☉)^3.5   ⟹   M = L^(1/3.5)\nt ≈ 10 Gyr × (M/M☉)^−2.5\n\n1 Gyr = 1 billion years\nThis is an approximation. The exponent changes with mass.',
+        question: {
+          prompt: 'How old is the cluster, in billions of years (Gyr)?',
+          numericTarget: { unit: 'Gyr', expectedValue: 1.768, tolerancePercent: 5 },
+          consequenceFeedback: {
+            too_low: 'Too young. If you got about 0.9, you divided 10 by the luminosity and left out the extra fuel: t ∝ M/L, not 1/L.',
+            too_high: 'Too old. First check the mass: 11.3^(1/3.5) = 2.0. Then raise it to the power 2.5 and divide.',
+            correct: 'M = 11.3^(1/3.5) = 2.0 M☉, so t = 10 / 2^2.5 ≈ 1.77 Gyr. Astronomers really do date star clusters this way.',
+          },
+        },
+      },
+    },
+  },
+  {
+    id: '4.3',
+    caseNumber: 4,
+    caseTitle: CASE_META[4].title,
+    constellationName: 'Taurus',
+    featuredStar: 'Crab Nebula (M1)',
+    viewingSeason: 'Winter evenings',
+    viewingGear: 'Small telescope',
+    skyTip:
+      'Near ζ Tauri, the tip of the Bull’s southern horn, a small telescope under dark skies shows a faint smudge. It’s the wreck of a star that people saw explode in the year 1054. A neutron star spins at its center 30 times a second.',
+    title: 'How Stars End',
+    coordinates: { x: 34, y: 93 },
+    prerequisites: ['4.2'],
+    xpReward: 60,
+    simulator: 'stellar_life',
+    simulatorDefaults: { mass: 1, life: 30 },
+    content: {
+      intuition: {
+        briefing:
+          'When a star runs out of fuel, gravity squeezes what’s left. A star like the Sun ends quietly. A much heavier one collapses and explodes. How heavy the star was when it was born decides which ending it gets.',
+        missionGoal: 'Set a mass, then slide through the star’s life to see how it ends. Try all four stars in the question.',
+        formulaReveal:
+          'Starting mass        What’s left\nunder 10 Suns        white dwarf\n10 to 40 Suns        neutron star\nover 40 Suns         black hole\n\nThe limits are approximate, and some books put the black hole limit lower.',
+        question: {
+          prompt: 'Which of these stars is most likely to leave a black hole?',
+          options: ['A red dwarf (0.2 Suns)', 'The Sun', 'A star of 5 Suns', 'A star of 60 Suns'],
+          correctOption: 3,
+          consequenceFeedback: {
+            'A red dwarf (0.2 Suns)': 'This star is so light that it just fades into a white dwarf, and that takes hundreds of billions of years.',
+            'The Sun': 'The Sun will swell into a red giant, puff off its outer layers and leave a white dwarf. It’s too light to collapse any further.',
+            'A star of 5 Suns': 'It’s heavier than the Sun, but it loses most of its gas along the way and still ends as a white dwarf.',
+            'A star of 60 Suns': 'Yes. Its core is too heavy for anything to hold up, so it keeps collapsing until not even light can escape.',
+            correct: 'The heaviest stars leave black holes.',
+          },
+        },
+      },
+      deep_dive: {
+        briefing:
+          'Set the escape speed √(2GM/r) equal to the speed of light and solve for r. The result, 2GM/c², happens to match the exact answer from general relativity. It grows in proportion to mass, so giant black holes are enormous but not especially dense.',
+        missionGoal: 'The black hole in galaxy M87 has about 6.5 billion solar masses. Find the radius of its event horizon in AU.',
+        formulaReveal:
+          'v_esc = √(2GM/r) = c   ⟹   R_s = 2GM/c²\nR_s = 2.95 km × (M/M☉)\n\n1 AU = 1.496×10⁸ km\n\nMean density ∝ M / R_s³ ∝ 1/M²',
+        question: {
+          prompt: 'What is the radius of M87’s black hole, in AU?',
+          numericTarget: { unit: 'AU', expectedValue: 128.3, tolerancePercent: 4 },
+          consequenceFeedback: {
+            too_low: 'Too small. Check your powers of ten: 2.95 km × 6.5×10⁹ = 1.92×10¹⁰ km. Then divide by 1.496×10⁸ km.',
+            too_high: 'Too big. If you got about 257, that’s the diameter. Otherwise, check the conversion from km to AU.',
+            correct: 'About 128 AU, more than four times Neptune’s distance from the Sun. In 2019 it became the first black hole ever imaged.',
+          },
+        },
+      },
+    },
+  },
 ];
 
 export function getNode(id: string): InvestigationNode | undefined {
@@ -479,7 +654,7 @@ export function getClassTools(node: InvestigationNode, mode: MathMode): ClassCon
 }
 
 export function getSetup(node: InvestigationNode, mode: MathMode): { defaults: Record<string, number>; locked: string[] } {
-  const own = mode === 'class' ? CLASS_CONTENT[node.id].setup : undefined;
+  const own = mode === 'class' ? CLASS_CONTENT[node.id].setup : mode === 'deep_dive' ? node.deepSetup : undefined;
   return own ?? { defaults: node.simulatorDefaults, locked: node.lockedParams ?? [] };
 }
 
@@ -607,7 +782,82 @@ export const REVIEW_BANK: ReviewQuestion[] = [
     correct: 1,
     explanation: 'P = √(4³) = √64 = 8 years.',
   },
+  {
+    id: 'r-4.1-a',
+    nodeId: '4.1',
+    prompt: 'On the H-R diagram, a star that is cool but very bright must be…',
+    options: ['Very close', 'Very large', 'Very young', 'A white dwarf'],
+    correct: 1,
+    explanation: 'Each patch of a cool surface gives off little light, so the star needs a huge surface to be bright. Those stars are red giants and supergiants.',
+  },
+  {
+    id: 'r-4.1-b',
+    nodeId: '4.1',
+    prompt: 'Two stars have the same temperature, but one has 3 times the radius. How much brighter is it really?',
+    options: ['3 times', '6 times', '9 times', '81 times'],
+    correct: 2,
+    explanation: 'At the same temperature, luminosity depends on surface area, which grows as radius squared: 3² = 9.',
+  },
+  {
+    id: 'r-4.2-a',
+    nodeId: '4.2',
+    prompt: 'Which star stays on the main sequence longest?',
+    options: ['A blue O star', 'A white A star', 'The Sun', 'A red dwarf'],
+    correct: 3,
+    explanation: 'Red dwarfs have the least fuel, but they burn it so slowly that they last far longer than the universe’s current age.',
+  },
+  {
+    id: 'r-4.2-b',
+    nodeId: '4.2',
+    prompt: 'What is a main-sequence star doing in its core?',
+    options: ['Fusing hydrogen into helium', 'Fusing iron', 'Cooling without fusion', 'Burning oxygen like a fire'],
+    correct: 0,
+    explanation: 'Turning hydrogen into helium powers a star for about 90% of its life.',
+  },
+  {
+    id: 'r-4.3-a',
+    nodeId: '4.3',
+    prompt: 'What will be left of the Sun at the end of its life?',
+    options: ['A black hole', 'A neutron star', 'A white dwarf', 'Nothing at all'],
+    correct: 2,
+    explanation: 'The Sun is too light to explode as a supernova. It will become a red giant, shed its outer layers and leave a white dwarf.',
+  },
+  {
+    id: 'r-4.3-b',
+    nodeId: '4.3',
+    prompt: 'Why does a massive star’s core collapse once it’s made of iron?',
+    options: ['Iron is magnetic', 'Fusing iron doesn’t release energy', 'Iron is too cold', 'Iron melts'],
+    correct: 1,
+    explanation: 'Fusion up to iron releases energy that holds the star up. Fusing iron uses energy instead, so gravity wins.',
+  },
   // Daily Sky — real phenomena you can see
+  {
+    id: 's-aldebaran',
+    nodeId: '4.1',
+    sky: true,
+    prompt: 'Aldebaran, the orange eye of Taurus, is cooler than the Sun but about 400 times as luminous. It must be…',
+    options: ['A giant star', 'A white dwarf', 'A planet', 'A main-sequence star'],
+    correct: 0,
+    explanation: 'It’s about 44 times as wide as the Sun. All that surface makes up for the lower temperature.',
+  },
+  {
+    id: 's-pleiades',
+    nodeId: '4.2',
+    sky: true,
+    prompt: 'The Pleiades cluster still has many hot blue stars. What does that tell you?',
+    options: ['The cluster is young', 'The cluster is very old', 'It’s about to collapse', 'It’s moving toward us'],
+    correct: 0,
+    explanation: 'Hot blue stars live only a short time, so a cluster that still has them can’t be old. The Pleiades are about 100 million years old.',
+  },
+  {
+    id: 's-crab',
+    nodeId: '4.3',
+    sky: true,
+    prompt: 'In 1054, people saw a “new star” in Taurus bright enough to see by day. The Crab Nebula is there now. What did they see?',
+    options: ['A comet', 'A star being born', 'A supernova', 'A planet'],
+    correct: 2,
+    explanation: 'A massive star exploded. Its gas is still spreading out, and a neutron star is left at the center.',
+  },
   {
     id: 's-vega',
     nodeId: '2.2',
@@ -711,7 +961,7 @@ export interface ChartStar {
 }
 
 export const STAR_CHART: Record<
-  'Lyra' | 'Orion' | 'Cygnus',
+  'Lyra' | 'Orion' | 'Cygnus' | 'Taurus',
   { season: string; summary: string; stars: ChartStar[]; lines: Array<[number, number]> }
 > = {
   Lyra: {
@@ -779,6 +1029,26 @@ export const STAR_CHART: Record<
       [2, 3],
       [4, 6],
       [5, 7],
+    ],
+  },
+  Taurus: {
+    season: 'Best seen November – March',
+    summary: 'The Bull shows a star’s whole life: the young Pleiades, the aging giant Aldebaran, and the wreck of an exploded star.',
+    stars: [
+      { name: 'Aldebaran', x: 46, y: 62, mag: 0.9, spectral: 'K5III · ~3,900 K', note: 'An orange giant about 44 times as wide as the Sun. It marks the Bull’s eye.' },
+      { name: 'Elnath', x: 18, y: 18, mag: 1.7, spectral: 'B7III · ~13,600 K', note: 'A hot blue-white giant at the tip of the northern horn.' },
+      { name: 'ζ Tau', x: 10, y: 46, mag: 3, spectral: 'B star · ~15,500 K', note: 'The tip of the southern horn. The Crab Nebula, left by a supernova, is close by.' },
+      { name: 'Ain', x: 58, y: 46, mag: 3.5, spectral: 'K0III · ~4,900 K', note: 'A giant in the Hyades, the nearest star cluster you can easily see. It has a known planet.' },
+      { name: 'γ Tau', x: 66, y: 68, mag: 3.7, spectral: 'G9.5III · ~4,900 K', note: 'A giant at the point of the V-shaped Hyades cluster.' },
+      { name: 'λ Tau', x: 84, y: 80, mag: 3.5, spectral: 'B3V eclipsing', note: 'Two stars that take turns blocking each other, so it dims about every 4 days.' },
+      { name: 'Alcyone', x: 86, y: 30, mag: 2.9, spectral: 'B7III · ~12,300 K', note: 'The brightest of the Pleiades, a young cluster about 100 million years old.' },
+    ],
+    lines: [
+      [2, 0],
+      [1, 3],
+      [3, 4],
+      [0, 4],
+      [4, 5],
     ],
   },
 };

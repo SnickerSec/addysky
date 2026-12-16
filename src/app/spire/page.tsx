@@ -6,6 +6,7 @@ import { ArrowRight, Check, Crown, Flag, Heart, Layers, Lock, Play, RotateCcw, S
 import { useStore } from '@/components/StoreProvider';
 import { Celebration } from '@/components/Celebration';
 import { BottomSheet } from '@/components/BottomSheet';
+import { RollingNumber } from '@/components/RollingNumber';
 import { CombatView } from '@/components/spire/CombatView';
 import {
   DeckViewerSheet,
@@ -103,7 +104,7 @@ export default function SpirePage() {
     if (justWonCombat && next.reward) {
       awardSpireReward(next.reward.xpAwarded, next.reward.gemsAwarded);
       play(next.phase === 'victory' ? 'chime' : 'streak');
-      if (next.phase === 'victory') setBurst((b) => b + 1);
+      if (next.phase === 'victory' || prev?.combat?.tier === 'elite') setBurst((b) => b + 1);
     }
 
     // Track career progress & run completion
@@ -141,7 +142,7 @@ export default function SpirePage() {
     return (
       <div className="mx-auto max-w-3xl px-4 pb-8 pt-6">
         <section className="animate-rise rounded-3xl border border-gold/35 bg-gradient-to-b from-[#171B36] via-card to-ink-700 p-6 text-center">
-          <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-gold to-nebula text-ink shadow-[0_0_32px_rgba(251,191,36,0.35)]">
+          <span className="spire-float mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-gold to-nebula text-ink shadow-[0_0_32px_rgba(251,191,36,0.35)]">
             <Swords className="h-8 w-8" />
           </span>
           <p className="mt-4 text-xs font-bold uppercase tracking-[0.22em] text-gold">Astronomy Roguelike Deckbuilder</p>
@@ -337,10 +338,12 @@ export default function SpirePage() {
           <span className="rounded-lg bg-white/5 px-2 py-1 font-mono text-xs font-semibold text-slate-200">
             Floor {run.floor}/{TOTAL_FLOORS}
           </span>
-          <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-coral-soft">
+          <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold tabular-nums text-coral-soft">
             <Heart className="h-3.5 w-3.5 fill-coral text-coral" /> {run.hp}/{run.maxHp}
           </span>
-          <span className="font-mono text-xs font-semibold text-gold">✦ {run.stardust}</span>
+          <span className="font-mono text-xs font-semibold text-gold">
+            ✦ <RollingNumber value={run.stardust} duration={450} />
+          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -383,37 +386,39 @@ export default function SpirePage() {
       )}
 
       {run.phase === 'combat' && run.combat && (
-        <CombatView
-          run={run}
-          combat={run.combat}
-          onSelectTarget={(uid) => {
-            play('tap');
-            commitRun(selectTarget(run, uid), run);
-          }}
-          onPlayCard={(cardUid) => {
-            const card = run.combat?.hand.find((c) => c.uid === cardUid);
-            const def = card ? CARDS[card.defId] : null;
-            if (def?.type === 'attack') play('correct');
-            else if (def?.type === 'power') play('whoosh');
-            else play('tap');
-            const next = playCard(run, cardUid);
-            if (next.cardsPlayed > run.cardsPlayed) {
-              recordSpireCardPlayed(next.cardsPlayed - run.cardsPlayed);
-            }
-            commitRun(next, run);
-          }}
-          onEndTurn={() => {
-            const next = endTurn(run);
-            if (next.combat && next.combat.lastPlayerHit > 0) {
-              play('wrong');
-              haptic(35);
-            } else {
-              play('toggle');
-            }
-            commitRun(next, run);
-          }}
-          onInspectPile={(title, cards) => setPileView({ title, cards })}
-        />
+        <div key={`combat-${run.floor}-${run.combatsWon}`} className="animate-rise">
+          <CombatView
+            run={run}
+            combat={run.combat}
+            onSelectTarget={(uid) => {
+              play('tap');
+              commitRun(selectTarget(run, uid), run);
+            }}
+            onPlayCard={(cardUid) => {
+              const card = run.combat?.hand.find((c) => c.uid === cardUid);
+              const def = card ? CARDS[card.defId] : null;
+              if (def?.type === 'attack') play('correct');
+              else if (def?.type === 'power') play('whoosh');
+              else play('tap');
+              const next = playCard(run, cardUid);
+              if (next.cardsPlayed > run.cardsPlayed) {
+                recordSpireCardPlayed(next.cardsPlayed - run.cardsPlayed);
+              }
+              commitRun(next, run);
+            }}
+            onEndTurn={() => {
+              const next = endTurn(run);
+              if (next.combat && next.combat.lastPlayerHit > 0) {
+                play('wrong');
+                haptic(35);
+              } else {
+                play('toggle');
+              }
+              commitRun(next, run);
+            }}
+            onInspectPile={(title, cards) => setPileView({ title, cards })}
+          />
+        </div>
       )}
 
       {run.phase === 'reward' && (

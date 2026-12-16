@@ -10,6 +10,9 @@ import { describeTransit, inclinationSliderMin } from '@/lib/physics/transit';
 import { OrbitalStage } from './OrbitalStage';
 import { SpectraStage } from './SpectraStage';
 import { TransitStage } from './TransitStage';
+import { HrStage } from './HrStage';
+import { LifeStageView } from './LifeStage';
+import { describeLife, describeStar, formatWide, stageAt } from '@/lib/physics/stars';
 import { play } from '@/lib/audio';
 
 export type SimParams = Record<string, number>;
@@ -21,8 +24,11 @@ interface SliderDef {
   max: number;
   step: number;
   unit: string;
-  format?: (v: number) => string;
+  /** Gets all the parameters too, for readouts that depend on more than this slider. */
+  format?: (v: number, p: SimParams) => string;
   hint?: string;
+  /** Slide through powers of ten. `min` and `max` stay in real units; `step` is in log10 units. */
+  log?: boolean;
 }
 
 export const SLIDERS: Record<SimulatorType, SliderDef[]> = {
@@ -64,6 +70,14 @@ export const SLIDERS: Record<SimulatorType, SliderDef[]> = {
       format: (v) => v.toFixed(3),
     },
   ],
+  hr_diagram: [
+    { key: 'temperature', label: 'Surface Temperature', min: 2500, max: 40000, step: 0.004, unit: 'K', format: (v) => Math.round(v).toLocaleString('en-US'), log: true },
+    { key: 'radius', label: 'Star Radius', min: 0.005, max: 1000, step: 0.005, unit: 'R☉', format: formatWide, log: true },
+  ],
+  stellar_life: [
+    { key: 'mass', label: 'Starting Mass', min: 0.1, max: 100, step: 0.005, unit: 'M☉', format: formatWide, log: true },
+    { key: 'life', label: 'Life Stage', min: 0, max: 100, step: 1, unit: '', format: (v, p) => stageAt(p.mass, v).name },
+  ],
 };
 
 export function enabledElements(p: SimParams): ElementId[] {
@@ -91,6 +105,13 @@ export function SimStage({ type, params }: { type: SimulatorType; params: SimPar
     }),
     [params.planetRadius, params.starRadius, params.inclination, params.orbitalDistance, params.ghostDepth, params.referenceDepth],
   );
+  const hr = useMemo(
+    () => ({ temperature: params.temperature, radius: params.radius, targetTemp: params.targetTemp ?? 0, targetRadius: params.targetRadius ?? 1 }),
+    [params.temperature, params.radius, params.targetTemp, params.targetRadius],
+  );
+  const life = useMemo(() => ({ mass: params.mass, life: params.life }), [params.mass, params.life]);
+  if (type === 'hr_diagram') return <HrStage params={hr} />;
+  if (type === 'stellar_life') return <LifeStageView params={life} />;
   if (type === 'orbital_sandbox') return <OrbitalStage params={orbital} />;
   if (type === 'stellar_spectra') return <SpectraStage params={spectra} />;
   return <TransitStage params={transit} />;
@@ -99,6 +120,8 @@ export function SimStage({ type, params }: { type: SimulatorType; params: SimPar
 export function describeOutcome(type: SimulatorType, p: SimParams): string {
   if (type === 'orbital_sandbox') return describeOrbit({ starMass: p.starMass, distance: p.distance, velocity: p.velocity });
   if (type === 'stellar_spectra') return describeSpectrum(p.temperature);
+  if (type === 'hr_diagram') return describeStar(p.radius, p.temperature);
+  if (type === 'stellar_life') return describeLife(p.mass, p.life);
   return describeTransit({
     planetRadius: p.planetRadius,
     starRadius: p.starRadius,
@@ -131,15 +154,15 @@ export function SimControls({ type, params, locked, setParam, onInspect }: Contr
           <RangeSlider
             key={s.key}
             label={s.label}
-            value={val}
-            min={min}
-            max={s.max}
+            value={s.log ? Math.log10(val) : val}
+            min={s.log ? Math.log10(min) : min}
+            max={s.log ? Math.log10(s.max) : s.max}
             step={step}
             unit={s.unit}
-            format={s.format}
+            format={s.format && ((v) => s.format!(s.log ? 10 ** v : v, params))}
             locked={locked.includes(s.key)}
             hint={locked.includes(s.key) ? 'Locked for this mission' : s.hint}
-            onChange={(v) => setParam(s.key, v)}
+            onChange={(v) => setParam(s.key, s.log ? 10 ** v : v)}
           />
         );
       })}
