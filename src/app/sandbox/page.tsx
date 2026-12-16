@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ChartScatter, Compass, Hourglass, Moon, Orbit, Radio, RotateCcw, Sparkles, Sun, SunDim } from 'lucide-react';
+import { ChartScatter, Compass, Globe2, Hourglass, Moon, Orbit, Radio, RotateCcw, Sparkles, Sun, SunDim } from 'lucide-react';
 import type { SimulatorType } from '@/data/curriculum';
 import {
   EXOPLANET_SOURCE_URL,
@@ -32,6 +32,7 @@ const TABS: Array<{ id: SimulatorType; label: string; Icon: typeof Orbit; subtit
   { id: 'doppler_redshift', label: 'Doppler', Icon: Radio, subtitle: 'Balmer spectral shifts & Hubble’s expanding universe' },
   { id: 'seasons_tilt', label: 'Seasons', Icon: Sun, subtitle: 'Axial tilt, solar declination, beam angle & daylight hours' },
   { id: 'moon_eclipses', label: 'Moon', Icon: Moon, subtitle: 'Lunar phases & 5° orbital inclination eclipse alignment' },
+  { id: 'habitable_tides', label: 'Habitable', Icon: Globe2, subtitle: 'Habitable zones, albedo energy balance, tidal bulges & Roche limit' },
 ];
 
 const PRESETS: Record<SimulatorType, Preset[]> = {
@@ -214,6 +215,33 @@ const PRESETS: Record<SimulatorType, Preset[]> = {
       params: { moonAngle: 120, nodeTilt: -2.0 },
     },
   ],
+  habitable_tides: [
+    {
+      name: 'Earth Twin (1 L☉)',
+      note: '1.0 AU with 30% Bond albedo — T_eq ≈ 255 K (+33 K greenhouse = +15°C oceans).',
+      params: { starLuminosity: 1.0, planetDistance: 1.0, albedo: 0.3, moonDistance: 6.0 },
+    },
+    {
+      name: 'Red Dwarf HZ (0.04 L☉)',
+      note: 'A faint M-dwarf pulls the Goldilocks band tight to ~0.20 AU.',
+      params: { starLuminosity: 0.04, planetDistance: 0.2, albedo: 0.25, moonDistance: 6.0 },
+    },
+    {
+      name: 'Bright F-Star (4 L☉)',
+      note: '4× solar luminosity doubles the habitable orbit to 2.0 AU (r ∝ √L).',
+      params: { starLuminosity: 4.0, planetDistance: 2.0, albedo: 0.3, moonDistance: 6.0 },
+    },
+    {
+      name: 'Snowball Earth (A = 0.72)',
+      note: 'Bright ice reflects 72% of sunlight, freezing a 1 AU ocean world solid.',
+      params: { starLuminosity: 1.0, planetDistance: 1.0, albedo: 0.72, moonDistance: 6.0 },
+    },
+    {
+      name: 'Roche Limit Ring-Maker',
+      note: 'Pull the moon inside 2.88 R⊕ — differential gravity shreds it into planetary rings!',
+      params: { starLuminosity: 1.0, planetDistance: 1.0, albedo: 0.3, moonDistance: 2.3 },
+    },
+  ],
 };
 
 export default function SandboxPage() {
@@ -228,6 +256,7 @@ export default function SandboxPage() {
     doppler_redshift: 0,
     seasons_tilt: 0,
     moon_eclipses: 0,
+    habitable_tides: 0,
   });
   const [allParams, setAllParams] = useState<Record<SimulatorType, SimParams>>({
     orbital_sandbox: { ...PRESETS.orbital_sandbox[0].params },
@@ -238,6 +267,7 @@ export default function SandboxPage() {
     doppler_redshift: { ...PRESETS.doppler_redshift[0].params },
     seasons_tilt: { ...PRESETS.seasons_tilt[0].params },
     moon_eclipses: { ...PRESETS.moon_eclipses[0].params },
+    habitable_tides: { ...PRESETS.habitable_tides[0].params },
   });
 
   const params = allParams[sim];

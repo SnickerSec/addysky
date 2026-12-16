@@ -310,6 +310,41 @@ describe('Starspire roguelike deckbuilder engine', () => {
     expect(run.combat!.statuses.orbitShield).toBe(3);
   });
 
+  it('unlocks Case 7 Tidal Voyager loadout and Goldilocks Surge rare skill', () => {
+    const unlocked = getAtlasSpireUnlocks(['7.1', '7.2', '7.3'], {
+      '7.1': ['intuition', 'class'],
+      '7.2': ['class', 'deep_dive'],
+      '7.3': ['intuition', 'class'],
+    });
+    expect(unlocked.unlockedLoadoutIds).toContain('tidal');
+    expect(unlocked.masteredLoadoutIds).toContain('tidal');
+    expect(unlocked.unlockedCardIds).toContain('goldilocks_surge');
+
+    let run = createNewRun(107, {
+      loadoutId: 'tidal',
+      unlockedCardIds: unlocked.unlockedCardIds,
+      mastered: true,
+    });
+    expect(run.maxHp).toBe(76);
+    expect(run.relicIds).toEqual(['nebula_capacitor']);
+    expect(run.deck.some((c) => c.defId === 'roche_limit' && c.upgraded)).toBe(true);
+
+    run = enterNode({ ...run, hp: 60 }, availableNodeIds(run)[0]);
+    const beforeEnergy = run.combat!.energy;
+    run = {
+      ...run,
+      combat: {
+        ...run.combat!,
+        hand: [{ uid: 'gld-1', defId: 'goldilocks_surge', upgraded: false }],
+      },
+    };
+    run = playCard(run, 'gld-1');
+    expect(run.hp).toBe(64);
+    expect(run.combat!.block).toBeGreaterThanOrEqual(10);
+    expect(run.combat!.energy).toBe(beforeEnergy); // costs 1, refunds 1
+    expect(run.combat!.exhaustPile.some((c) => c.uid === 'gld-1')).toBe(true);
+  });
+
   it('generates deterministic Daily Seeded Runs and applies Ascension 1–5 scaling and progression', () => {
     const d1 = dailyChallengeForDate('2026-12-16');
     const d2 = dailyChallengeForDate('2026-12-16');

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { spectralClass, wienPeakNm } from '@/lib/physics/blackbody';
 import { H_ALPHA_NM, hubbleDistanceMpc, velocityFromWavelengthKms } from '@/lib/physics/doppler';
 import { extraSynodicDegrees, moonCycleDay, moonIlluminationPct, noonSunAltitudeDeg, sunMoonDiameterRatio } from '@/lib/physics/skyGeometry';
+import { equilibriumTempK, hzCenterAu, relativeTidalForce } from '@/lib/physics/habitableTides';
 import { circularVelocityKms, escapeVelocityKms } from '@/lib/physics/orbital';
 import { eventHorizonKm, lifeStages, luminosity, mainSequenceLifetimeYears, mainSequenceLuminosity, stageAt, starGroup } from '@/lib/physics/stars';
 import { transitGeometry } from '@/lib/physics/transit';
@@ -55,6 +56,14 @@ describe('Class level answers match the simulators', () => {
     within(getNode('6.2')!.content.deep_dive.question.numericTarget!.expectedValue, moonIlluminationPct(120), 0.5);
     within(target('6.3').expectedValue, sunMoonDiameterRatio(), 0.5);
     within(getNode('6.3')!.content.deep_dive.question.numericTarget!.expectedValue, extraSynodicDegrees(), 0.5);
+  });
+  it('habitable zones, albedo energy balance, and tides', () => {
+    within(target('7.1').expectedValue, hzCenterAu(2.25), 0.5);
+    within(getNode('7.1')!.content.deep_dive.question.numericTarget!.expectedValue, hzCenterAu(4), 0.5);
+    within(target('7.2').expectedValue, equilibriumTempK(1, 1, 0.3), 0.5);
+    within(getNode('7.2')!.content.deep_dive.question.numericTarget!.expectedValue, equilibriumTempK(1, 1, 0.1), 0.5);
+    within(target('7.3').expectedValue, relativeTidalForce(3, 6), 0.5);
+    within(getNode('7.3')!.content.deep_dive.question.numericTarget!.expectedValue, relativeTidalForce(3, 9), 0.5);
   });
 });
 
