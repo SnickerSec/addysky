@@ -65,6 +65,8 @@ interface Props {
   /** Optional subtle hand fan rotation (degrees) & vertical arc offset (px). */
   fanDeg?: number;
   fanY?: number;
+  /** Optional desktop keyboard shortcut hint (e.g. "1".."9"). */
+  hotkey?: string;
 }
 
 const TYPE_STYLE = {
@@ -123,6 +125,7 @@ export function SpireCard({
   motionState = 'idle',
   fanDeg = 0,
   fanY = 0,
+  hotkey,
 }: Props) {
   const def = CARDS[card.defId];
   const cost = cardCost(def, card.upgraded);
@@ -271,6 +274,20 @@ export function SpireCard({
         <div className="relative z-10 mt-2 rounded-lg bg-gold/15 py-1 text-center font-mono text-xs font-bold text-gold">
           ✦ {priceTag} Stardust
         </div>
+      )}
+
+      {/* Subtle desktop keyboard shortcut badge */}
+      {hotkey && inHand && (
+        <kbd
+          aria-hidden
+          className={`pointer-events-none absolute bottom-1.5 right-1.5 z-10 hidden h-5 min-w-5 items-center justify-center rounded border px-1 font-mono text-[10px] font-bold md:inline-flex ${
+            playable
+              ? 'border-white/15 bg-black/45 text-slate-300 group-hover:border-gold/50 group-hover:text-gold-soft'
+              : 'border-white/5 bg-black/25 text-slate-500'
+          }`}
+        >
+          {hotkey}
+        </kbd>
       )}
     </button>
   );

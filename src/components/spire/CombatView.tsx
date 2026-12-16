@@ -7,8 +7,12 @@ import {
   Flame,
   Heart,
   HelpCircle,
+  Keyboard,
   Layers,
+  ScrollText,
   Shield,
+  ShieldAlert,
+  ShieldCheck,
   Skull,
   Sparkles,
   Swords,
@@ -21,10 +25,15 @@ import {
   cardCost,
   computeCardBlock,
   computeCardDamage,
-  computeEnemyIntentDamage,
   endTurn as computeEndTurn,
   playCard as computePlayCard,
 } from '@/lib/spire/engine';
+import {
+  computeIncomingSummary,
+  describeEnemyIntent,
+  hasUnspentPlayableCard,
+  nextLivingEnemyUid,
+} from '@/lib/spire/combatHelpers';
 import type { CardDef, CardInstance, CombatState, EnemyInstance, SpireRun, Statuses } from '@/lib/spire/types';
 import { haptic, play, type Cue } from '@/lib/audio';
 import { EnemyArt } from './CosmicArt';
@@ -258,41 +267,52 @@ function StatusPills({ statuses, oneLine = false }: { statuses: Statuses; oneLin
 
 function IntentBadge({ enemy, playerStatuses }: { enemy: EnemyInstance; playerStatuses: Statuses }) {
   const intent = enemy.intent;
-  const dmg = computeEnemyIntentDamage(intent, enemy.statuses, playerStatuses);
+  const breakdown = describeEnemyIntent(enemy, playerStatuses);
+  const dmg = breakdown.perHitDamage;
   const hits = intent.hits ?? 1;
-  const isAttack = Boolean(intent.damage);
+  const isAttack = Boolean(intent.damage) && !breakdown.diesToBurn;
 
   return (
     <div
-      key={`${enemy.intentIndex}-${dmg}`}
-      title={`${intent.label}${isAttack ? ` — ${dmg}${hits > 1 ? ` × ${hits}` : ''} incoming damage` : ''}`}
+      key={`${enemy.intentIndex}-${dmg}-${breakdown.diesToBurn ? 'burn' : 'live'}`}
+      title={breakdown.tooltip}
       className={`animate-fade inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold shadow transition-transform ${
-        isAttack
-          ? 'border-coral/50 bg-coral/15 text-coral-soft'
-          : intent.kind === 'defend'
-            ? 'border-sky-400/50 bg-sky-400/15 text-sky-200'
-            : 'border-nebula/50 bg-nebula/15 text-nebula-soft'
+        breakdown.diesToBurn
+          ? 'border-orange-400/50 bg-orange-500/15 text-orange-200'
+          : isAttack
+            ? 'border-coral/50 bg-coral/15 text-coral-soft'
+            : intent.kind === 'defend'
+              ? 'border-sky-400/50 bg-sky-400/15 text-sky-200'
+              : 'border-nebula/50 bg-nebula/15 text-nebula-soft'
       }`}
     >
-      {isAttack ? (
+      {breakdown.diesToBurn ? (
+        <Flame className="h-3.5 w-3.5 text-orange-400" />
+      ) : isAttack ? (
         <Swords className="h-3.5 w-3.5 text-coral" />
       ) : intent.kind === 'defend' ? (
         <Shield className="h-3.5 w-3.5 text-sky-300" />
       ) : (
         <Sparkles className="h-3.5 w-3.5 text-nebula-soft" />
       )}
-      <span>
-        {isAttack && (
-          <span className="font-mono">
-            {dmg}
-            {hits > 1 ? `×${hits}` : ''}
+      {breakdown.diesToBurn ? (
+        <span className="font-mono text-[11px]">Burn Lethal</span>
+      ) : (
+        <>
+          <span>
+            {isAttack && (
+              <span className="font-mono">
+                {dmg}
+                {hits > 1 ? `×${hits}` : ''}
+              </span>
+            )}
+            {intent.block ? <span className="ml-1 font-mono text-sky-200">+{intent.block}🛡</span> : null}
+            {intent.gainStrength ? <span className="ml-1 font-mono text-gold-soft">+{intent.gainStrength}✦</span> : null}
+            {intent.applyVulnerable || intent.applyWeak ? <span className="ml-1 text-amber-200">Debuff</span> : null}
           </span>
-        )}
-        {intent.block ? <span className="ml-1 font-mono text-sky-200">+{intent.block}🛡</span> : null}
-        {intent.gainStrength ? <span className="ml-1 font-mono text-gold-soft">+{intent.gainStrength}✦</span> : null}
-        {intent.applyVulnerable || intent.applyWeak ? <span className="ml-1 text-amber-200">Debuff</span> : null}
-      </span>
-      <span className="hidden text-[10px] font-medium opacity-80 sm:inline">· {intent.label}</span>
+          <span className="hidden text-[10px] font-medium opacity-80 sm:inline">· {intent.label}</span>
+        </>
+      )}
     </div>
   );
 }
@@ -359,6 +379,8 @@ function previewSelfCastLabel(card: CardInstance, combat: CombatState): string {
 
 export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn, onInspectPile }: Props) {
   const [glossaryOpen, setGlossaryOpen] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
+  const [confirmEndTurn, setConfirmEndTurn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [playingCardUid, setPlayingCardUid] = useState<string | null>(null);
   const [discardingHand, setDiscardingHand] = useState(false);
@@ -405,6 +427,9 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
   const turnComboRef = useRef<number>(0);
   const pendingDragRef = useRef<PendingDrag | null>(null);
   const suppressClickRef = useRef(false);
+  const confirmEndTimerRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(confirmEndTimerRef.current), []);
 
   const schedule = useCallback((fn: () => void, ms: number) => {
     const id = window.setTimeout(() => {
@@ -563,11 +588,27 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
     displayedEnemies.find((e) => e.uid === combat.selectedTargetUid && e.hp > 0) ??
     displayedEnemies.find((e) => e.hp > 0);
 
-  const hasPlayableCard = combat.hand.some((c) => combat.energy >= cardCost(CARDS[c.defId], c.upgraded));
+  const hasPlayableCard = hasUnspentPlayableCard(combat);
+  const incoming = useMemo(() => computeIncomingSummary(combat, run.relicIds), [combat, run.relicIds]);
+  const livingEnemyBreakdowns = useMemo(
+    () =>
+      displayedEnemies
+        .filter((e) => e.hp > 0)
+        .map((e) => describeEnemyIntent(e, combat.statuses)),
+    [displayedEnemies, combat.statuses],
+  );
   const hpPct = Math.round((run.hp / run.maxHp) * 100);
+
+  // Clear pending End Turn confirmation whenever turn changes or no playable cards remain
+  useEffect(() => {
+    setConfirmEndTurn(false);
+    window.clearTimeout(confirmEndTimerRef.current);
+  }, [combat.turn, hasPlayableCard]);
 
   const handlePlayCard = useCallback((cardUid: string, explicitTargetUid?: string, customOrigin?: Point) => {
     if (busy) return;
+    setConfirmEndTurn(false);
+    window.clearTimeout(confirmEndTimerRef.current);
     const card = combat.hand.find((c) => c.uid === cardUid);
     if (!card) return;
     const def = CARDS[card.defId];
@@ -1029,8 +1070,10 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
     [drag?.hoveredEnemyUid, displayedEnemies],
   );
 
-  const handleEndTurn = () => {
+  const handleEndTurn = useCallback(() => {
     if (busy) return;
+    setConfirmEndTurn(false);
+    window.clearTimeout(confirmEndTimerRef.current);
     const next = computeEndTurn(run);
     if (next === run) return;
 
@@ -1167,7 +1210,112 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
       }
       onEndTurn();
     }, 680);
-  };
+  }, [busy, combat, onEndTurn, pileCenter, relativeCenter, run, schedule, spawnFloat, triggerEnemyMotion, triggerRelic]);
+
+  /** Unspent-energy safeguard: ask for a quick second tap/press when playable cards remain. */
+  const requestEndTurn = useCallback(() => {
+    if (busy) return;
+    if (hasPlayableCard && !confirmEndTurn) {
+      play('tap');
+      setConfirmEndTurn(true);
+      window.clearTimeout(confirmEndTimerRef.current);
+      confirmEndTimerRef.current = window.setTimeout(() => setConfirmEndTurn(false), 2600);
+      return;
+    }
+    handleEndTurn();
+  }, [busy, confirmEndTurn, handleEndTurn, hasPlayableCard]);
+
+  // Desktop keyboard shortcuts: 1-9/0 play card, Tab cycles target, E ends turn, L log, D draw, X discard, ? keywords
+  useEffect(() => {
+    const onShortcut = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (glossaryOpen || logOpen || busy || drag) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+
+      if (e.key >= '1' && e.key <= '9') {
+        const idx = Number(e.key) - 1;
+        const card = combat.hand[idx];
+        if (card) {
+          const def = CARDS[card.defId];
+          if (combat.energy >= cardCost(def, card.upgraded)) {
+            e.preventDefault();
+            handlePlayCard(card.uid);
+          }
+        }
+        return;
+      }
+      if (e.key === '0') {
+        const card = combat.hand[9];
+        if (card) {
+          const def = CARDS[card.defId];
+          if (combat.energy >= cardCost(def, card.upgraded)) {
+            e.preventDefault();
+            handlePlayCard(card.uid);
+          }
+        }
+        return;
+      }
+      if (e.key === 'Tab') {
+        const livingCount = combat.enemies.filter((en) => en.hp > 0).length;
+        if (livingCount > 1) {
+          const nextUid = nextLivingEnemyUid(combat.enemies, selectedEnemy?.uid ?? null);
+          if (nextUid) {
+            e.preventDefault();
+            play('tap');
+            onSelectTarget(nextUid);
+          }
+        }
+        return;
+      }
+      const lower = e.key.toLowerCase();
+      if (lower === 'e') {
+        e.preventDefault();
+        requestEndTurn();
+      } else if (lower === 'l') {
+        e.preventDefault();
+        play('tap');
+        setLogOpen(true);
+      } else if (lower === 'd') {
+        e.preventDefault();
+        onInspectPile('Draw Pile', combat.drawPile);
+      } else if (lower === 'x') {
+        e.preventDefault();
+        onInspectPile('Discard Pile', combat.discardPile);
+      } else if (e.key === '?') {
+        e.preventDefault();
+        play('tap');
+        setGlossaryOpen(true);
+      }
+    };
+
+    window.addEventListener('keydown', onShortcut);
+    return () => window.removeEventListener('keydown', onShortcut);
+  }, [
+    busy,
+    combat.discardPile,
+    combat.drawPile,
+    combat.enemies,
+    combat.energy,
+    combat.hand,
+    drag,
+    glossaryOpen,
+    handlePlayCard,
+    logOpen,
+    onInspectPile,
+    onSelectTarget,
+    requestEndTurn,
+    selectedEnemy?.uid,
+  ]);
 
   return (
     <div ref={rootRef} className="relative space-y-4 max-md:space-y-2">
@@ -1310,13 +1458,30 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
             </span>
             <CombatRelicStrip relicIds={run.relicIds} combat={combat} pulseSeq={relicPulseSeq} />
           </div>
-          <button
-            type="button"
-            onClick={() => setGlossaryOpen(true)}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-haze transition hover:bg-white/5 hover:text-white max-md:hidden"
-          >
-            <HelpCircle className="h-3.5 w-3.5" /> Keywords
-          </button>
+          <div className="flex items-center gap-1 max-md:hidden">
+            <button
+              type="button"
+              onClick={() => {
+                play('tap');
+                setLogOpen(true);
+              }}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-haze transition hover:bg-white/5 hover:text-white"
+              title="Inspect enemy intents and combat log (L)"
+            >
+              <ScrollText className="h-3.5 w-3.5" /> Log & Intents
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                play('tap');
+                setGlossaryOpen(true);
+              }}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-haze transition hover:bg-white/5 hover:text-white"
+              title="Keywords and keyboard shortcuts (?)"
+            >
+              <HelpCircle className="h-3.5 w-3.5" /> Keywords
+            </button>
+          </div>
         </div>
 
         <div className="relative z-10 flex flex-wrap items-stretch justify-center gap-3 max-md:gap-2 sm:gap-5">
@@ -1487,15 +1652,23 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
           })}
         </div>
 
-        {/* Last action ticker */}
+        {/* Last action ticker (tap to open full combat log & intent breakdown) */}
         {combat.log.length > 0 && (
-          <p
-            key={`${combat.log.length}-${combat.log[combat.log.length - 1]}`}
-            aria-live="polite"
-            className="spire-arena-log animate-fade relative z-10 mt-3 text-center font-mono text-[11px] text-haze max-md:mt-1 max-md:truncate"
-          >
-            {combat.log[combat.log.length - 1]}
-          </p>
+          <div className="spire-arena-log relative z-10 mt-3 flex justify-center max-md:mt-1">
+            <button
+              key={`${combat.log.length}-${combat.log[combat.log.length - 1]}`}
+              type="button"
+              onClick={() => {
+                play('tap');
+                setLogOpen(true);
+              }}
+              aria-live="polite"
+              title="Open full combat log & enemy intent breakdown"
+              className="animate-fade max-w-full truncate rounded-lg px-2 py-0.5 text-center font-mono text-[11px] text-haze transition hover:bg-white/5 hover:text-slate-200"
+            >
+              {combat.log[combat.log.length - 1]}
+            </button>
+          </div>
         )}
       </section>
 
@@ -1620,6 +1793,47 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
                 <Shield className="h-4 w-4 shrink-0 text-sky-300" />
                 {combat.block}
               </div>
+
+              {incoming.totalDamage > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    play('tap');
+                    setLogOpen(true);
+                  }}
+                  title={
+                    incoming.unblockedDamage === 0
+                      ? `All ${incoming.totalDamage} incoming damage blocked (${incoming.effectiveBlock} effective Block). Click for intent details.`
+                      : `${incoming.totalDamage} total incoming damage vs ${incoming.effectiveBlock} effective Block → ${incoming.unblockedDamage} unblocked Hull damage. Click for intent details.`
+                  }
+                  aria-label={
+                    incoming.unblockedDamage === 0
+                      ? `All ${incoming.totalDamage} incoming damage blocked`
+                      : `${incoming.totalDamage} incoming damage, ${incoming.unblockedDamage} unblocked`
+                  }
+                  className={`flex h-11 items-center gap-1 rounded-xl border px-2.5 font-mono text-xs font-bold tabular-nums transition active:scale-95 max-md:px-2 ${
+                    incoming.unblockedDamage === 0
+                      ? 'border-mint/50 bg-mint/15 text-mint-soft hover:border-mint'
+                      : 'border-coral/50 bg-coral/15 text-coral-soft hover:border-coral'
+                  }`}
+                >
+                  {incoming.unblockedDamage === 0 ? (
+                    <>
+                      <ShieldCheck className="h-4 w-4 shrink-0 text-mint" />
+                      <span className="max-sm:hidden">Safe</span>
+                      <span className="sm:hidden">{incoming.totalDamage}</span>
+                    </>
+                  ) : (
+                    <>
+                      <ShieldAlert className="h-4 w-4 shrink-0 text-coral" />
+                      <span>−{incoming.unblockedDamage}</span>
+                      <span className="hidden text-[10px] font-medium opacity-80 xl:inline">
+                        ({incoming.totalDamage} in)
+                      </span>
+                    </>
+                  )}
+                </button>
+              )}
             </div>
 
             {/* Piles + End Turn */}
@@ -1673,14 +1887,31 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
               <button
                 type="button"
                 disabled={busy}
-                onClick={handleEndTurn}
-                className={`relative h-11 whitespace-nowrap rounded-xl bg-gold px-4 text-sm font-bold max-md:px-3 text-ink transition hover:brightness-105 active:scale-[0.97] disabled:opacity-60 ${
-                  !hasPlayableCard && !busy
-                    ? 'shadow-[0_0_28px_rgba(251,191,36,0.65)] ring-2 ring-gold-soft/75'
-                    : 'shadow-[0_6px_22px_rgba(251,191,36,0.3)]'
+                onClick={requestEndTurn}
+                title={
+                  confirmEndTurn
+                    ? 'You still have playable cards — press again to end turn anyway (E)'
+                    : hasPlayableCard
+                      ? 'End Turn (E) — will ask once if cards are still playable'
+                      : 'End Turn (E)'
+                }
+                className={`relative flex h-11 items-center gap-1.5 whitespace-nowrap rounded-xl px-4 text-sm font-bold max-md:px-3 transition active:scale-[0.97] disabled:opacity-60 ${
+                  confirmEndTurn
+                    ? 'animate-pop border border-amber-300/80 bg-amber-400 text-ink shadow-[0_0_26px_rgba(251,191,36,0.7)] ring-2 ring-amber-200/70'
+                    : !hasPlayableCard && !busy
+                      ? 'bg-gold text-ink shadow-[0_0_28px_rgba(251,191,36,0.65)] ring-2 ring-gold-soft/75 hover:brightness-105'
+                      : 'bg-gold text-ink shadow-[0_6px_22px_rgba(251,191,36,0.3)] hover:brightness-105'
                 }`}
               >
-                End Turn
+                <span>{confirmEndTurn ? 'End anyway?' : 'End Turn'}</span>
+                {!confirmEndTurn && (
+                  <kbd
+                    aria-hidden
+                    className="hidden rounded border border-ink/25 bg-ink/10 px-1 py-0.5 font-mono text-[10px] font-bold leading-none text-ink/80 md:inline-block"
+                  >
+                    E
+                  </kbd>
+                )}
               </button>
             </div>
           </div>
@@ -1694,13 +1925,28 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
         <section ref={handSectionRef} aria-label="Your hand">
           {/* Phones: piles sit beside the hand so the control bar stays on one line */}
           <div className="flex items-center justify-between gap-1 font-mono text-xs font-semibold md:hidden">
-            <button
-              type="button"
-              onClick={() => setGlossaryOpen(true)}
-              className="inline-flex h-10 items-center gap-1 px-1 text-haze active:text-white"
-            >
-              <HelpCircle className="h-4 w-4" /> Keywords
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  play('tap');
+                  setLogOpen(true);
+                }}
+                className="inline-flex h-10 items-center gap-1 px-1.5 text-haze active:text-white"
+              >
+                <ScrollText className="h-4 w-4" /> Log
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  play('tap');
+                  setGlossaryOpen(true);
+                }}
+                className="inline-flex h-10 items-center gap-1 px-1.5 text-haze active:text-white"
+              >
+                <HelpCircle className="h-4 w-4" /> Info
+              </button>
+            </div>
             <div className="flex items-center">
               {(
                 [
@@ -1802,6 +2048,7 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
                       motionState={motionState}
                       fanDeg={fanDeg}
                       fanY={fanY}
+                      hotkey={index < 9 ? String(index + 1) : index === 9 ? '0' : undefined}
                       onHover={() => play('card_hover', { pitch: 0.96 + index * 0.02 })}
                       onPointerDown={startCardPointerDown(card, canPlay)}
                     onClick={() => {
@@ -1817,7 +2064,74 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
         </section>
       </div>
 
-      <BottomSheet open={glossaryOpen} onClose={() => setGlossaryOpen(false)} title="Cosmic Keywords">
+      <BottomSheet open={logOpen} onClose={() => setLogOpen(false)} title="Combat Log & Intents">
+        <div className="space-y-4">
+          <section>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h3 className="text-xs font-bold uppercase tracking-widest text-gold">Enemy Intents · Turn {combat.turn}</h3>
+              {incoming.totalDamage > 0 && (
+                <span
+                  className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-bold ${
+                    incoming.unblockedDamage === 0
+                      ? 'bg-mint/15 text-mint-soft'
+                      : 'bg-coral/15 text-coral-soft'
+                  }`}
+                >
+                  {incoming.totalDamage} in · {incoming.effectiveBlock} Block
+                  {incoming.unblockedDamage > 0 ? ` (−${incoming.unblockedDamage} Hull)` : ' (All blocked)'}
+                </span>
+              )}
+            </div>
+            <div className="space-y-2">
+              {livingEnemyBreakdowns.map((b) => (
+                <div key={b.enemyUid} className="rounded-2xl border border-card-line bg-ink-700 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-display text-sm font-semibold text-white">{b.enemyName}</p>
+                    <span
+                      className={`font-mono text-xs font-bold ${
+                        b.diesToBurn ? 'text-orange-300' : b.totalDamage > 0 ? 'text-coral-soft' : 'text-nebula-soft'
+                      }`}
+                    >
+                      {b.diesToBurn ? 'Burn Lethal' : b.label}
+                    </span>
+                  </div>
+                  <ul className="mt-1.5 space-y-1 text-xs leading-relaxed text-slate-300">
+                    {b.lines.map((line, i) => (
+                      <li key={i}>{line}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section>
+            <h3 className="mb-2 text-xs font-bold uppercase tracking-widest text-haze">
+              Recent Actions ({combat.log.length})
+            </h3>
+            {combat.log.length === 0 ? (
+              <p className="rounded-2xl border border-card-line bg-ink-700 p-3 text-xs text-haze">
+                No actions recorded yet this battle.
+              </p>
+            ) : (
+              <ol className="max-h-60 space-y-1.5 overflow-y-auto rounded-2xl border border-card-line bg-ink-700 p-3 font-mono text-xs text-slate-300">
+                {[...combat.log].reverse().map((entry, i) => (
+                  <li
+                    key={`${combat.log.length - i}-${entry}`}
+                    className={`border-b border-white/5 pb-1.5 last:border-b-0 last:pb-0 ${
+                      i === 0 ? 'font-semibold text-white' : 'text-slate-300'
+                    }`}
+                  >
+                    {entry}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        </div>
+      </BottomSheet>
+
+      <BottomSheet open={glossaryOpen} onClose={() => setGlossaryOpen(false)} title="Cosmic Keywords & Shortcuts">
         <dl className="space-y-3 text-sm">
           <div className="rounded-2xl border border-card-line bg-ink-700 p-3">
             <dt className="font-semibold text-gold-soft">Radiance (Strength)</dt>
@@ -1842,6 +2156,19 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
             <dd className="mt-0.5 text-slate-300">Deals damage equal to stacks at the start of the enemy’s turn (ignoring Block), then drops by 1.</dd>
           </div>
         </dl>
+        <div className="mt-4 hidden rounded-2xl border border-nebula/30 bg-nebula/10 p-3 md:block">
+          <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-nebula-soft">
+            <Keyboard className="h-3.5 w-3.5" /> Keyboard Shortcuts
+          </p>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-slate-200">
+            <p><kbd className="rounded bg-black/40 px-1.5 py-0.5 font-mono text-gold-soft">1–9, 0</kbd> Play card in hand</p>
+            <p><kbd className="rounded bg-black/40 px-1.5 py-0.5 font-mono text-gold-soft">Tab</kbd> Switch enemy target</p>
+            <p><kbd className="rounded bg-black/40 px-1.5 py-0.5 font-mono text-gold-soft">E</kbd> End Turn</p>
+            <p><kbd className="rounded bg-black/40 px-1.5 py-0.5 font-mono text-gold-soft">L</kbd> Log & Enemy Intents</p>
+            <p><kbd className="rounded bg-black/40 px-1.5 py-0.5 font-mono text-gold-soft">D</kbd> / <kbd className="rounded bg-black/40 px-1.5 py-0.5 font-mono text-gold-soft">X</kbd> Draw / Discard pile</p>
+            <p><kbd className="rounded bg-black/40 px-1.5 py-0.5 font-mono text-gold-soft">?</kbd> Open this guide</p>
+          </div>
+        </div>
       </BottomSheet>
     </div>
   );
