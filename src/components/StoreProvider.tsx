@@ -12,7 +12,7 @@ import {
   saveSpireRun,
 } from '@/lib/spire/engine';
 import { PROGRESS_SAVED_EVENT } from '@/lib/saveEvents';
-import { SYNC_META_KEY, createProgressSync, parseMeta, type SyncMeta, type SyncStatus } from '@/lib/progressSync';
+import { SYNC_META_KEY, createProgressSync, parseMeta, withoutCountingAsPlay, type SyncMeta, type SyncStatus } from '@/lib/progressSync';
 import { createPasskey, removeAllPasskeys, askForPasskey } from '@/lib/passkeyClient';
 import type { PlayerProfile } from '@/lib/profile';
 import type { MathMode } from '@/data/curriculum';
@@ -64,6 +64,36 @@ interface StoreApi {
   removePasskeys: () => Promise<void>;
 }
 
+let memoryMeta: string | null = null; // Used when the browser blocks localStorage.
+
+function readMeta(): SyncMeta {
+  try {
+    return parseMeta(window.localStorage.getItem(SYNC_META_KEY) ?? memoryMeta);
+  } catch {
+    return parseMeta(memoryMeta);
+  }
+}
+
+function writeMeta(meta: SyncMeta): void {
+  memoryMeta = JSON.stringify(meta);
+  try {
+    window.localStorage.setItem(SYNC_META_KEY, memoryMeta);
+  } catch {
+    /* kept in memory for this visit */
+  }
+}
+
+/** Uses the stored text, so an update that adds a field with a default doesn't look like new play. */
+function storedFingerprint(fallback: S.RetentionState): number {
+  try {
+    const stored = [S.STORAGE_KEY, SPIRE_CAREER_KEY, SPIRE_RUN_KEY].map((k) => window.localStorage.getItem(k));
+    if (stored[0] !== null) return S.hashString(JSON.stringify(stored));
+  } catch {
+    /* storage is blocked */
+  }
+  return S.hashString(JSON.stringify(fallback));
+}
+
 /** One online save at a time across open tabs; older browsers without locks go one tab at a time. */
 function tabLock<T>(job: () => Promise<T>): Promise<T> {
   return navigator.locks ? (navigator.locks.request('addysky-sync', job) as Promise<T>) : job();
@@ -86,15 +116,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return next;
   }, []);
 
+  const localFingerprint = useCallback(() => storedFingerprint(ref.current), []);
+  const commitQuietly = useCallback(
+    (next: S.RetentionState) =>
+      withoutCountingAsPlay({ fingerprint: localFingerprint, readMeta, writeMeta }, () => commit(next)),
+    [commit, localFingerprint],
+  );
+
   const update = useCallback((fn: Updater) => commit(fn(ref.current)), [commit]);
 
   // Hydrate from localStorage, then keep the daily rollover current.
   useEffect(() => {
-    commit(S.rollover(S.loadState()));
+    commitQuietly(S.rollover(S.loadState()));
     setHydrated(true);
     const tick = () => {
       const rolled = S.rollover(ref.current);
-      if (rolled !== ref.current) commit(rolled);
+      if (rolled !== ref.current) commitQuietly(rolled);
     };
     const onVis = () => document.visibilityState === 'visible' && tick();
     document.addEventListener('visibilitychange', onVis);
@@ -105,11 +142,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       window.clearInterval(iv);
       removeUnlock();
     };
-  }, [commit]);
+  }, [commitQuietly]);
 
   // Mirror progress online. Runs after the hydration effect above, so local progress is loaded first.
   useEffect(() => {
-    let memoryMeta: string | null = null; // Used when the browser blocks localStorage.
     const sync = createProgressSync({
       // Prefer localStorage: every tab shares it, while this tab's memory may be out of date.
       read: () => ({ state: S.loadState(ref.current), spire: { career: loadSpireCareer(), activeRun: loadSpireRun() } }),
@@ -119,21 +155,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         saveSpireRun(save.spire.activeRun);
         window.dispatchEvent(new Event(SPIRE_SYNC_EVENT));
       },
-      readMeta: () => {
-        try {
-          return parseMeta(window.localStorage.getItem(SYNC_META_KEY) ?? memoryMeta);
-        } catch {
-          return parseMeta(memoryMeta);
-        }
-      },
-      writeMeta: (meta: SyncMeta) => {
-        memoryMeta = JSON.stringify(meta);
-        try {
-          window.localStorage.setItem(SYNC_META_KEY, memoryMeta);
-        } catch {
-          /* kept in memory for this visit */
-        }
-      },
+      fingerprint: localFingerprint,
+      readMeta,
+      writeMeta,
       fetch: (...args) => window.fetch(...args),
       lock: tabLock,
       onStatus: (status, meta) => setOnlineSave({ status, savedAt: meta.savedAt, protected: meta.protected }),
@@ -169,7 +193,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener('pageshow', onPageShow);
       document.removeEventListener('visibilitychange', onHide);
     };
-  }, [commit]);
+  }, [commit, localFingerprint]);
 
   useEffect(() => setSoundEnabled(state.soundEnabled), [state.soundEnabled]);
 

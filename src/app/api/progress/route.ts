@@ -21,7 +21,7 @@ export function GET(req: NextRequest) {
     if (found === 'deleted') return deletedElsewhere(req);
     return withCookie(
       req,
-      reply({ save: found?.save ?? null, revision: found?.revision ?? null, protected: found?.protected ?? false }),
+      reply({ save: found?.save ?? null, revision: found?.revision ?? null, protected: found?.protected ?? false, replacedAt: found?.replacedAt ?? null }),
       id ?? newPlayerId(),
     );
   });
@@ -35,7 +35,7 @@ export function PUT(req: NextRequest) {
 
     const text = await readBody(req, MAX_SAVE_BYTES);
     if (text === null) return reply({ error: 'too_large' }, 413);
-    let body: { save?: unknown; baseRevision?: unknown } | null = null;
+    let body: { save?: unknown; baseRevision?: unknown; replace?: unknown } | null = null;
     try {
       body = JSON.parse(text);
     } catch {
@@ -48,7 +48,7 @@ export function PUT(req: NextRequest) {
       return reply({ error: 'invalid_save' }, 400);
     }
 
-    const result = await writeProgress(id, save, base as number | null, () => allowNewSave(clientAddress(req)));
+    const result = await writeProgress(id, save, base as number | null, body?.replace === true, () => allowNewSave(clientAddress(req)));
     if (result.kind === 'deleted') return deletedElsewhere(req);
     if (result.kind === 'limited') return reply({ error: 'too_many_requests' }, 429);
     if (result.kind === 'conflict') return withCookie(req, reply(result.current, 409), id);
