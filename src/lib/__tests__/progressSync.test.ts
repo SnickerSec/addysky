@@ -299,7 +299,8 @@ it('names passkeys the way each device does', () => {
   expect(passkeyName('Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X)', 5)).toBe('Face ID');
   expect(passkeyName('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 5)).toBe('Face ID');
   expect(passkeyName('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 0)).toBe('Touch ID');
-  expect(passkeyName('Mozilla/5.0 (Linux; Android 16)', 5)).toBe('a passkey');
+  expect(passkeyName('Mozilla/5.0 (Linux; Android 16)', 5)).toBe('screen lock');
+  expect(passkeyName('Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 0)).toBe('a passkey');
 });
 
 describe('mergeSaves', () => {

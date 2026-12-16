@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Award, Check, Eye, GraduationCap, Lightbulb, Sigma, Target, X } from 'lucide-react';
+import { ArrowLeft, Award, Check, Compass, Eye, GraduationCap, Lightbulb, RotateCcw, Sigma, Target, X } from 'lucide-react';
 import { useStore } from '@/components/StoreProvider';
 import { SimControls, SimStage, describeOutcome, type SimParams } from '@/components/sims/Simulator';
 import { Announcer, shakeClass } from '@/components/feedback';
@@ -14,6 +14,7 @@ import { CompletionSheet } from '@/components/CompletionSheet';
 import { getClassTools, getContent, getNode, getSetup, type InvestigationNode } from '@/data/curriculum';
 import { transitGeometry } from '@/lib/physics/transit';
 import { isMastered, type CompletionSummary } from '@/lib/retentionStore';
+import { buildSandboxUrl, paramsMatch } from '@/lib/sandboxUrl';
 import { haptic, play } from '@/lib/audio';
 
 export default function CasePage() {
@@ -153,6 +154,11 @@ function Workspace({ node }: { node: InvestigationNode }) {
   const typedValue = parseAnswer(typed);
   const simValue = q.numericTarget?.simParam ? params[q.numericTarget.simParam] : undefined;
   const solved = status === 'solved';
+  const simModified = !paramsMatch(node.simulator, params, setup.defaults);
+  const resetControls = () => {
+    play('tap');
+    setParams({ ...setup.defaults });
+  };
 
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-6 lg:px-6 lg:pt-6">
@@ -221,7 +227,27 @@ function Workspace({ node }: { node: InvestigationNode }) {
         {tools && <WorkedExampleCard key={node.id} example={tools.example} />}
 
         <section className="mt-3 rounded-3xl border border-card-line bg-card p-4">
-          <h2 className="mb-4 text-xs font-bold uppercase tracking-widest text-haze">Instrument controls</h2>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xs font-bold uppercase tracking-widest text-haze">Instrument controls</h2>
+            <div className="flex items-center gap-1.5">
+              {simModified && (
+                <button
+                  type="button"
+                  onClick={resetControls}
+                  className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-gold-soft transition hover:bg-white/5"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Reset
+                </button>
+              )}
+              <Link
+                href={buildSandboxUrl(node.simulator, params)}
+                onClick={() => play('tap')}
+                className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-card-line bg-ink-700 px-2.5 text-xs font-semibold text-slate-300 transition hover:border-mint/50 hover:text-white"
+              >
+                <Compass className="h-3.5 w-3.5 text-mint" aria-hidden /> Open in Lab
+              </Link>
+            </div>
+          </div>
           <SimControls type={node.simulator} params={params} locked={locked} setParam={setParam} onInspect={markSpectraInspected} />
         </section>
 

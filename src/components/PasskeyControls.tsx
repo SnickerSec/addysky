@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ScanFace } from 'lucide-react';
+import { Fingerprint, ScanFace } from 'lucide-react';
 import { useStore } from './StoreProvider';
 import { PasskeyError, passkeyName } from '@/lib/passkeyClient';
 import { play } from '@/lib/audio';
@@ -42,6 +42,7 @@ export function PasskeyControls() {
   const [confirming, setConfirming] = useState(false);
   if (!name) return null;
 
+  const Icon = name === 'Face ID' ? ScanFace : Fingerprint;
   const isProtected = onlineSave.protected && onlineSave.status !== 'off';
   const canProtect = onlineSave.status === 'saved' || onlineSave.status === 'saving';
   return (
@@ -89,7 +90,7 @@ export function PasskeyControls() {
               onClick={() => run(protectWithPasskey, 'Your progress is protected.')}
               className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-gold text-sm font-semibold text-ink disabled:opacity-50"
             >
-              <ScanFace className="h-5 w-5" aria-hidden /> Protect with {name}
+              <Icon className="h-5 w-5" aria-hidden /> Protect with {name}
             </button>
           )}
           <button
@@ -100,7 +101,9 @@ export function PasskeyControls() {
           >
             Restore my progress with {name}
           </button>
-          <p className="text-xs text-haze">If you’ve already played here, both sets of progress are combined.</p>
+          <p className="text-xs text-haze">
+            {name === 'screen lock' && 'Uses your fingerprint, face or PIN. '}If you’ve already played here, both sets of progress are combined.
+          </p>
         </div>
       )}
       <p role="status" className={message ? 'mt-2 text-xs text-white' : 'sr-only'}>

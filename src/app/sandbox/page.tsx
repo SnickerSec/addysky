@@ -1,8 +1,25 @@
 'use client';
 
-import { useState } from 'react';
-import { ChartScatter, Compass, Globe2, Hourglass, Moon, Orbit, Radio, RotateCcw, Sparkles, Sun, SunDim } from 'lucide-react';
-import type { SimulatorType } from '@/data/curriculum';
+import Link from 'next/link';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  Award,
+  ChartScatter,
+  Check,
+  Compass,
+  Globe2,
+  Hourglass,
+  Link2,
+  Moon,
+  Orbit,
+  Radio,
+  RotateCcw,
+  Sparkles,
+  Sun,
+  SunDim,
+} from 'lucide-react';
+import { CURRICULUM, type SimulatorType } from '@/data/curriculum';
 import {
   EXOPLANET_SOURCE_URL,
   ORBIT_PLANETS,
@@ -14,6 +31,8 @@ import {
 import { GAIA_URL, REAL_STARS } from '@/data/realStars';
 import { SimControls, SimStage, WIDE_TRANSIT_SLIDERS, describeOutcome, type SimParams } from '@/components/sims/Simulator';
 import { useStore } from '@/components/StoreProvider';
+import { isMastered } from '@/lib/retentionStore';
+import { buildSandboxUrl, paramsMatch, parseSandboxQuery } from '@/lib/sandboxUrl';
 import { play } from '@/lib/audio';
 
 interface Preset {
@@ -245,8 +264,20 @@ const PRESETS: Record<SimulatorType, Preset[]> = {
   ],
 };
 
+const DEFAULT_PARAMS_BY_SIM: Record<SimulatorType, SimParams> = {
+  orbital_sandbox: { ...PRESETS.orbital_sandbox[0].params },
+  stellar_spectra: { ...PRESETS.stellar_spectra[0].params },
+  exoplanet_transit: { ...PRESETS.exoplanet_transit[0].params },
+  hr_diagram: { ...PRESETS.hr_diagram[0].params },
+  stellar_life: { ...PRESETS.stellar_life[0].params },
+  doppler_redshift: { ...PRESETS.doppler_redshift[0].params },
+  seasons_tilt: { ...PRESETS.seasons_tilt[0].params },
+  moon_eclipses: { ...PRESETS.moon_eclipses[0].params },
+  habitable_tides: { ...PRESETS.habitable_tides[0].params },
+};
+
 export default function SandboxPage() {
-  const { markSpectraInspected } = useStore();
+  const { state, markSpectraInspected } = useStore();
   const [sim, setSim] = useState<SimulatorType>('orbital_sandbox');
   const [presetIdx, setPresetIdx] = useState<Record<SimulatorType, number>>({
     orbital_sandbox: 0,
@@ -259,22 +290,50 @@ export default function SandboxPage() {
     moon_eclipses: 0,
     habitable_tides: 0,
   });
-  const [allParams, setAllParams] = useState<Record<SimulatorType, SimParams>>({
-    orbital_sandbox: { ...PRESETS.orbital_sandbox[0].params },
-    stellar_spectra: { ...PRESETS.stellar_spectra[0].params },
-    exoplanet_transit: { ...PRESETS.exoplanet_transit[0].params },
-    hr_diagram: { ...PRESETS.hr_diagram[0].params },
-    stellar_life: { ...PRESETS.stellar_life[0].params },
-    doppler_redshift: { ...PRESETS.doppler_redshift[0].params },
-    seasons_tilt: { ...PRESETS.seasons_tilt[0].params },
-    moon_eclipses: { ...PRESETS.moon_eclipses[0].params },
-    habitable_tides: { ...PRESETS.habitable_tides[0].params },
-  });
+  const [allParams, setAllParams] = useState<Record<SimulatorType, SimParams>>(() => ({
+    orbital_sandbox: { ...DEFAULT_PARAMS_BY_SIM.orbital_sandbox },
+    stellar_spectra: { ...DEFAULT_PARAMS_BY_SIM.stellar_spectra },
+    exoplanet_transit: { ...DEFAULT_PARAMS_BY_SIM.exoplanet_transit },
+    hr_diagram: { ...DEFAULT_PARAMS_BY_SIM.hr_diagram },
+    stellar_life: { ...DEFAULT_PARAMS_BY_SIM.stellar_life },
+    doppler_redshift: { ...DEFAULT_PARAMS_BY_SIM.doppler_redshift },
+    seasons_tilt: { ...DEFAULT_PARAMS_BY_SIM.seasons_tilt },
+    moon_eclipses: { ...DEFAULT_PARAMS_BY_SIM.moon_eclipses },
+    habitable_tides: { ...DEFAULT_PARAMS_BY_SIM.habitable_tides },
+  }));
+  const [shareState, setShareState] = useState<'idle' | 'copied' | 'error'>('idle');
+  const shareTimerRef = useRef<number | undefined>(undefined);
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  // Hydrate initial simulator + parameters from shareable URL query params (e.g. /sandbox?sim=hr_diagram&temperature=3500)
+  useEffect(() => {
+    const parsed = parseSandboxQuery(window.location.search, DEFAULT_PARAMS_BY_SIM);
+    if (!parsed) return;
+    setSim(parsed.sim);
+    setAllParams((prev) => ({ ...prev, [parsed.sim]: parsed.params }));
+    const matchIdx = PRESETS[parsed.sim].findIndex((p) => paramsMatch(parsed.sim, parsed.params, p.params));
+    setPresetIdx((prev) => ({ ...prev, [parsed.sim]: matchIdx >= 0 ? matchIdx : 0 }));
+  }, []);
+
+  useEffect(() => () => window.clearTimeout(shareTimerRef.current), []);
 
   const params = allParams[sim];
   const presets = PRESETS[sim];
-  const activePreset = presets[presetIdx[sim]];
+  const activePreset = presets[presetIdx[sim]] ?? presets[0];
   const tabMeta = TABS.find((t) => t.id === sim)!;
+  const isCustom = !paramsMatch(sim, params, activePreset.params);
+  const relatedCases = useMemo(() => CURRICULUM.filter((n) => n.simulator === sim), [sim]);
+
+  const selectSim = (nextSim: SimulatorType) => {
+    play('toggle');
+    setSim(nextSim);
+    setShareState('idle');
+    try {
+      window.history.replaceState(null, '', buildSandboxUrl(nextSim));
+    } catch {
+      // ignore history errors in restricted contexts
+    }
+  };
 
   const setParam = (key: string, v: number) => {
     setAllParams((prev) => ({
@@ -290,9 +349,42 @@ export default function SandboxPage() {
     setAllParams((prev) => ({ ...prev, [sim]: { ...presets[idx].params } }));
   };
 
+  const copyShareLink = async () => {
+    const path = buildSandboxUrl(sim, params);
+    const fullUrl = `${window.location.origin}${path}`;
+    try {
+      window.history.replaceState(null, '', path);
+    } catch {
+      // ignore
+    }
+    try {
+      await navigator.clipboard.writeText(fullUrl);
+      play('chime');
+      setShareState('copied');
+    } catch {
+      play('tap');
+      setShareState('error');
+    }
+    window.clearTimeout(shareTimerRef.current);
+    shareTimerRef.current = window.setTimeout(() => setShareState('idle'), 2200);
+  };
+
+  const onTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    let nextIdx: number | null = null;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % TABS.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + TABS.length) % TABS.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = TABS.length - 1;
+    if (nextIdx === null) return;
+    e.preventDefault();
+    const target = TABS[nextIdx];
+    selectSim(target.id);
+    tabRefs.current[target.id]?.focus();
+  };
+
   const presetButton = (p: Preset) => {
     const i = presets.indexOf(p);
-    const selected = presetIdx[sim] === i;
+    const selected = presetIdx[sim] === i && !isCustom;
     return (
       <button
         key={p.name}
@@ -323,25 +415,27 @@ export default function SandboxPage() {
         <div
           role="tablist"
           aria-label="Choose simulator"
-          className="flex flex-wrap rounded-2xl border border-card-line bg-ink-700 p-1"
+          className="no-scrollbar flex max-w-full flex-nowrap gap-1 overflow-x-auto rounded-2xl border border-card-line bg-ink-700 p-1 sm:flex-wrap sm:overflow-visible"
         >
-          {TABS.map(({ id, label, Icon }) => {
+          {TABS.map(({ id, label, Icon }, idx) => {
             const on = sim === id;
             return (
               <button
                 key={id}
+                ref={(el) => {
+                  tabRefs.current[id] = el;
+                }}
                 role="tab"
                 aria-selected={on}
+                tabIndex={on ? 0 : -1}
                 type="button"
-                onClick={() => {
-                  play('toggle');
-                  setSim(id);
-                }}
-                className={`flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold transition min-[360px]:px-3 ${
-                  on ? 'bg-gold text-ink' : 'text-haze hover:text-white'
+                onClick={() => selectSim(id)}
+                onKeyDown={(e) => onTabKeyDown(e, idx)}
+                className={`flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-sm font-semibold transition min-[360px]:px-3 ${
+                  on ? 'bg-gold text-ink shadow-sm' : 'text-haze hover:text-white'
                 }`}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className="h-4 w-4 shrink-0" />
                 {label}
               </button>
             );
@@ -360,15 +454,47 @@ export default function SandboxPage() {
         {/* Presets + Controls */}
         <div className="mt-3 space-y-3 lg:order-1 lg:mt-0">
           <section className="rounded-3xl border border-card-line bg-card p-4">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <h2 className="text-xs font-bold uppercase tracking-widest text-haze">Presets</h2>
-              <button
-                type="button"
-                onClick={() => applyPreset(presetIdx[sim])}
-                className="flex min-h-9 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-gold-soft hover:bg-white/5"
-              >
-                <RotateCcw className="h-3.5 w-3.5" /> Reset
-              </button>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h2 className="text-xs font-bold uppercase tracking-widest text-haze">Presets</h2>
+                {isCustom && (
+                  <span className="rounded-full bg-nebula/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-nebula-soft">
+                    Custom
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={copyShareLink}
+                  className={`flex min-h-9 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition ${
+                    shareState === 'copied'
+                      ? 'border-mint/50 bg-mint/15 text-mint-soft'
+                      : 'border-card-line bg-ink-700 text-slate-200 hover:border-gold/50 hover:text-gold-soft'
+                  }`}
+                >
+                  {shareState === 'copied' ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" aria-hidden /> Link copied
+                    </>
+                  ) : shareState === 'error' ? (
+                    <>
+                      <Link2 className="h-3.5 w-3.5" aria-hidden /> URL updated
+                    </>
+                  ) : (
+                    <>
+                      <Link2 className="h-3.5 w-3.5" aria-hidden /> Share setup
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyPreset(presetIdx[sim])}
+                  className="flex min-h-9 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-gold-soft hover:bg-white/5"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" /> Reset
+                </button>
+              </div>
             </div>
             <div className="flex flex-wrap gap-2">{presets.filter((p) => !p.measured).map(presetButton)}</div>
             {realPlanets.length > 0 && (
@@ -417,6 +543,48 @@ export default function SandboxPage() {
             <h2 className="text-xs font-bold uppercase tracking-widest text-nebula-soft">Live telemetry</h2>
             <p className="mt-1.5 font-mono text-xs leading-relaxed text-slate-200">{describeOutcome(sim, params)}</p>
           </section>
+
+          {relatedCases.length > 0 && (
+            <section className="rounded-3xl border border-card-line bg-card p-4">
+              <h2 className="mb-2.5 text-xs font-bold uppercase tracking-widest text-haze">
+                Related {relatedCases.length === 1 ? 'investigation' : 'investigations'}
+              </h2>
+              <div className="space-y-2">
+                {relatedCases.map((n) => {
+                  const done = state.completedNodeIds.includes(n.id);
+                  const mastered = isMastered(state.completedModes[n.id]);
+                  return (
+                    <Link
+                      key={n.id}
+                      href={`/case/${n.id}`}
+                      onClick={() => play('tap')}
+                      className="flex min-h-12 items-center justify-between gap-3 rounded-2xl border border-card-line bg-ink-700 px-3.5 py-2.5 transition hover:border-gold/50"
+                    >
+                      <div className="min-w-0">
+                        <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-white">
+                          <span className="font-mono text-xs text-gold">{n.id}</span>
+                          <span>{n.title}</span>
+                          {mastered ? (
+                            <span className="inline-flex items-center gap-0.5 rounded-full bg-gold/15 px-1.5 py-0.5 text-[10px] font-semibold text-gold">
+                              <Award className="h-3 w-3" aria-hidden /> Mastered
+                            </span>
+                          ) : done ? (
+                            <span className="inline-flex items-center gap-0.5 rounded-full bg-mint/15 px-1.5 py-0.5 text-[10px] font-semibold text-mint">
+                              <Check className="h-3 w-3" aria-hidden /> Solved
+                            </span>
+                          ) : null}
+                        </p>
+                        <p className="truncate text-xs text-haze">
+                          Case {n.caseNumber} · {n.caseTitle}
+                        </p>
+                      </div>
+                      <ArrowRight className="h-4 w-4 shrink-0 text-gold" aria-hidden />
+                    </Link>
+                  );
+                })}
+              </div>
+            </section>
+          )}
         </div>
       </div>
     </div>
