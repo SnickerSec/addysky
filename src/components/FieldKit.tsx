@@ -7,6 +7,7 @@ import { formatCountdown, useNow, useStore } from './StoreProvider';
 import { MathDial } from './HUD';
 import { QuestList } from './QuestList';
 import { BOOST_COST, MAX_SHIELDS, SHIELD_COST, exportStateJson, isBoostActive } from '@/lib/retentionStore';
+import { loadSpireCareer, loadSpireRun } from '@/lib/spire/engine';
 import { haptic, play } from '@/lib/audio';
 
 export function FieldKit() {
@@ -27,8 +28,14 @@ export function FieldKit() {
   };
   const shieldFull = state.nebulaShields >= MAX_SHIELDS;
 
+  const currentBackupJson = () =>
+    exportStateJson(state, {
+      career: loadSpireCareer(),
+      activeRun: loadSpireRun(),
+    });
+
   const downloadBackup = () => {
-    const json = exportStateJson(state);
+    const json = currentBackupJson();
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -42,7 +49,7 @@ export function FieldKit() {
 
   const copyBackup = async () => {
     try {
-      await navigator.clipboard.writeText(exportStateJson(state));
+      await navigator.clipboard.writeText(currentBackupJson());
       play('tap');
       setMsg('Backup JSON copied to clipboard.');
     } catch {
@@ -138,7 +145,7 @@ export function FieldKit() {
         {/* Backup & Restore */}
         <div className="rounded-2xl border border-card-line p-3">
           <p className="text-sm font-medium text-white">Save backup</p>
-          <p className="text-xs text-haze">Export or restore your streak, XP, and solved cases across devices.</p>
+          <p className="text-xs text-haze">Export or restore your streak, XP, solved cases, and Starspire records across devices.</p>
           <div className="mt-2.5 grid grid-cols-3 gap-2">
             <button
               type="button"
@@ -211,7 +218,7 @@ export function FieldKit() {
           </button>
         ) : (
           <div className="rounded-2xl border border-coral/40 bg-coral/5 p-3 text-sm">
-            <p className="mb-2 text-coral-soft">Erase XP, streak, gems and every solved case on this device?</p>
+            <p className="mb-2 text-coral-soft">Erase XP, streak, gems, solved cases, and Starspire records on this device?</p>
             <div className="flex gap-2">
               <button onClick={() => setConfirmReset(false)} className="min-h-11 flex-1 rounded-xl bg-white/5 text-white">
                 Keep

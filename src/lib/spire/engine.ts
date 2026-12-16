@@ -1,4 +1,5 @@
-import { hashString, mulberry32 } from '@/lib/retentionStore';
+import { hashString, isMastered, mulberry32 } from '@/lib/retentionStore';
+import type { MathMode } from '@/data/curriculum';
 import {
   BOSS_ENCOUNTERS,
   CARDS,
@@ -6,9 +7,10 @@ import {
   COSMIC_EVENTS,
   ELITE_ENCOUNTERS,
   ENEMIES,
+  EXPEDITION_LOADOUTS,
+  LOADOUT_LIST,
   NORMAL_ENCOUNTERS,
   REWARD_CARD_IDS,
-  STARTER_DECK_IDS,
 } from './content';
 import type {
   CardDef,
@@ -18,6 +20,7 @@ import type {
   EnemyInstance,
   EnemyIntent,
   EnemyTier,
+  LoadoutId,
   MapNode,
   NodeKind,
   ShopInventory,
@@ -28,6 +31,7 @@ import type {
 
 export const SPIRE_RUN_KEY = 'addysky.spire.run.v1';
 export const SPIRE_CAREER_KEY = 'addysky.spire.career.v1';
+export const SPIRE_SYNC_EVENT = 'addysky:spire-sync';
 export const MAX_HAND_SIZE = 10;
 export const BASE_HAND_DRAW = 5;
 export const BASE_MAX_ENERGY = 3;
@@ -170,24 +174,81 @@ export function availableNodeIds(run: SpireRun): string[] {
 }
 
 /* -------------------------------------------------------------------------- */
+/*                           ATLAS MASTERY UNLOCKS                            */
+/* -------------------------------------------------------------------------- */
+
+export interface AtlasSpireUnlocks {
+  unlockedLoadoutIds: LoadoutId[];
+  masteredLoadoutIds: LoadoutId[];
+  unlockedCardIds: string[];
+  masteredNodeCount: number;
+}
+
+export function getAtlasSpireUnlocks(
+  completedNodeIds: string[],
+  completedModes: Record<string, MathMode[]>,
+): AtlasSpireUnlocks {
+  const solvedSet = new Set(completedNodeIds);
+  const masteredNodeCount = Object.values(completedModes).filter((modes) => isMastered(modes)).length;
+  const unlockedLoadoutIds: LoadoutId[] = [];
+  const masteredLoadoutIds: LoadoutId[] = [];
+  const unlockedCardIds: string[] = [];
+
+  for (const loadout of LOADOUT_LIST) {
+    if (loadout.requiredNodes.length === 0) {
+      unlockedLoadoutIds.push(loadout.id);
+      if (masteredNodeCount >= 3) masteredLoadoutIds.push(loadout.id);
+      continue;
+    }
+    const unlocked = loadout.requiredNodes.every((id) => solvedSet.has(id));
+    if (unlocked) {
+      unlockedLoadoutIds.push(loadout.id);
+      if (loadout.unlockedCardId) unlockedCardIds.push(loadout.unlockedCardId);
+    }
+    const mastered = loadout.requiredNodes.every((id) => isMastered(completedModes[id]));
+    if (mastered) masteredLoadoutIds.push(loadout.id);
+  }
+
+  return { unlockedLoadoutIds, masteredLoadoutIds, unlockedCardIds, masteredNodeCount };
+}
+
+export interface CreateRunOptions {
+  loadoutId?: LoadoutId;
+  unlockedCardIds?: string[];
+  mastered?: boolean;
+}
+
+/* -------------------------------------------------------------------------- */
 /*                               RUN LIFECYCLE                                */
 /* -------------------------------------------------------------------------- */
 
-export function createNewRun(seed: number = Date.now() & 0x7fffffff): SpireRun {
+export function createNewRun(seed: number = Date.now() & 0x7fffffff, options: CreateRunOptions = {}): SpireRun {
+  const loadoutId: LoadoutId = options.loadoutId && EXPEDITION_LOADOUTS[options.loadoutId] ? options.loadoutId : 'standard';
+  const loadout = EXPEDITION_LOADOUTS[loadoutId];
+  const unlockedCardIds = Array.from(
+    new Set((options.unlockedCardIds ?? []).filter((id) => Boolean(CARDS[id]) && CARDS[id].rarity !== 'starter')),
+  );
+
   let uidCounter = 0;
-  const deck: CardInstance[] = STARTER_DECK_IDS.map((defId) => {
+  let upgradedSignature = false;
+  const deck: CardInstance[] = loadout.deckIds.map((defId) => {
     uidCounter += 1;
-    return { uid: `c-${uidCounter}`, defId, upgraded: false };
+    const upgradeNow = Boolean(options.mastered && !upgradedSignature && defId === loadout.signatureCardId);
+    if (upgradeNow) upgradedSignature = true;
+    return { uid: `c-${uidCounter}`, defId, upgraded: upgradeNow };
   });
+
   return {
     seed,
+    loadoutId,
+    unlockedCardIds,
     phase: 'map',
     floor: 0,
-    hp: 70,
-    maxHp: 70,
+    hp: loadout.maxHp,
+    maxHp: loadout.maxHp,
     stardust: 75,
     deck,
-    relicIds: ['solar_sail'],
+    relicIds: [loadout.starterRelicId],
     map: generateStarMap(seed),
     currentNodeId: null,
     combat: null,
@@ -295,10 +356,17 @@ function startCombat(run: SpireRun, tier: EnemyTier, floor: number): SpireRun {
   };
 }
 
-function pickDistinctCards(rng: () => number, count: number, boostRare = false): string[] {
-  const commons = REWARD_CARD_IDS.filter((id) => CARDS[id].rarity === 'common');
-  const uncommons = REWARD_CARD_IDS.filter((id) => CARDS[id].rarity === 'uncommon');
-  const rares = REWARD_CARD_IDS.filter((id) => CARDS[id].rarity === 'rare');
+function activeRewardPool(unlockedCardIds?: string[]): string[] {
+  if (!unlockedCardIds || unlockedCardIds.length === 0) return REWARD_CARD_IDS;
+  const extra = unlockedCardIds.filter((id) => Boolean(CARDS[id]) && !REWARD_CARD_IDS.includes(id));
+  return extra.length > 0 ? [...REWARD_CARD_IDS, ...extra] : REWARD_CARD_IDS;
+}
+
+function pickDistinctCards(rng: () => number, count: number, boostRare = false, unlockedCardIds?: string[]): string[] {
+  const pool = activeRewardPool(unlockedCardIds);
+  const commons = pool.filter((id) => CARDS[id].rarity === 'common');
+  const uncommons = pool.filter((id) => CARDS[id].rarity === 'uncommon');
+  const rares = pool.filter((id) => CARDS[id].rarity === 'rare');
   const picked: string[] = [];
   let guard = 0;
   while (picked.length < count && guard < 40) {
@@ -324,7 +392,7 @@ function pickNewRelic(owned: string[], rng: () => number): string | null {
 
 function buildShop(run: SpireRun, floor: number): ShopInventory {
   const rng = mulberry32(hashString(`shop:${run.seed}:${floor}`));
-  const cardIds = pickDistinctCards(rng, 4, floor >= 5);
+  const cardIds = pickDistinctCards(rng, 4, floor >= 5, run.unlockedCardIds);
   const cards = cardIds.map((defId) => {
     const r = CARDS[defId].rarity;
     const basePrice = r === 'rare' ? 115 : r === 'uncommon' ? 75 : 50;
@@ -410,7 +478,7 @@ function finalizeCombatVictory(run: SpireRun, combat: CombatState): SpireRun {
 
   const isElite = combat.tier === 'elite';
   const stardust = isElite ? 55 + Math.floor(rng() * 18) : 28 + Math.floor(rng() * 14);
-  const cards = pickDistinctCards(rng, 3, isElite);
+  const cards = pickDistinctCards(rng, 3, isElite, run.unlockedCardIds);
   const relicId = isElite ? pickNewRelic(run.relicIds, rng) : null;
   const xpAwarded = isElite ? 45 : 20;
   const gemsAwarded = isElite ? 12 : 4;
@@ -891,7 +959,7 @@ export function resolveEventChoice(run: SpireRun, choiceId: string): SpireRun {
       break;
     case 'dyson_relay:salvage': {
       next.hp = Math.max(1, next.hp - 6);
-      const rares = REWARD_CARD_IDS.filter((id) => CARDS[id].rarity === 'rare');
+      const rares = activeRewardPool(next.unlockedCardIds).filter((id) => CARDS[id].rarity === 'rare');
       const defId = rares[Math.floor(rng() * rares.length)];
       const { uid, uidCounter } = nextUid(next, 'c');
       next.uidCounter = uidCounter;

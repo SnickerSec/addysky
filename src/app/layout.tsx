@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from 'next';
-import { Fraunces, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 import localFont from 'next/font/local';
+// Fonts ship with the app so builds never depend on reaching Google Fonts.
+import '@fontsource-variable/fraunces';
+import '@fontsource-variable/jetbrains-mono';
+import '@fontsource-variable/plus-jakarta-sans';
 import './globals.css';
 import { StoreProvider } from '@/components/StoreProvider';
 import { AppShell } from '@/components/AppShell';
@@ -10,27 +13,6 @@ const brandFont = localFont({
   src: '../fonts/ShootingStars.ttf',
   weight: '400',
   variable: '--font-brand',
-  display: 'swap',
-});
-
-const displayFont = Fraunces({
-  subsets: ['latin'],
-  weight: ['500', '600', '700'],
-  variable: '--font-display',
-  display: 'swap',
-});
-
-const sansFont = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-sans',
-  display: 'swap',
-});
-
-const monoFont = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-mono',
   display: 'swap',
 });
 
@@ -82,7 +64,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${brandFont.variable} ${displayFont.variable} ${sansFont.variable} ${monoFont.variable}`}>
+    <html lang="en" className={brandFont.variable}>
       <body className="min-h-dvh font-sans antialiased">
         <StoreProvider>
           <AppShell>{children}</AppShell>
