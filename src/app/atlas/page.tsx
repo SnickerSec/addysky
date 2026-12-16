@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { Award, Check, ChevronRight, Compass, Lock, Sparkles, Star, Telescope, Wrench, Zap } from 'lucide-react';
+import { Award, Check, ChevronRight, Compass, Lock, Sparkles, Star, Swords, Telescope, Wrench, Zap } from 'lucide-react';
 import { formatCountdown, useNow, useStore } from '@/components/StoreProvider';
 import { BottomSheet } from '@/components/BottomSheet';
 import { CASE_META, CURRICULUM, STAR_CHART, getNode, type ChartStar, type InvestigationNode } from '@/data/curriculum';
@@ -80,6 +80,13 @@ export default function AtlasPage() {
             <ChevronRight className="h-5 w-5 text-nebula" />
           </Link>
         )}
+        <Link href="/spire" className="flex min-h-14 items-center gap-3 rounded-2xl border border-gold/40 bg-gradient-to-r from-gold/15 to-card p-3 transition hover:border-gold/70">
+          <Swords className="h-6 w-6 shrink-0 text-gold" />
+          <span className="flex-1 text-sm text-gold-soft">
+            <b className="text-white">Starspire Deckbuilder</b> — climb 8 cosmic floors, draft astronomy cards & relics.
+          </span>
+          <ChevronRight className="h-5 w-5 text-gold" />
+        </Link>
         <Link href="/sandbox" className="flex min-h-14 items-center gap-3 rounded-2xl border border-card-line bg-card p-3 transition hover:border-gold/40">
           <Compass className="h-6 w-6 shrink-0 text-gold" />
           <span className="flex-1 text-sm text-slate-300">

@@ -470,6 +470,17 @@ export function buyBoost(s: RetentionState, now = Date.now()): RetentionState | 
   return { ...s, gems: s.gems - BOOST_COST, xpBoostExpiresAt: from + BOOST_MS };
 }
 
+export function awardSpireReward(
+  s: RetentionState,
+  baseXp: number,
+  gemsGained: number,
+): { state: RetentionState; xpGained: number; gemsGained: number; streakExtended: boolean } {
+  const { state: xpState, gained } = awardXp(s, baseXp);
+  const withGems: RetentionState = { ...xpState, gems: xpState.gems + gemsGained };
+  const act = recordActivity(withGems);
+  return { state: act.state, xpGained: gained, gemsGained, streakExtended: act.extended };
+}
+
 export function claimQuest(s: RetentionState, id: string): { state: RetentionState; gems: number } {
   const q = s.dailyQuests.find((x) => x.id === id);
   if (!q || q.claimed || q.progress < q.target) return { state: s, gems: 0 };

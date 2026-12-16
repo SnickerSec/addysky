@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
-import { Backpack, BookOpen, Compass, Flame, Gem, GraduationCap, Lightbulb, Map, Shield, Sigma, Sparkles, Telescope, Volume2, VolumeX, Zap } from 'lucide-react';
+import { Backpack, BookOpen, Compass, Flame, Gem, GraduationCap, Lightbulb, Map, Shield, Sigma, Sparkles, Swords, Telescope, Volume2, VolumeX, Zap } from 'lucide-react';
 import { formatCountdown, useNow, useStore } from './StoreProvider';
 import { RollingNumber } from './RollingNumber';
 import { BottomSheet } from './BottomSheet';
@@ -57,14 +57,16 @@ function StreakStat({ onOpen }: { onOpen: () => void }) {
 
 function GemStat() {
   const { state, setUi } = useStore();
+  const claimable = state.dailyQuests.some((q) => q.progress >= q.target && !q.claimed);
   return (
     <button
       onClick={() => setUi({ fieldKitOpen: true })}
-      aria-label={`${state.gems} Starlight Gems — open Field Kit`}
-      className="flex h-11 min-w-11 items-center gap-1 rounded-xl px-1.5 hover:bg-white/5"
+      aria-label={`${state.gems} Starlight Gems — open Field Kit${claimable ? ', quest reward claimable' : ''}`}
+      className="relative flex h-11 min-w-11 items-center gap-1 rounded-xl px-1.5 hover:bg-white/5"
     >
       <Gem className="h-5 w-5 text-sky-300" />
       <RollingNumber value={state.gems} className="text-sm font-bold text-sky-200" />
+      {claimable && <span className="absolute right-0.5 top-1.5 h-2 w-2 rounded-full bg-gold ring-2 ring-ink lg:hidden" />}
     </button>
   );
 }
@@ -94,6 +96,7 @@ function XpStat() {
 const NAV = [
   { href: '/', label: 'Study', Icon: BookOpen },
   { href: '/atlas', label: 'Atlas', Icon: Map },
+  { href: '/spire', label: 'Starspire', Icon: Swords },
   { href: '/daily', label: 'Daily Sky', Icon: Telescope },
   { href: '/sandbox', label: 'Lab', Icon: Compass },
 ];
@@ -128,7 +131,7 @@ export function HUD() {
                     on ? 'bg-white/10 text-white' : 'text-haze hover:text-white'
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="hidden h-4 w-4 lg:block" aria-hidden />
                   {label}
                   {showDot && <span role="img" aria-label="Ready today" className="h-2 w-2 rounded-full bg-coral" />}
                 </Link>
@@ -136,7 +139,7 @@ export function HUD() {
             })}
             <button
               onClick={() => setUi({ fieldKitOpen: true })}
-              className="flex h-11 items-center gap-2 whitespace-nowrap rounded-xl px-2 text-sm font-medium lg:px-3 text-haze hover:text-white"
+              className="hidden h-11 items-center gap-2 lg:flex whitespace-nowrap rounded-xl px-2 text-sm font-medium lg:px-3 text-haze hover:text-white"
             >
               <Backpack className="h-4 w-4" /> Field Kit
               {claimable && <span role="img" aria-label="Quest reward claimable" className="h-2 w-2 rounded-full bg-gold" />}
