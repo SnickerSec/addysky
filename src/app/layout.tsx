@@ -1,8 +1,15 @@
 import type { Metadata, Viewport } from 'next';
-import { Fraunces, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
+import { Dancing_Script, Fraunces, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import { StoreProvider } from '@/components/StoreProvider';
 import { AppShell } from '@/components/AppShell';
+
+const brandFont = Dancing_Script({
+  subsets: ['latin'],
+  weight: ['700'],
+  variable: '--font-brand',
+  display: 'swap',
+});
 
 const displayFont = Fraunces({
   subsets: ['latin'],
@@ -73,7 +80,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${displayFont.variable} ${sansFont.variable} ${monoFont.variable}`}>
+    <html lang="en" className={`${brandFont.variable} ${displayFont.variable} ${sansFont.variable} ${monoFont.variable}`}>
       <body className="min-h-dvh font-sans antialiased">
         <StoreProvider>
           <AppShell>{children}</AppShell>

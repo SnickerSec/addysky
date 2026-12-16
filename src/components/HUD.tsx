@@ -112,11 +112,39 @@ export function HUD() {
     <>
       <header className="fixed inset-x-0 top-0 z-40 border-b border-white/5 bg-ink/95 pt-[var(--safe-top)] backdrop-blur-xl">
         <div className="mx-auto flex h-[var(--hud-h)] max-w-6xl items-center justify-between gap-1 px-2 sm:px-4">
-          <Link href="/" className="hidden items-center gap-2 md:flex" aria-label="AddySky home">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-gold to-nebula text-ink">
-              <Sparkles className="h-5 w-5" />
+          <Link
+            href="/"
+            aria-label="AddySky home"
+            className="group relative hidden shrink-0 flex-col items-start justify-center rounded-xl px-1.5 py-0.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold md:inline-flex"
+          >
+            <span className="font-brand bg-gradient-to-r from-gold-soft via-white to-nebula-soft bg-clip-text px-0.5 pb-0.5 text-[28px] font-bold leading-none tracking-normal text-transparent transition-[filter] duration-200 group-hover:drop-shadow-[0_0_12px_rgba(251,191,36,0.45)]">
+              AddySky
             </span>
-            <span className="hidden font-display text-xl tracking-tight text-white lg:inline">AddySky</span>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 112 10"
+              fill="none"
+              className="-mt-1 h-2.5 w-[104px] overflow-visible opacity-80 transition duration-200 group-hover:opacity-100"
+            >
+              <defs>
+                <linearGradient id="addysky-trail" x1="0" y1="7" x2="102" y2="2" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#818CF8" stopOpacity="0" />
+                  <stop offset="55%" stopColor="#C7D2FE" stopOpacity="0.65" />
+                  <stop offset="100%" stopColor="#FDE68A" stopOpacity="1" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M2 7.5C34 5.5 68 3.5 101 3"
+                stroke="url(#addysky-trail)"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+              <path
+                d="M104 0.5L105 2.6L107.2 3.2L105 3.9L104 6L103 3.9L100.8 3.2L103 2.6L104 0.5Z"
+                fill="#FDE68A"
+                className="origin-center [transform-box:fill-box] transition-transform duration-300 group-hover:scale-125"
+              />
+            </svg>
           </Link>
           <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
             {NAV.map(({ href, label, Icon }) => {
