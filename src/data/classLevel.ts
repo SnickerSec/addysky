@@ -488,4 +488,136 @@ export const CLASS_CONTENT: Record<string, ClassContent> = {
       },
     ],
   },
+  '6.1': {
+    briefing:
+      'At local noon, how high the Sun climbs above the horizon depends on your latitude and the Sun’s declination (its angle north or south of the celestial equator). On the June Solstice the Sun reaches declination +23.5°, warming the Northern Hemisphere with steep rays.',
+    missionGoal: 'Find the Sun’s noon altitude at latitude 40°N on the June Solstice (δ = +23.5°), and verify it on the Seasons simulator.',
+    formulaReveal:
+      'Noon Sun altitude\nh_noon = 90° − |φ − δ|\n\nφ = your latitude (40°N)\nδ = solar declination (+23.5° on June Solstice, 0° on Equinoxes, −23.5° on Dec Solstice)',
+    setup: { defaults: { orbitAngle: 90, axialTilt: 23.5, latitude: 40 }, locked: ['orbitAngle', 'axialTilt', 'latitude'] },
+    question: {
+      prompt: 'What is the Sun’s noon altitude (in degrees) at latitude 40°N on the June Solstice (δ = +23.5°)?',
+      numericTarget: { unit: '°', expectedValue: 73.5, tolerancePercent: 3 },
+      consequenceFeedback: {
+        too_low: 'Check the sign: on the June Solstice δ = +23.5°, so |40 − 23.5| = 16.5°, and 90° − 16.5° = 73.5°.',
+        too_high: 'The Sun only reaches 90° directly overhead inside the tropics (between 23.5°S and 23.5°N). Subtract 16.5° from 90°.',
+        correct: '90° − (40° − 23.5°) = 73.5°! High overhead rays concentrate ~96% of peak solar power onto every square meter.',
+      },
+    },
+    example: {
+      problem: 'What is the Sun’s noon altitude at latitude 30°N on an equinox (δ = 0°)?',
+      steps: ['Start with h_noon = 90° − |φ − δ|.', 'Plug in φ = 30° and δ = 0°.', 'h_noon = 90° − 30° = 60°.'],
+      answer: '60° above the southern horizon.',
+    },
+    hints: [
+      'Use h_noon = 90° − |φ − δ| with φ = 40° and δ = +23.5°.',
+      'First compute the angular distance from overhead: 40° − 23.5° = 16.5°.',
+      'Subtract 16.5° from 90°.',
+    ],
+    practice: [
+      {
+        prompt: 'At latitude 50°N on the March Equinox (δ = 0°), what is the Sun’s noon altitude in degrees?',
+        numeric: { value: 40, unit: '°', tolerancePercent: 2 },
+        solution: 'h_noon = 90° − |50° − 0°| = 40°.',
+      },
+      {
+        prompt: 'At what northern latitude is the Sun directly overhead (90°) at noon on the June Solstice?',
+        numeric: { value: 23.5, unit: '°N', tolerancePercent: 2 },
+        solution: 'To get h_noon = 90°, we need φ = δ = 23.5°N — the Tropic of Cancer!',
+      },
+      {
+        prompt: 'When it is the June Solstice in the Northern Hemisphere, what season is starting in Australia (Southern Hemisphere)?',
+        choices: { options: ['Summer', 'Spring', 'Winter', 'Autumn'], correct: 2 },
+        solution: 'When the North Pole leans toward the Sun, the South Pole leans away — so June marks the start of Southern winter.',
+      },
+    ],
+  },
+  '6.2': {
+    briefing:
+      'The Moon completes a full cycle of phases — from New Moon back to New Moon — every 29.53 days (the synodic month). Each quarter of its orbit advances the phase by 90° and roughly one week.',
+    missionGoal: 'Use the 29.53-day synodic cycle to calculate how many days pass between New Moon (0°) and First Quarter (90°).',
+    formulaReveal:
+      'Synodic month ≈ 29.53 days\nCycle day = (θ / 360°) × 29.53 days\n\nQuarter cycle (90°) = 29.53 ÷ 4 ≈ 7.4 days\nHalf cycle (180°, Full) = 29.53 ÷ 2 ≈ 14.8 days',
+    setup: { defaults: { moonAngle: 90, nodeTilt: 3.5 }, locked: ['nodeTilt'] },
+    question: {
+      prompt: 'Starting from New Moon, about how many days later does First Quarter (90°) occur?',
+      numericTarget: { unit: 'days', expectedValue: 7.38, tolerancePercent: 4 },
+      consequenceFeedback: {
+        too_low: 'First Quarter is one-quarter of the 29.53-day lunar cycle: 29.53 ÷ 4.',
+        too_high: 'Don’t confuse First Quarter (90°, one-quarter of 29.53 days) with Full Moon (halfway, ~14.8 days).',
+        correct: '29.53 ÷ 4 ≈ 7.4 days — almost exactly one week, which is the historical origin of our 7-day week!',
+      },
+    },
+    example: {
+      problem: 'About how many days after New Moon does a Full Moon (180°) appear?',
+      steps: ['Full Moon is halfway through the synodic month (180° / 360° = 0.5).', 'Multiply 0.5 × 29.53 days.'],
+      answer: 'About 14.8 days (roughly two weeks).',
+    },
+    hints: [
+      'First Quarter sits 90° around a 360° circle — one-quarter of the full cycle.',
+      'Divide the synodic month (29.53 days) by 4.',
+      '29.53 ÷ 4 is just over 7 days.',
+    ],
+    practice: [
+      {
+        prompt: 'About how many days after New Moon does Last Quarter (270°) occur?',
+        numeric: { value: 22.15, unit: 'days', tolerancePercent: 3 },
+        solution: '(270 / 360) × 29.53 = 0.75 × 29.53 ≈ 22.1 days.',
+      },
+      {
+        prompt: 'What percentage of the Moon’s Earth-facing side is lit at First Quarter (90°)?',
+        numeric: { value: 50, unit: '%', tolerancePercent: 2 },
+        solution: '“Quarter” refers to one-quarter of the orbit, when we see half (50%) of the near side lit.',
+      },
+      {
+        prompt: 'At what time of day does a Full Moon rise?',
+        choices: { options: ['Around sunrise', 'Around noon', 'Around sunset', 'Around midnight'], correct: 2 },
+        solution: 'Because a Full Moon sits 180° opposite the Sun, it rises in the east just as the Sun sets in the west.',
+      },
+    ],
+  },
+  '6.3': {
+    briefing:
+      'A Total Solar Eclipse works only because of a remarkable geometric coincidence: the Sun and Moon look almost the exact same angular size (~0.5°) in Earth’s sky. For two spheres to share the same angular size, the ratio of their diameters must equal the ratio of their distances.',
+    missionGoal: 'Compare the Sun’s diameter (1,392,700 km) to the Moon’s diameter (3,475 km) to find the scale factor that makes total solar eclipses possible.',
+    formulaReveal:
+      'Same angular size in the sky:\nD_Sun / d_Sun ≈ D_Moon / d_Moon\n\n⟹ D_Sun / D_Moon ≈ d_Sun / d_Moon\n1,392,700 km ÷ 3,475 km ≈ 401',
+    setup: { defaults: { moonAngle: 0, nodeTilt: 0 }, locked: [] },
+    question: {
+      prompt: 'Roughly how many times wider is the Sun (1,392,700 km) than the Moon (3,475 km)?',
+      numericTarget: { unit: '×', expectedValue: 400.8, tolerancePercent: 3 },
+      consequenceFeedback: {
+        too_low: 'Check your powers of ten: 1,392,700 ÷ 3,475 is around 400, not 40.',
+        too_high: 'Divide 1,392,700 by 3,475 — about 1.4 million ÷ 3.5 thousand.',
+        correct: 'About 400× wider — and the Sun is also about 400× farther away (150 million km vs 384,000 km), so the Moon neatly covers the Sun’s disk!',
+      },
+    },
+    example: {
+      problem: 'Earth’s diameter is 12,742 km and the Moon’s is 3,475 km. About how many times wider is Earth than the Moon?',
+      steps: ['Divide D_Earth / D_Moon = 12,742 / 3,475.', '12,742 ÷ 3,475 ≈ 3.67.'],
+      answer: 'Earth is about 3.7 times wider than the Moon.',
+    },
+    hints: [
+      'Divide the Sun’s diameter (1,392,700 km) by the Moon’s diameter (3,475 km).',
+      'Simplify by dividing both by 1,000: 1,392.7 ÷ 3.475.',
+      '1,400 ÷ 3.5 = 400.',
+    ],
+    practice: [
+      {
+        prompt: 'Earth is 150,000,000 km from the Sun and 384,000 km from the Moon. About how many times farther is the Sun than the Moon?',
+        numeric: { value: 390.6, unit: '×', tolerancePercent: 4 },
+        solution: '150,000,000 ÷ 384,000 ≈ 391× — nearly matching the 401× diameter ratio!',
+      },
+      {
+        prompt: 'Because the Moon’s orbit is slightly elliptical, what kind of solar eclipse happens when a New Moon aligns at its farthest point (apogee)?',
+        choices: { options: ['Total lunar eclipse', 'Annular (“ring of fire”) solar eclipse', 'No eclipse is possible', 'A double eclipse'], correct: 1 },
+        solution: 'At apogee the Moon looks slightly smaller than the Sun, leaving a bright ring of sunlight around its edge.',
+      },
+      {
+        prompt: 'Why is a Total Lunar Eclipse safe to watch with naked eyes while the partial phases of a solar eclipse require eclipse glasses?',
+        choices: { options: ['Lunar eclipses happen at night when sunlight is weak', 'The Moon only reflects a tiny fraction of sunlight, whereas staring at the Sun’s photosphere damages the retina', 'Earth’s atmosphere blocks all light during lunar eclipses', 'The Moon cools down during eclipses'], correct: 1 },
+        solution: 'Even 1% of the exposed solar photosphere can burn your retina; the eclipsed Moon is millions of times fainter.',
+      },
+    ],
+  },
 };
