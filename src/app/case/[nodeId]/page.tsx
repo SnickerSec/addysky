@@ -163,7 +163,7 @@ function Workspace({ node }: { node: InvestigationNode }) {
       />
 
       {/* ---------- Canvas stage: sticky top on mobile, right pane on desktop ---------- */}
-      <div className="sim-pinned sticky top-[calc(var(--hud-h)+var(--safe-top))] z-20 bg-ink px-2 pb-2 pt-2 lg:order-2 lg:top-[calc(var(--hud-h)+24px)] lg:self-start lg:p-0">
+      <div className="sim-pinned sticky top-[calc(var(--hud-shown)+var(--safe-top))] z-20 bg-ink px-2 pb-2 pt-2 lg:order-2 lg:top-[calc(var(--hud-h)+24px)] lg:self-start lg:p-0">
         <div className="relative h-[42dvh] overflow-hidden rounded-3xl border border-white/10 bg-ink-900 shadow-[0_20px_60px_rgba(0,0,0,0.45)] lg:h-[calc(100dvh-var(--hud-h)-48px)]">
           <SimStage type={node.simulator} params={params} />
         </div>
