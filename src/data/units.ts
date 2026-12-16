@@ -56,9 +56,9 @@ export const UNITS: Unit[] = [
     topics: [
       { title: 'Color and temperature', blurb: 'Use a star’s color as a thermometer.', keywords: 'colour wien law blackbody peak wavelength stefan boltzmann', reading: '5-2-the-electromagnetic-spectrum', nodeId: '2.1' },
       { title: 'Spectral lines and star types', blurb: 'Read the barcode hidden in starlight.', keywords: 'spectra spectrum absorption hydrogen balmer obafgkm class elements', reading: '17-3-the-spectra-of-stars-and-brown-dwarfs', nodeId: '2.2' },
-      { title: 'How light behaves', blurb: 'Waves, photons and the inverse-square law.', keywords: 'wavelength frequency photon wave inverse square', reading: '5-1-the-behavior-of-light' },
+      { title: 'How light behaves', blurb: 'Waves, photons and the inverse-square law.', keywords: 'wavelength frequency photon wave inverse square diffraction resolution', reading: '5-1-the-behavior-of-light', nodeId: '8.2' },
       { title: 'Doppler shift', blurb: 'How light shows whether something is coming or going.', keywords: 'doppler effect redshift blueshift radial velocity', reading: '5-6-the-doppler-effect', nodeId: '5.1' },
-      { title: 'Telescopes', blurb: 'Why bigger mirrors see fainter, sharper things.', keywords: 'mirror lens resolution refractor reflector hubble webb jwst aperture', reading: '6-1-telescopes' },
+      { title: 'Telescopes', blurb: 'Why bigger mirrors see fainter, sharper things.', keywords: 'mirror lens resolution refractor reflector hubble webb jwst aperture', reading: '6-1-telescopes', nodeId: '8.1' },
     ],
   },
   {

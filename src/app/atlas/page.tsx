@@ -109,7 +109,7 @@ export default function AtlasPage() {
             <span className="text-xs text-haze">Tap a constellation to explore stars</span>
           </div>
           <div className="grid grid-cols-2 gap-2 min-[480px]:grid-cols-3 md:gap-3">
-            {(['Lyra', 'Orion', 'Cygnus', 'Taurus', 'Virgo', 'Ursa Major', 'Cassiopeia'] as const).map((c, i) => {
+            {(['Lyra', 'Orion', 'Cygnus', 'Taurus', 'Virgo', 'Ursa Major', 'Cassiopeia', 'Perseus'] as const).map((c, i) => {
               const nodes = CURRICULUM.filter((n) => n.caseNumber === i + 1);
               const lit = nodes.filter((n) => completed.includes(n.id)).length / nodes.length;
               return (

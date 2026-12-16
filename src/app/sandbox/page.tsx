@@ -18,6 +18,7 @@ import {
   Sparkles,
   Sun,
   SunDim,
+  Telescope,
 } from 'lucide-react';
 import { CURRICULUM, type SimulatorType } from '@/data/curriculum';
 import {
@@ -53,6 +54,7 @@ const TABS: Array<{ id: SimulatorType; label: string; Icon: typeof Orbit; subtit
   { id: 'seasons_tilt', label: 'Seasons', Icon: Sun, subtitle: 'Axial tilt, solar declination, beam angle & daylight hours' },
   { id: 'moon_eclipses', label: 'Moon', Icon: Moon, subtitle: 'Lunar phases & 5° orbital inclination eclipse alignment' },
   { id: 'habitable_tides', label: 'Habitable', Icon: Globe2, subtitle: 'Habitable zones, albedo energy balance, tidal bulges & Roche limit' },
+  { id: 'telescope_optics', label: 'Optics', Icon: Telescope, subtitle: 'Mirror light-gathering power (D²), Rayleigh diffraction & atmospheric seeing' },
 ];
 
 const PRESETS: Record<SimulatorType, Preset[]> = {
@@ -262,6 +264,33 @@ const PRESETS: Record<SimulatorType, Preset[]> = {
       params: { starLuminosity: 1.0, planetDistance: 1.0, albedo: 0.3, moonDistance: 2.3 },
     },
   ],
+  telescope_optics: [
+    {
+      name: 'Hubble Space Telescope',
+      note: '2.4 m mirror above Earth’s air at 550 nm — sharp 0.058" diffraction limit!',
+      params: { aperture: 2.4, wavelength: 550, separation: 0.12, seeing: 0 },
+    },
+    {
+      name: 'James Webb (JWST · Near-IR)',
+      note: '6.5 m gold hexagon mirror collects 7.3× Hubble’s light, observing infrared at 2,000 nm.',
+      params: { aperture: 6.5, wavelength: 2000, separation: 0.12, seeing: 0 },
+    },
+    {
+      name: 'Backyard 8" Dobsonian (0.20 m)',
+      note: 'Gathers ~816× the human eye’s light; splits 1" double stars cleanly on calm nights.',
+      params: { aperture: 0.2, wavelength: 550, separation: 1.2, seeing: 0.5 },
+    },
+    {
+      name: 'Keck 10 m (Ground Seeing)',
+      note: 'Huge 10 m segmented mirror collects 2 million× eye light, yet 1.0" air blurs fine detail without adaptive optics.',
+      params: { aperture: 10.0, wavelength: 550, separation: 0.2, seeing: 1.0 },
+    },
+    {
+      name: '50 mm Binoculars',
+      note: '0.05 m lenses gather ~51× eye light — great for star clusters, but diffraction blurs tight pairs.',
+      params: { aperture: 0.05, wavelength: 550, separation: 1.5, seeing: 0.6 },
+    },
+  ],
 };
 
 const DEFAULT_PARAMS_BY_SIM: Record<SimulatorType, SimParams> = {
@@ -274,6 +303,7 @@ const DEFAULT_PARAMS_BY_SIM: Record<SimulatorType, SimParams> = {
   seasons_tilt: { ...PRESETS.seasons_tilt[0].params },
   moon_eclipses: { ...PRESETS.moon_eclipses[0].params },
   habitable_tides: { ...PRESETS.habitable_tides[0].params },
+  telescope_optics: { ...PRESETS.telescope_optics[0].params },
 };
 
 export default function SandboxPage() {
@@ -289,6 +319,7 @@ export default function SandboxPage() {
     seasons_tilt: 0,
     moon_eclipses: 0,
     habitable_tides: 0,
+    telescope_optics: 0,
   });
   const [allParams, setAllParams] = useState<Record<SimulatorType, SimParams>>(() => ({
     orbital_sandbox: { ...DEFAULT_PARAMS_BY_SIM.orbital_sandbox },
@@ -300,6 +331,7 @@ export default function SandboxPage() {
     seasons_tilt: { ...DEFAULT_PARAMS_BY_SIM.seasons_tilt },
     moon_eclipses: { ...DEFAULT_PARAMS_BY_SIM.moon_eclipses },
     habitable_tides: { ...DEFAULT_PARAMS_BY_SIM.habitable_tides },
+    telescope_optics: { ...DEFAULT_PARAMS_BY_SIM.telescope_optics },
   }));
   const [shareState, setShareState] = useState<'idle' | 'copied' | 'error'>('idle');
   const shareTimerRef = useRef<number | undefined>(undefined);

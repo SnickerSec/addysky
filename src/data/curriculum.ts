@@ -10,7 +10,8 @@ export type SimulatorType =
   | 'doppler_redshift'
   | 'seasons_tilt'
   | 'moon_eclipses'
-  | 'habitable_tides';
+  | 'habitable_tides'
+  | 'telescope_optics';
 
 /**
  * Consequence-feedback keys:
@@ -50,7 +51,7 @@ export interface ModeContent {
   };
 }
 
-export type CaseNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+export type CaseNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
 export interface InvestigationNode {
   id: string;
@@ -113,6 +114,11 @@ export const CASE_META: Record<CaseNumber, { title: string; constellation: strin
     title: 'Gravity, Tides & Habitable Zones',
     constellation: 'Cassiopeia',
     blurb: 'Where liquid water survives, how reflectivity cools worlds, and why moons stretch oceans into rings.',
+  },
+  8: {
+    title: 'Telescopes & Starlight Optics',
+    constellation: 'Perseus',
+    blurb: 'Why giant mirrors capture fainter galaxies and sharper waves split close double stars.',
   },
 };
 
@@ -1126,6 +1132,125 @@ export const CURRICULUM: InvestigationNode[] = [
       },
     },
   },
+  {
+    id: '8.1',
+    caseNumber: 8,
+    caseTitle: CASE_META[8].title,
+    constellationName: 'Perseus',
+    featuredStar: 'Mirfak (α Per)',
+    viewingSeason: 'Autumn & winter high overhead',
+    viewingGear: 'Binoculars',
+    skyTip:
+      'Sweep binoculars along Perseus from yellow supergiant Mirfak toward Cassiopeia to find the Double Cluster (NGC 869 & 884) — a dazzling pair of young star clusters that springs to life the moment you collect more starlight than the naked eye.',
+    title: 'Light Buckets & Aperture',
+    coordinates: { x: 66, y: 100 },
+    prerequisites: ['7.3'],
+    xpReward: 50,
+    simulator: 'telescope_optics',
+    simulatorDefaults: { aperture: 0.2, wavelength: 550, separation: 0.5, seeing: 0 },
+    lockedParams: ['wavelength', 'separation', 'seeing'],
+    deepSetup: { defaults: { aperture: 2.4, wavelength: 550, separation: 0.12, seeing: 0 }, locked: ['wavelength', 'separation', 'seeing'] },
+    content: {
+      intuition: {
+        briefing:
+          'A telescope’s most important job isn’t magnification — it’s acting as a giant light bucket! Slide Mirror / Lens Diameter up from 0.20 m toward 6.5 m (JWST) and watch the incoming starlight photons and Light Power badge explode.',
+        missionGoal: 'Compare small vs. large mirrors in the simulator, then explain how doubling mirror diameter changes light-gathering power.',
+        formulaReveal:
+          'A circular mirror’s collecting area is A = π (D / 2)² ∝ D².\n\nDoubling mirror diameter collects 2² = 4× as many photons per second!',
+        question: {
+          prompt: 'If you double a telescope’s mirror diameter from 1 m to 2 m, how much more starlight does it gather?',
+          options: [
+            '4 times as much light (area scales as D²)',
+            '2 times as much light',
+            '8 times as much light',
+            'The same amount — only magnification changes',
+          ],
+          correctOption: 0,
+          consequenceFeedback: {
+            '4 times as much light (area scales as D²)':
+              'Exactly right! Collecting area grows with diameter squared (πr²), so doubling width quadruples the photon bucket.',
+            '2 times as much light':
+              'Remember a mirror is a 2D circle, not a 1D line — doubling both width and height multiplies area by 2 × 2 = 4×!',
+            '8 times as much light':
+              '8× would be a volume (2³) — mirrors catch light on a flat circular area (2² = 4×).',
+            'The same amount — only magnification changes':
+              'Magnification spreads the same light thinner; aperture diameter is what actually collects more photons from faint galaxies!',
+            correct:
+              'Exactly right! Collecting area grows with diameter squared (πr²), so doubling width quadruples the photon bucket.',
+          },
+        },
+      },
+      deep_dive: {
+        briefing:
+          'The James Webb Space Telescope (D = 6.5 m) replaced the 2.4 m Hubble Space Telescope as humanity’s largest space mirror. Because collecting area scales with D², even a modest jump in diameter delivers a huge leap in sensitivity.',
+        missionGoal: 'Calculate how many times more light-gathering area JWST’s 6.5 m mirror has compared with Hubble’s 2.4 m mirror.',
+        formulaReveal:
+          'Area ratio = (D_JWST / D_Hubble)²\n\n= (6.5 / 2.4)² ≈ (2.708)² ≈ 7.33× more light!',
+        question: {
+          prompt: 'Roughly how many times greater is the collecting area of JWST (6.5 m) than Hubble (2.4 m)?',
+          numericTarget: { unit: '×', expectedValue: 7.33, tolerancePercent: 4 },
+          consequenceFeedback: {
+            too_low: '2.7 is the diameter ratio (6.5 ÷ 2.4) — remember to square it for collecting area!',
+            too_high: 'Divide 6.5 by 2.4 (≈ 2.71), then square that number (2.71² ≈ 7.33).',
+            correct: '7.33× more collecting area! That giant gold honeycomb lets JWST detect galaxies from just 300 million years after the Big Bang.',
+          },
+        },
+      },
+    },
+  },
+  {
+    id: '8.2',
+    caseNumber: 8,
+    caseTitle: CASE_META[8].title,
+    constellationName: 'Perseus',
+    featuredStar: 'Algol (β Per)',
+    viewingSeason: 'Autumn & winter evenings',
+    viewingGear: 'Naked eye',
+    skyTip:
+      'Watch Algol (“the Demon Star”) in Perseus dim by more than a full magnitude every 2.87 days as a cooler companion eclipses it. Even giant optical telescopes cannot easily split Algol’s tight pair without interferometry — pushing right against the diffraction limit!',
+    title: 'Splitting Stars & Diffraction',
+    coordinates: { x: 34, y: 100 },
+    prerequisites: ['8.1'],
+    xpReward: 55,
+    simulator: 'telescope_optics',
+    simulatorDefaults: { aperture: 0.25, wavelength: 550, separation: 0.2, seeing: 0 },
+    lockedParams: ['wavelength', 'separation', 'seeing'],
+    deepSetup: { defaults: { aperture: 6.5, wavelength: 2000, separation: 0.08, seeing: 0 }, locked: ['separation', 'seeing'] },
+    content: {
+      intuition: {
+        briefing:
+          'Even in the vacuum of space, light behaves as a wave and spreads into a tiny Airy diffraction blur when passing through a circular opening. Right now this 0.20" double star is blended together! Slide Mirror Diameter wider until the two Airy disks cleanly split apart.',
+        missionGoal: 'Widen Mirror / Lens Diameter in space (0.00" seeing) until the 0.20" binary star splits cleanly (above ~0.70 m), then lock it in.',
+        formulaReveal:
+          'Rayleigh diffraction limit:\nθ = 1.22 × (λ / D) radians ≈ 251,643 × (λ / D) arcseconds\n\nWider mirrors (larger D) shrink θ and sharpen fine detail; shorter wavelengths (smaller λ) sharpen it too!',
+        question: {
+          prompt: 'Lock in a Mirror Diameter wide enough to cleanly resolve this 0.20" binary star at 550 nm (0.70 m – 2.5 m):',
+          numericTarget: { unit: 'm', expectedValue: 1.4, tolerancePercent: 52, simParam: 'aperture' },
+          consequenceFeedback: {
+            too_low: 'Still blurred together! At 550 nm, splitting a 0.20" pair requires a mirror wider than 0.69 m.',
+            too_high: 'Even a 1–2 m space mirror easily splits 0.20" — dial Mirror Diameter down into the 0.70–2.1 m sweet spot!',
+            correct: 'Clean split! Once θ_diff = 1.22 λ/D drops below the 0.20" separation, two distinct Airy disks emerge from the blur.',
+          },
+        },
+      },
+      deep_dive: {
+        briefing:
+          'At longer infrared wavelengths (λ = 2,000 nm), light waves are nearly 4× longer than visible green light (550 nm), making diffraction blur wider unless you build a larger mirror. That is why JWST needed a 6.5 m mirror to match Hubble’s visible sharpness!',
+        missionGoal: 'Calculate JWST’s diffraction-limited angular resolution (in arcseconds) at λ = 2,000 nm with its D = 6.5 m mirror.',
+        formulaReveal:
+          'θ = 1.22 × (λ / D) × 206,265"\n\nλ = 2,000 × 10⁻⁹ m, D = 6.5 m:\nθ = 1.22 × (2×10⁻⁶ / 6.5) × 206,265" ≈ 0.0774"',
+        question: {
+          prompt: 'Using θ = 1.22 × (λ / D) × 206,265", what is JWST’s diffraction limit (in arcseconds) at λ = 2,000 nm and D = 6.5 m?',
+          numericTarget: { unit: '"', expectedValue: 0.0774, tolerancePercent: 4 },
+          consequenceFeedback: {
+            too_low: 'Check your meters conversion: 2,000 nm = 2.0 × 10⁻⁶ m. Then multiply 1.22 × (2×10⁻⁶ / 6.5) × 206,265.',
+            too_high: 'Make sure λ is in meters (2,000 × 10⁻⁹ m), not nanometers! The answer is under 0.1 arcseconds.',
+            correct: '0.077" — nearly matching Hubble’s 0.058" visible sharpness despite observing infrared waves nearly 4× longer!',
+          },
+        },
+      },
+    },
+  },
 ];
 
 export function getNode(id: string): InvestigationNode | undefined {
@@ -1606,6 +1731,40 @@ export const REVIEW_BANK: ReviewQuestion[] = [
     correct: 0,
     explanation: 'Inside the Roche limit, the planet’s tidal pull across the moon exceeds the moon’s own self-gravity, shredding it into rings.',
   },
+  {
+    id: 'r-8.1-a',
+    nodeId: '8.1',
+    sky: true,
+    prompt: 'Why do professional observatories build 8-to-30 meter mirrors instead of simply putting stronger eyepieces on small telescopes?',
+    options: ['Larger mirrors gather vastly more photons (∝ D²) and shrink diffraction blur (∝ 1/D)', 'Bigger mirrors slow down starlight so cameras can focus', 'Small mirrors cannot reflect red light', 'Eyepieces only work in space'],
+    correct: 0,
+    explanation: 'Collecting area scales with D² to reveal fainter galaxies, while a wider aperture reduces wave diffraction so magnified images stay sharp.',
+  },
+  {
+    id: 'r-8.1-b',
+    nodeId: '8.1',
+    prompt: 'A 10 m telescope mirror has how many times the light-gathering area of a 2 m telescope mirror?',
+    options: ['25×', '5×', '10×', '100×'],
+    correct: 0,
+    explanation: 'Collecting area scales with diameter squared: (10 / 2)² = 5² = 25× more starlight.',
+  },
+  {
+    id: 'r-8.2-a',
+    nodeId: '8.2',
+    sky: true,
+    prompt: 'Tonight’s Sky: Why did launching the 2.4 m Hubble Space Telescope into orbit give sharper photos than much larger ground telescopes of its era?',
+    options: ['Above Earth’s turbulent atmosphere (zero seeing blur), Hubble reaches its true 0.06" diffraction limit', 'Hubble is much closer to distant galaxies', 'Gravity is weaker in orbit so light bends less', 'Space mirrors have no diffraction'],
+    correct: 0,
+    explanation: 'Earth’s churning air smears ground images to ~1" seeing blur; orbiting above the atmosphere lets Hubble hit its diffraction limit.',
+  },
+  {
+    id: 'r-8.2-b',
+    nodeId: '8.2',
+    prompt: 'According to the Rayleigh criterion (θ = 1.22 λ / D), how does switching from visible light (500 nm) to infrared (2,000 nm) affect angular resolution on the same mirror?',
+    options: ['Resolution becomes 4× blurrier (larger θ) because wavelength is 4× longer', 'Resolution becomes 4× sharper', 'Resolution does not depend on wavelength', 'Resolution becomes 16× sharper'],
+    correct: 0,
+    explanation: 'Diffraction angle θ is directly proportional to wavelength λ, so 4× longer waves widen the Airy disk by 4×.',
+  },
 ];
 
 export interface ChartStar {
@@ -1618,7 +1777,7 @@ export interface ChartStar {
 }
 
 export const STAR_CHART: Record<
-  'Lyra' | 'Orion' | 'Cygnus' | 'Taurus' | 'Virgo' | 'Ursa Major' | 'Cassiopeia',
+  'Lyra' | 'Orion' | 'Cygnus' | 'Taurus' | 'Virgo' | 'Ursa Major' | 'Cassiopeia' | 'Perseus',
   { season: string; summary: string; stars: ChartStar[]; lines: Array<[number, number]> }
 > = {
   Lyra: {
@@ -1767,6 +1926,25 @@ export const STAR_CHART: Record<
       [1, 2],
       [2, 3],
       [3, 4],
+    ],
+  },
+  Perseus: {
+    season: 'Best seen October – March',
+    summary: 'Home to the eclipsing “Demon Star” Algol, brilliant Mirfak, the Double Cluster, and the August Perseid meteor radiant.',
+    stars: [
+      { name: 'Mirfak', x: 46, y: 34, mag: 1.8, spectral: 'F5Ib · ~6,350 K', note: 'Yellow-white supergiant (~5,000 L☉) anchoring the Alpha Persei open star cluster.' },
+      { name: 'Algol', x: 70, y: 50, mag: 2.1, spectral: 'B8V + K0IV eclipsing', note: 'Famous eclipsing binary that visibly dims every 2.87 days when its companion crosses in front.' },
+      { name: 'γ Per', x: 34, y: 16, mag: 2.9, spectral: 'G8III + A2V', note: 'Wide spectroscopic binary lying near the radiant of the August Perseid meteor shower.' },
+      { name: 'δ Per', x: 38, y: 52, mag: 3.0, spectral: 'B5III · ~14,900 K', note: 'Fast-spinning blue-white giant ~520 light-years away.' },
+      { name: 'ε Per', x: 42, y: 72, mag: 2.9, spectral: 'B0.5V · ~27,600 K', note: 'Hot blue multiple star forming Perseus’s southern limb.' },
+      { name: 'Atik (ζ Per)', x: 52, y: 88, mag: 2.9, spectral: 'B1Ib · ~20,800 K', note: 'Luminous blue supergiant illuminating nearby dusty star-forming clouds.' },
+    ],
+    lines: [
+      [2, 0],
+      [0, 1],
+      [0, 3],
+      [3, 4],
+      [4, 5],
     ],
   },
 };
