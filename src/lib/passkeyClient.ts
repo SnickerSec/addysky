@@ -68,10 +68,12 @@ export async function askForPasskey(): Promise<() => Promise<unknown>> {
 
 export const removeAllPasskeys = () => post('remove');
 
-/** The name people know: passkeys are Face ID on an iPhone and Touch ID on a Mac. */
+/** The name people know: Face ID on an iPhone, Touch ID on a Mac, and the screen lock on Android. */
 export function passkeyName(userAgent: string, touchPoints: number): string {
   if (/iPhone|iPad/.test(userAgent)) return 'Face ID';
   // iPads call themselves Macs, but Macs have no touch screen.
   if (/Macintosh/.test(userAgent)) return touchPoints > 1 ? 'Face ID' : 'Touch ID';
+  // Android accepts a fingerprint, face or PIN, and calls all of them the screen lock.
+  if (/Android/.test(userAgent)) return 'screen lock';
   return 'a passkey';
 }
