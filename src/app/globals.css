@@ -4,6 +4,8 @@
 
 :root {
   --hud-h: 56px;
+  /* How much of the top bar is showing: 0px while it's scrolled away on phones. */
+  --hud-shown: var(--hud-h);
   --nav-h: 64px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -14,6 +16,25 @@
   :root {
     --hud-h: 64px;
     --nav-h: 0px;
+  }
+}
+
+@media (max-width: 767px) {
+  :root[data-hud='hidden'] {
+    --hud-shown: 0px;
+  }
+  .hud-bar,
+  .hud-bar > div,
+  .sim-pinned {
+    transition: transform 200ms ease-out, opacity 200ms ease-out, top 200ms ease-out;
+  }
+  /* Slides up by its own height, leaving a strip that keeps the page out from under the status bar. */
+  :root[data-hud='hidden'] .hud-bar {
+    transform: translateY(calc(-1 * var(--hud-h)));
+  }
+  :root[data-hud='hidden'] .hud-bar > div {
+    opacity: 0;
+    pointer-events: none;
   }
 }
 
