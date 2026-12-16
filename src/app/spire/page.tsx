@@ -406,15 +406,10 @@ export default function SpirePage() {
             run={run}
             combat={run.combat}
             onSelectTarget={(uid) => {
-              play('tap');
+              play('card_lock');
               commitRun(selectTarget(run, uid), run);
             }}
             onPlayCard={(cardUid, targetUid) => {
-              const card = run.combat?.hand.find((c) => c.uid === cardUid);
-              const def = card ? CARDS[card.defId] : null;
-              if (def?.type === 'attack') play('correct');
-              else if (def?.type === 'power') play('whoosh');
-              else play('tap');
               const next = playCard(run, cardUid, targetUid);
               if (next.cardsPlayed > run.cardsPlayed) {
                 recordSpireCardPlayed(next.cardsPlayed - run.cardsPlayed);
@@ -423,12 +418,6 @@ export default function SpirePage() {
             }}
             onEndTurn={() => {
               const next = endTurn(run);
-              if (next.combat && next.combat.lastPlayerHit > 0) {
-                play('wrong');
-                haptic(35);
-              } else {
-                play('toggle');
-              }
               commitRun(next, run);
             }}
             onInspectPile={(title, cards) => setPileView({ title, cards })}
