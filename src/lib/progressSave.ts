@@ -9,7 +9,7 @@ import {
   type MathMode,
   type RetentionState,
 } from '@/lib/retentionStore';
-import type { SpireBackupData } from '@/lib/spire/types';
+import type { SpireBackupData, SpireCareer } from '@/lib/spire/types';
 
 /** Everything that is saved online: game progress only. Shared by the browser and the server. */
 export interface ProgressSave {
@@ -59,6 +59,26 @@ function mergeQuests(base: DailyQuest[], other: DailyQuest[]): DailyQuest[] {
   });
 }
 
+const union = (a: string[] = [], b: string[] = []) => Array.from(new Set([...a, ...b]));
+
+/** `Required` makes a newly added career field a type error here until it is merged too. */
+function mergeCareers(a: SpireCareer, b: SpireCareer): Required<SpireCareer> {
+  return {
+    runsPlayed: Math.max(a.runsPlayed, b.runsPlayed),
+    wins: Math.max(a.wins, b.wins),
+    bestFloor: Math.max(a.bestFloor, b.bestFloor),
+    maxAscensionUnlocked: Math.max(a.maxAscensionUnlocked ?? 0, b.maxAscensionUnlocked ?? 0),
+    dailyWins: Math.max(a.dailyWins ?? 0, b.dailyWins ?? 0),
+    lastDailyCompletedDate: latestDate(a.lastDailyCompletedDate, b.lastDailyCompletedDate),
+    seenCardIds: union(a.seenCardIds, b.seenCardIds),
+    seenRelicIds: union(a.seenRelicIds, b.seenRelicIds),
+  };
+}
+
+/** Dates are YYYY-MM-DD, so they sort as text. */
+const latestDate = (a?: string | null, b?: string | null): string | null =>
+  [a, b].filter((d): d is string => !!d).sort().pop() ?? null;
+
 /**
  * Combines two saves that changed separately, keeping the best of both. Spendable things (gems,
  * shields) come from the save that is further ahead, so merging can't refund or duplicate them.
@@ -84,18 +104,12 @@ export function mergeSaves(local: ProgressSave, remote: ProgressSave, now: Date 
     completedNodeIds: Array.from(new Set([...base.completedNodeIds, ...other.completedNodeIds])),
     completedModes,
     dailyQuests: mergeQuests(base.dailyQuests, other.dailyQuests),
-    dailySkyDate: [base.dailySkyDate, other.dailySkyDate].filter((d): d is string => !!d).sort().pop() ?? null,
+    dailySkyDate: latestDate(base.dailySkyDate, other.dailySkyDate),
   };
-  const a = local.spire.career;
-  const b = remote.spire.career;
   return {
     state,
     spire: {
-      career: {
-        runsPlayed: Math.max(a.runsPlayed, b.runsPlayed),
-        wins: Math.max(a.wins, b.wins),
-        bestFloor: Math.max(a.bestFloor, b.bestFloor),
-      },
+      career: mergeCareers(local.spire.career, remote.spire.career),
       // Never swap out a run being played here, or bring back one that was finished here.
       activeRun: local.spire.activeRun ?? (localAhead ? null : remote.spire.activeRun),
     },

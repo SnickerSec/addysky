@@ -218,11 +218,22 @@ describe('mergeSaves', () => {
   });
 
   it('combines solved levels and Starspire records', () => {
-    const a = save({ xp: 9, completedModes: { x: ['class'] } }, { career: { runsPlayed: 2, wins: 0, bestFloor: 6 } });
-    const b = save({ xp: 5, completedModes: { x: ['intuition'] } }, { career: { runsPlayed: 1, wins: 1, bestFloor: 3 } });
+    const a = save({ xp: 9, completedModes: { x: ['class'] } }, { career: { runsPlayed: 2, wins: 0, bestFloor: 6, seenCardIds: ['c1'] } });
+    const b = save({ xp: 5, completedModes: { x: ['intuition'] } }, {
+      career: { runsPlayed: 1, wins: 1, bestFloor: 3, maxAscensionUnlocked: 2, dailyWins: 1, lastDailyCompletedDate: today, seenCardIds: ['c2'] },
+    });
     const m = mergeSaves(a, b);
     expect(m.state.completedModes.x).toEqual(['class', 'intuition']);
-    expect(m.spire.career).toEqual({ runsPlayed: 2, wins: 1, bestFloor: 6 });
+    expect(m.spire.career).toEqual({
+      runsPlayed: 2,
+      wins: 1,
+      bestFloor: 6,
+      maxAscensionUnlocked: 2,
+      dailyWins: 1,
+      lastDailyCompletedDate: today,
+      seenCardIds: ['c1', 'c2'],
+      seenRelicIds: [],
+    });
   });
 });
 
