@@ -1,6 +1,7 @@
 import type { MathMode } from '@/data/curriculum';
 import type { SpireBackupData, SpireCareer, SpireRun } from '@/lib/spire/types';
 import { notifyProgressSaved } from '@/lib/saveEvents';
+import { sanitizeProfile, type PlayerProfile } from '@/lib/profile';
 
 export type { MathMode } from '@/data/curriculum';
 
@@ -34,6 +35,8 @@ export interface RetentionState {
   brokenStreak: { count: number; date: string } | null; // repairable for the day it broke
   notices: Notice[];
   bestStreak: number;
+  /** Optional nickname and icon, shown only to the player. */
+  profile: PlayerProfile | null;
 }
 
 export type Notice =
@@ -157,6 +160,7 @@ export function createInitialState(now: Date = new Date()): RetentionState {
     brokenStreak: null,
     notices: [],
     bestStreak: 0,
+    profile: null,
   };
 }
 
@@ -188,6 +192,7 @@ export function sanitizeLoadedState(parsed: Partial<RetentionState>, now: Date =
   return {
     ...base,
     ...parsed,
+    profile: sanitizeProfile(parsed.profile),
     mathMode: savedMode ?? base.mathMode,
     xp: typeof parsed.xp === 'number' && Number.isFinite(parsed.xp) ? Math.max(0, Math.round(parsed.xp)) : base.xp,
     gems: typeof parsed.gems === 'number' && Number.isFinite(parsed.gems) ? Math.max(0, Math.round(parsed.gems)) : base.gems,

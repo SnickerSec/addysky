@@ -5,6 +5,7 @@ import { Cloud, CloudOff, Copy, Download, Gem, RotateCcw, Shield, Upload, Volume
 import { BottomSheet } from './BottomSheet';
 import { formatCountdown, useNow, useStore } from './StoreProvider';
 import { MathDial } from './HUD';
+import { ProfileCard } from './ProfileCard';
 import { QuestList } from './QuestList';
 import { BOOST_COST, MAX_SHIELDS, SHIELD_COST, exportStateJson, isBoostActive } from '@/lib/retentionStore';
 import { loadSpireCareer, loadSpireRun } from '@/lib/spire/engine';
@@ -73,6 +74,7 @@ export function FieldKit() {
 
   return (
     <BottomSheet open={ui.fieldKitOpen} onClose={close} title="Field Kit">
+      <ProfileCard />
       <div className="mb-4 flex items-center justify-between rounded-2xl bg-sky-400/10 px-4 py-3">
         <span className="text-sm text-slate-300">Starlight Gems</span>
         <span className="flex items-center gap-1.5 text-lg font-bold text-sky-200">
@@ -220,7 +222,7 @@ export function FieldKit() {
           </button>
         ) : (
           <div className="rounded-2xl border border-coral/40 bg-coral/5 p-3 text-sm">
-            <p className="mb-2 text-coral-soft">Erase XP, streak, gems, solved cases, and Starspire records{onlineSave.status === 'off' ? ' on this device' : ', including your online copy'}?</p>
+            <p className="mb-2 text-coral-soft">Erase XP, streak, gems, solved cases, and Starspire records{onlineSave.status === 'off' ? ' on this device' : ', including your online copy'}?{state.profile && ' Your profile stays.'}</p>
             <div className="flex gap-2">
               <button onClick={() => setConfirmReset(false)} className="min-h-11 flex-1 rounded-xl bg-white/5 text-white">
                 Keep
@@ -276,7 +278,7 @@ function OnlineSave({ now }: { now: number }) {
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-white">Online saving</p>
           <p className="text-xs text-haze">{text}</p>
-          {!off && <p className="mt-1 text-xs text-haze">Only game progress is saved, with no name or email. It works in this browser only.</p>}
+          {!off && <p className="mt-1 text-xs text-haze">Only your game progress and nickname are saved, never an email. It works in this browser only.</p>}
         </div>
         <Icon className={`h-5 w-5 shrink-0 ${status === 'saved' ? 'text-mint' : 'text-haze'}`} aria-hidden />
       </div>

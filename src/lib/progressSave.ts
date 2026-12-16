@@ -42,6 +42,7 @@ export function normalizeSave(raw: unknown): ProgressSave | null {
 export function hasProgress({ state, spire }: ProgressSave): boolean {
   return (
     !state.isFirstVisit ||
+    state.profile !== null ||
     state.xp > 0 ||
     state.bestStreak > 0 ||
     state.completedNodeIds.length > 0 ||
@@ -100,6 +101,7 @@ export function mergeSaves(local: ProgressSave, remote: ProgressSave, now: Date 
   const state: RetentionState = {
     ...base,
     isFirstVisit: false,
+    profile: local.state.profile ?? remote.state.profile,
     bestStreak: Math.max(base.bestStreak, other.bestStreak),
     completedNodeIds: Array.from(new Set([...base.completedNodeIds, ...other.completedNodeIds])),
     completedModes,

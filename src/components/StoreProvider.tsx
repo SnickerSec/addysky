@@ -13,6 +13,7 @@ import {
 } from '@/lib/spire/engine';
 import { PROGRESS_SAVED_EVENT } from '@/lib/saveEvents';
 import { SYNC_META_KEY, createProgressSync, parseMeta, type SyncMeta, type SyncStatus } from '@/lib/progressSync';
+import type { PlayerProfile } from '@/lib/profile';
 import type { MathMode } from '@/data/curriculum';
 import { installAudioUnlock, play, setSoundEnabled } from '@/lib/audio';
 
@@ -49,7 +50,9 @@ interface StoreApi {
   repairStreak: () => void;
   dismissNotice: (id: string) => void;
   importBackup: (raw: string) => { ok: true } | { ok: false; error: string };
+  /** Clears progress but keeps the profile, which has its own remove button. */
   resetAll: () => void;
+  setProfile: (profile: PlayerProfile | null) => void;
   onlineSave: { status: SyncStatus; savedAt: number | null };
   /** Deletes the online copy and turns online saving off; resolves false if the server couldn't be reached. */
   deleteOnlineSave: () => Promise<boolean>;
@@ -236,7 +239,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       importBackup: (raw) => {
         const res = S.importStateJson(raw);
         if (!res.ok) return res;
-        commit(res.state);
+        commit({ ...res.state, profile: res.state.profile ?? ref.current.profile });
         if (res.spire) {
           saveSpireCareer(res.spire.career);
           saveSpireRun(res.spire.activeRun);
@@ -244,8 +247,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
         return { ok: true };
       },
+      setProfile: (profile) => void update((s) => ({ ...s, profile })),
       resetAll: () => {
-        commit(S.createInitialState());
+        commit({ ...S.createInitialState(), profile: ref.current.profile });
         saveSpireRun(null);
         saveSpireCareer({ runsPlayed: 0, wins: 0, bestFloor: 0 });
         if (typeof window !== 'undefined') window.dispatchEvent(new Event(SPIRE_SYNC_EVENT));
