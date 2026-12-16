@@ -1,6 +1,5 @@
 export type MathMode = 'intuition' | 'deep_dive';
 export type SimulatorType = 'orbital_sandbox' | 'stellar_spectra' | 'exoplanet_transit';
-export type LeagueTier = 'Protostar' | 'Main Sequence' | 'Blue Supergiant' | 'Pulsar';
 
 /**
  * Consequence-feedback keys:
@@ -35,6 +34,7 @@ export interface InvestigationNode {
   skyTip: string; // Real-world night-sky observation tip
   title: string;
   coordinates: { x: number; y: number }; // Responsive percentage coordinates for vertical star path
+  /** Suggested order only, drawn as the path on the Atlas. Nothing is ever locked. */
   prerequisites: string[];
   xpReward: number;
   simulator: SimulatorType;
@@ -418,16 +418,15 @@ export function getNode(id: string): InvestigationNode | undefined {
   return CURRICULUM.find((n) => n.id === id);
 }
 
-export function isUnlocked(node: InvestigationNode, completed: string[]): boolean {
-  return node.prerequisites.every((p) => completed.includes(p));
-}
-
-export function nextAvailableNode(completed: string[], excludeId?: string): InvestigationNode | undefined {
-  return CURRICULUM.find((n) => n.id !== excludeId && !completed.includes(n.id) && isUnlocked(n, completed));
+/** Next unsolved investigation, looking forward from `afterId` first, then wrapping to the start. */
+export function nextInvestigation(completed: string[], afterId?: string): InvestigationNode | undefined {
+  const from = CURRICULUM.findIndex((n) => n.id === afterId) + 1;
+  const order = [...CURRICULUM.slice(from), ...CURRICULUM.slice(0, from)];
+  return order.find((n) => n.id !== afterId && !completed.includes(n.id));
 }
 
 /* -------------------------------------------------------------------------- */
-/* Review bank — powers Calibration Review, Streak Repair and Daily Sky       */
+/* Review bank — powers Streak Repair and Daily Sky                           */
 /* -------------------------------------------------------------------------- */
 
 export interface ReviewQuestion {

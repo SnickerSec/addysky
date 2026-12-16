@@ -5,7 +5,7 @@ import { BottomSheet } from './BottomSheet';
 import { QuestList } from './QuestList';
 import { RollingNumber } from './RollingNumber';
 import { formatCountdown, useNow, useStore } from './StoreProvider';
-import { nextAvailableNode, type InvestigationNode } from '@/data/curriculum';
+import { nextInvestigation, type InvestigationNode } from '@/data/curriculum';
 import type { CompletionSummary } from '@/lib/retentionStore';
 
 interface Props {
@@ -19,12 +19,12 @@ interface Props {
 export function CompletionSheet({ open, node, summary, onClose, onNext }: Props) {
   const { state, claimQuest } = useStore();
   const now = useNow(1000);
-  const next = nextAvailableNode(state.completedNodeIds, node.id);
+  const next = nextInvestigation(state.completedNodeIds, node.id);
   const boostLeft = summary.boostExpiresAt ? summary.boostExpiresAt - now : 0;
   const boostOn = boostLeft > 0;
 
   return (
-    <BottomSheet open={open} onClose={onClose}>
+    <BottomSheet open={open} onClose={onClose} label="Investigation complete">
       <div className="text-center">
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">Investigation complete</p>
         <h2 className="mt-1 font-display text-3xl text-white">{node.title}</h2>
@@ -41,19 +41,19 @@ export function CompletionSheet({ open, node, summary, onClose, onNext }: Props)
           <p className="mt-1 font-display text-2xl text-gold">
             +<RollingNumber value={open ? summary.xpGained : 0} duration={1000} />
           </p>
-          <p className="text-[10px] uppercase tracking-wider text-haze">XP</p>
+          <p className="text-xs uppercase tracking-wider text-haze">XP</p>
         </div>
         <div className="rounded-2xl bg-sky-400/10 p-3 text-center">
           <Gem className="mx-auto h-5 w-5 text-sky-300" />
           <p className="mt-1 font-display text-2xl text-sky-200">
             +<RollingNumber value={open ? summary.gemsGained : 0} duration={1000} />
           </p>
-          <p className="text-[10px] uppercase tracking-wider text-haze">Gems</p>
+          <p className="text-xs uppercase tracking-wider text-haze">Gems</p>
         </div>
         <div className="rounded-2xl bg-orange-500/10 p-3 text-center">
           <Flame className={`mx-auto h-5 w-5 fill-orange-400 text-orange-400 ${summary.streakExtended ? 'animate-flicker' : ''}`} />
           <p className="mt-1 font-display text-2xl text-orange-300">{summary.streakCount}</p>
-          <p className="text-[10px] uppercase tracking-wider text-haze">{summary.streakExtended ? 'Streak +1!' : 'Day streak'}</p>
+          <p className="text-xs uppercase tracking-wider text-haze">{summary.streakExtended ? 'Streak +1!' : 'Day streak'}</p>
         </div>
       </div>
 

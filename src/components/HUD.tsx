@@ -3,11 +3,11 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
-import { Backpack, BatteryCharging, Flame, Gem, Lightbulb, Map, Shield, Sigma, Sparkles, Telescope, Trophy, Volume2, VolumeX, Zap } from 'lucide-react';
+import { Backpack, BookOpen, Flame, Gem, Lightbulb, Map, Shield, Sigma, Sparkles, Telescope, Volume2, VolumeX, Zap } from 'lucide-react';
 import { formatCountdown, useNow, useStore } from './StoreProvider';
 import { RollingNumber } from './RollingNumber';
 import { BottomSheet } from './BottomSheet';
-import { MAX_CHARGES, MAX_SHIELDS, dateKey, isBoostActive } from '@/lib/retentionStore';
+import { MAX_SHIELDS, dateKey, isBoostActive } from '@/lib/retentionStore';
 import { play } from '@/lib/audio';
 
 export function MathDial({ compact = false }: { compact?: boolean }) {
@@ -18,8 +18,8 @@ export function MathDial({ compact = false }: { compact?: boolean }) {
   ];
   return (
     <div
-      role="radiogroup"
-      aria-label="Math Dial"
+      role="group"
+      aria-label="Math level"
       className="flex shrink-0 items-center rounded-full border border-card-line bg-ink-700 p-0.5"
     >
       {opts.map(({ id, label, Icon }) => {
@@ -27,8 +27,7 @@ export function MathDial({ compact = false }: { compact?: boolean }) {
         return (
           <button
             key={id}
-            role="radio"
-            aria-checked={on}
+            aria-pressed={on}
             aria-label={label}
             onClick={() => !on && setMathMode(id)}
             className={`flex h-11 items-center justify-center gap-1.5 rounded-full text-xs font-semibold transition ${
@@ -56,29 +55,6 @@ function StreakStat({ onOpen }: { onOpen: () => void }) {
     >
       <Flame className={`h-5 w-5 ${lit ? 'fill-orange-400 text-orange-400 animate-flicker' : 'text-slate-500'}`} />
       <span className={`text-sm font-bold tabular-nums ${lit ? 'text-orange-300' : 'text-slate-400'}`}>{state.streakCount}</span>
-      {state.nebulaShields > 0 && (
-        <span className="absolute -right-0.5 top-0.5 flex items-center rounded-full bg-nebula/25 px-1 text-[9px] font-bold text-nebula-soft">
-          <Shield className="mr-px h-2.5 w-2.5" />
-          {state.nebulaShields}
-        </span>
-      )}
-    </button>
-  );
-}
-
-function ChargeStat({ onOpen }: { onOpen: () => void }) {
-  const { state } = useStore();
-  const low = state.charges <= 1;
-  return (
-    <button
-      onClick={onOpen}
-      aria-label={`${state.charges} of ${MAX_CHARGES} Telemetry Charges`}
-      className="flex h-11 min-w-11 items-center gap-1 rounded-xl px-1.5 hover:bg-white/5"
-    >
-      <BatteryCharging className={`h-5 w-5 ${low ? 'text-coral' : 'text-coral/90'}`} />
-      <span key={state.charges} className={`animate-pop text-sm font-bold tabular-nums ${low ? 'text-coral' : 'text-rose-200'}`}>
-        {state.charges}
-      </span>
     </button>
   );
 }
@@ -110,7 +86,7 @@ function XpStat() {
       <span className="flex flex-col items-start leading-none">
         <RollingNumber value={state.xp} className="text-sm font-bold text-gold-soft" />
         {boost && (
-          <span className="mt-0.5 text-[9px] font-bold tabular-nums text-gold">
+          <span className="mt-0.5 text-xs font-bold tabular-nums text-gold">
             2× {formatCountdown((state.xpBoostExpiresAt ?? now) - now)}
           </span>
         )}
@@ -120,34 +96,35 @@ function XpStat() {
 }
 
 const NAV = [
+  { href: '/', label: 'Study', Icon: BookOpen },
   { href: '/atlas', label: 'Atlas', Icon: Map },
   { href: '/daily', label: 'Daily Sky', Icon: Telescope },
-  { href: '/league', label: 'League', Icon: Trophy },
 ];
 
 export function HUD() {
   const { state, toggleSound, setUi } = useStore();
   const pathname = usePathname();
-  const [sheet, setSheet] = useState<null | 'streak' | 'charges'>(null);
+  const [sheet, setSheet] = useState<null | 'streak'>(null);
 
   return (
     <>
       <header className="fixed inset-x-0 top-0 z-40 border-b border-white/5 bg-ink/95 pt-[var(--safe-top)] backdrop-blur-xl">
         <div className="mx-auto flex h-[var(--hud-h)] max-w-6xl items-center justify-between gap-1 px-2 sm:px-4">
-          <Link href="/atlas" className="hidden items-center gap-2 md:flex" aria-label="AstraCase home">
+          <Link href="/" className="hidden items-center gap-2 md:flex" aria-label="AstraCase home">
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-gold to-nebula text-ink">
               <Sparkles className="h-5 w-5" />
             </span>
-            <span className="font-display text-xl tracking-tight text-white">AstraCase</span>
+            <span className="hidden font-display text-xl tracking-tight text-white lg:inline">AstraCase</span>
           </Link>
           <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
             {NAV.map(({ href, label, Icon }) => {
-              const on = pathname.startsWith(href);
+              const on = href === '/' ? pathname === '/' : pathname.startsWith(href);
               return (
                 <Link
                   key={href}
                   href={href}
-                  className={`flex h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium ${
+                  aria-current={on ? 'page' : undefined}
+                  className={`flex h-11 items-center gap-2 rounded-xl px-2 text-sm font-medium lg:px-3 ${
                     on ? 'bg-white/10 text-white' : 'text-haze hover:text-white'
                   }`}
                 >
@@ -158,20 +135,19 @@ export function HUD() {
             })}
             <button
               onClick={() => setUi({ fieldKitOpen: true })}
-              className="flex h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium text-haze hover:text-white"
+              className="flex h-11 items-center gap-2 rounded-xl px-2 text-sm font-medium lg:px-3 text-haze hover:text-white"
             >
               <Backpack className="h-4 w-4" /> Field Kit
             </button>
           </nav>
           <div className="flex min-w-0 flex-1 items-center justify-between gap-0.5 md:flex-none md:justify-end md:gap-2">
             <StreakStat onOpen={() => setSheet('streak')} />
-            <ChargeStat onOpen={() => setSheet('charges')} />
             <GemStat />
             <XpStat />
-            <div className="md:hidden">
+            <div className="lg:hidden">
               <MathDial compact />
             </div>
-            <div className="hidden md:block">
+            <div className="hidden lg:block">
               <MathDial />
             </div>
             <button
@@ -187,23 +163,6 @@ export function HUD() {
 
       <BottomSheet open={sheet === 'streak'} onClose={() => setSheet(null)} title="Your streak">
         <StreakDetails onClose={() => setSheet(null)} />
-      </BottomSheet>
-      <BottomSheet open={sheet === 'charges'} onClose={() => setSheet(null)} title="Telemetry Charges">
-        <div className="space-y-4 text-sm text-slate-300">
-          <div className="flex justify-center gap-2 py-2">
-            {Array.from({ length: MAX_CHARGES }, (_, i) => (
-              <span
-                key={i}
-                className={`h-8 w-5 rounded-md border ${i < state.charges ? 'border-coral bg-coral shadow-[0_0_12px_rgba(251,113,133,0.6)]' : 'border-card-line bg-ink-700'}`}
-              />
-            ))}
-          </div>
-          <p>
-            Each wrong answer in an investigation drains one charge. Run out and you’ll get a single{' '}
-            <b className="text-white">Quick Calibration Review</b> question — answer it to recharge fully. You’re never locked out.
-          </p>
-          <p className="text-haze">Charges also refill completely at the start of each day.</p>
-        </div>
       </BottomSheet>
     </>
   );

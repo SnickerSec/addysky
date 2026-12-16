@@ -1,41 +1,70 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
 interface Props {
   open: boolean;
   onClose?: () => void;
   title?: string;
+  /** Accessible name when there is no visible title. */
+  label?: string;
   children: React.ReactNode;
   dismissible?: boolean;
-  labelledBy?: string;
 }
 
 /** Mobile slide-up sheet; becomes a centred modal on md+ screens. */
-export function BottomSheet({ open, onClose, title, children, dismissible = true }: Props) {
+export function BottomSheet({ open, onClose, title, label, children, dismissible = true }: Props) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<(() => void) | undefined>(undefined);
+  closeRef.current = dismissible ? onClose : undefined;
+
   useEffect(() => {
     if (!open) return;
-    const prev = document.body.style.overflow;
+    const opener = document.activeElement as HTMLElement | null;
+    const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && dismissible && onClose?.();
+    panelRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return closeRef.current?.();
+      if (e.key !== 'Tab' || !panelRef.current) return;
+      // Keep Tab inside the sheet. Queried on every press because the contents change.
+      const items = [...panelRef.current.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled)')];
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      const outside = !panelRef.current.contains(active);
+      if (!first) e.preventDefault();
+      else if (e.shiftKey && (outside || active === first || active === panelRef.current)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (outside || active === last)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
     window.addEventListener('keydown', onKey);
     return () => {
-      document.body.style.overflow = prev;
+      document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKey);
+      if (opener?.isConnected) opener.focus();
     };
-  }, [open, dismissible, onClose]);
+  }, [open]);
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center md:items-center" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-0 z-[60] flex items-end justify-center md:items-center" role="dialog" aria-modal="true" aria-label={title ?? label}>
       <button
         aria-label="Close"
         tabIndex={-1}
         className="absolute inset-0 animate-fade bg-black/65 backdrop-blur-[2px]"
         onClick={() => dismissible && onClose?.()}
       />
-      <div className="relative max-h-[92dvh] w-full animate-sheet overflow-y-auto overscroll-contain rounded-t-3xl border border-card-line bg-card px-5 pb-[calc(env(safe-area-inset-bottom)+20px)] pt-3 shadow-2xl md:max-w-lg md:rounded-3xl md:pb-6">
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="relative max-h-[92dvh] w-full outline-none animate-sheet overflow-y-auto overscroll-contain rounded-t-3xl border border-card-line bg-card px-5 pb-[calc(env(safe-area-inset-bottom)+20px)] pt-3 shadow-2xl md:max-w-lg md:rounded-3xl md:pb-6"
+      >
         <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-white/15 md:hidden" />
         {(title || (dismissible && onClose)) && (
           <div className="mb-3 flex items-center justify-between gap-3">

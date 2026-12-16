@@ -274,7 +274,7 @@ export function OrbitalStage({ params }: { params: OrbitalParams }) {
       </div>
       <div className="pointer-events-none absolute bottom-2 left-2 right-2 flex items-end justify-between gap-2">
         <FateTag fate={el.fate} />
-        <span className="rounded-md bg-black/40 px-2 py-1 text-[10px] text-haze backdrop-blur">tap to relaunch</span>
+        <span className="rounded-md bg-black/40 px-2 py-1 text-xs text-haze backdrop-blur">tap to relaunch</span>
       </div>
     </div>
   );

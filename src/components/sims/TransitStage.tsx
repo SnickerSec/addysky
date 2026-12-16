@@ -104,14 +104,14 @@ export function TransitStage({ params }: { params: TransitStageParams }) {
       ctx.stroke();
     } else {
       ctx.fillStyle = 'rgba(147,197,253,0.85)';
-      ctx.font = '600 11px ui-sans-serif, system-ui';
+      ctx.font = '600 12px ui-sans-serif, system-ui';
       ctx.textAlign = 'center';
       ctx.fillText(`▼ planet passes ${g.impact.toFixed(1)} R★ below the disk`, cx, sceneH - 8);
     }
 
     // ---- light curve plot
     const top = sceneH + 8;
-    const padL = 46;
+    const padL = 54;
     const padR = 10;
     const plotH = h - top - 24;
     const pw = w - padL - padR;
@@ -127,7 +127,7 @@ export function TransitStage({ params }: { params: TransitStageParams }) {
 
     // y ticks
     ctx.fillStyle = 'rgba(148,163,184,0.9)';
-    ctx.font = '10px ui-monospace, monospace';
+    ctx.font = '12px ui-monospace, monospace';
     ctx.textAlign = 'right';
     const ticks = [1, 1 - depthSpan / 2, 1 - depthSpan / 1.35];
     for (const f of ticks) {

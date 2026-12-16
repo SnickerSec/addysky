@@ -19,6 +19,6 @@
   ],
   "shortcuts": [
     { "name": "Daily Sky", "url": "/daily", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Starlight League", "url": "/league", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Sky Atlas", "url": "/atlas", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

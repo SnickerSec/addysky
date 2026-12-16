@@ -97,6 +97,15 @@ a {
   box-shadow: 0 0 0 2px var(--accent), 0 0 0 6px rgba(251, 191, 36, 0.35);
 }
 
+.astra-range:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 2px var(--accent), 0 0 0 6px rgba(251, 191, 36, 0.35);
+}
+
+:where(a, button, input, summary):focus-visible {
+  outline: 3px solid #fde68a;
+  outline-offset: 2px;
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

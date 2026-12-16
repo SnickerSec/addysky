@@ -9,7 +9,6 @@ type Updater = (s: S.RetentionState) => S.RetentionState;
 
 interface UI {
   fieldKitOpen: boolean;
-  calibrationOpen: boolean;
   repairOpen: boolean;
 }
 
@@ -23,8 +22,7 @@ interface StoreApi {
   toggleSound: () => void;
   completeFirstVisit: () => void;
   completeInvestigation: (nodeId: string, xpReward: number, isSpectra: boolean) => S.CompletionSummary;
-  loseCharge: (nodeId: string) => number;
-  restoreCharges: (conceptId: string | null) => void;
+  recordMiss: (nodeId: string) => void;
   markSpectraInspected: () => void;
   claimQuest: (id: string) => void;
   buyShield: () => boolean;
@@ -44,7 +42,7 @@ const Ctx = createContext<StoreApi | null>(null);
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<S.RetentionState>(() => S.createInitialState());
   const [hydrated, setHydrated] = useState(false);
-  const [ui, setUiState] = useState<UI>({ fieldKitOpen: false, calibrationOpen: false, repairOpen: false });
+  const [ui, setUiState] = useState<UI>({ fieldKitOpen: false, repairOpen: false });
   const ref = useRef(state);
 
   const commit = useCallback((next: S.RetentionState) => {
@@ -56,7 +54,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const update = useCallback((fn: Updater) => commit(fn(ref.current)), [commit]);
 
-  // Hydrate from localStorage, then keep the day/week rollover current.
+  // Hydrate from localStorage, then keep the daily rollover current.
   useEffect(() => {
     commit(S.rollover(S.loadState()));
     setHydrated(true);
@@ -76,11 +74,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [commit]);
 
   useEffect(() => setSoundEnabled(state.soundEnabled), [state.soundEnabled]);
-
-  // Running out of charges always opens the calibration review — never a lock-out.
-  useEffect(() => {
-    if (hydrated && state.charges <= 0) setUiState((u) => ({ ...u, calibrationOpen: true }));
-  }, [hydrated, state.charges]);
 
   const setUi = useCallback((patch: Partial<UI>) => setUiState((u) => ({ ...u, ...patch })), []);
 
@@ -107,8 +100,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         commit(next);
         return summary;
       },
-      loseCharge: (nodeId) => update((s) => S.loseCharge(s, nodeId)).charges,
-      restoreCharges: (conceptId) => update((s) => S.restoreCharges(s, conceptId)),
+      recordMiss: (nodeId) => update((s) => S.recordMiss(s, nodeId)),
       markSpectraInspected: () => {
         const q = ref.current.dailyQuests.find((x) => x.id === 'inspect_spectra');
         if (q && q.progress < q.target) update((s) => S.bumpQuest(s, 'inspect_spectra'));

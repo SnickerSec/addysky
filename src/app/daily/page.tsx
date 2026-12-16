@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { Check, Flame, Gem, Moon, Sparkles, Telescope, Timer } from 'lucide-react';
+import { Check, Flame, Gem, Moon, Sparkles, Telescope, Timer, X } from 'lucide-react';
 import { formatCountdown, useNow, useStore } from '@/components/StoreProvider';
 import { QuizCard } from '@/components/QuizCard';
 import { Celebration } from '@/components/Celebration';
@@ -112,6 +112,7 @@ export default function DailySkyPage() {
               key={questions[idx].id}
               question={questions[idx]}
               salt={today}
+              focusOnMount
               onAnswered={(ok) => setResults((r) => [...r, { id: questions[idx].id, nodeId: questions[idx].nodeId, correct: ok }])}
               continueLabel={() => (idx < questions.length - 1 ? 'Next question' : 'See results')}
               onContinue={() => {
@@ -141,22 +142,23 @@ export default function DailySkyPage() {
             <div className="mt-4 grid grid-cols-3 gap-2">
               <div className="rounded-2xl bg-gold/10 p-3">
                 <p className="font-display text-xl text-gold">+{reward.xpGained}</p>
-                <p className="text-[10px] uppercase text-haze">XP</p>
+                <p className="text-xs uppercase text-haze">XP</p>
               </div>
               <div className="rounded-2xl bg-sky-400/10 p-3">
                 <p className="font-display text-xl text-sky-200">+{reward.gemsGained}</p>
-                <p className="text-[10px] uppercase text-haze">Gems</p>
+                <p className="text-xs uppercase text-haze">Gems</p>
               </div>
               <div className="rounded-2xl bg-orange-500/10 p-3">
                 <p className="font-display text-xl text-orange-300">{state.streakCount}</p>
-                <p className="text-[10px] uppercase text-haze">{reward.streakExtended ? 'Streak +1' : 'Streak safe'}</p>
+                <p className="text-xs uppercase text-haze">{reward.streakExtended ? 'Streak +1' : 'Streak safe'}</p>
               </div>
             </div>
           </div>
           <ul className="space-y-2">
             {questions.map((q, i) => (
               <li key={q.id} className="flex gap-2 rounded-2xl bg-ink-700 p-3 text-sm text-slate-300">
-                <Check className={`mt-0.5 h-4 w-4 shrink-0 ${results[i]?.correct ? 'text-mint' : 'text-coral'}`} />
+                {results[i]?.correct ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-mint" /> : <X className="mt-0.5 h-4 w-4 shrink-0 text-coral" />}
+                <span className="sr-only">{results[i]?.correct ? 'Correct:' : 'Missed:'}</span>
                 {q.prompt}
               </li>
             ))}

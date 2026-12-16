@@ -1,24 +1,16 @@
 'use client';
 
 import { useEffect } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
 import { Sparkles } from 'lucide-react';
 import { useStore } from './StoreProvider';
 import { HUD } from './HUD';
 import { BottomNav } from './BottomNav';
 import { FieldKit } from './FieldKit';
-import { CalibrationSheet, StreakRepairSheet } from './RecoverySheets';
+import { StreakRepairSheet } from './RecoverySheets';
 import { Notices } from './Notices';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { state, hydrated } = useStore();
-  const pathname = usePathname();
-  const router = useRouter();
-
-  // First-touch: everything funnels into Case 00 until it's solved.
-  useEffect(() => {
-    if (hydrated && state.isFirstVisit && pathname !== '/') router.replace('/');
-  }, [hydrated, state.isFirstVisit, pathname, router]);
+  const { hydrated } = useStore();
 
   useEffect(() => {
     if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) {
@@ -40,20 +32,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (state.isFirstVisit) {
-    return <div className="min-h-dvh pb-[var(--safe-bottom)] pt-[var(--safe-top)]">{pathname === '/' ? children : null}</div>;
-  }
-
   return (
     <>
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[90] focus:rounded-xl focus:bg-gold focus:px-4 focus:py-3 focus:font-semibold focus:text-ink"
+      >
+        Skip to content
+      </a>
       <HUD />
       <Notices />
-      <main className="mx-auto min-h-dvh max-w-6xl pb-[calc(var(--nav-h)+var(--safe-bottom)+16px)] pt-[calc(var(--hud-h)+var(--safe-top))] md:pb-10">
+      <main id="main" tabIndex={-1} className="outline-none mx-auto min-h-dvh max-w-6xl pb-[calc(var(--nav-h)+var(--safe-bottom)+16px)] pt-[calc(var(--hud-h)+var(--safe-top))] md:pb-10">
         {children}
       </main>
       <BottomNav />
       <FieldKit />
-      <CalibrationSheet />
       <StreakRepairSheet />
     </>
   );

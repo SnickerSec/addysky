@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Backpack, Map, Telescope, Trophy } from 'lucide-react';
+import { Backpack, BookOpen, Map, Telescope } from 'lucide-react';
 import { useStore } from './StoreProvider';
 import { dateKey } from '@/lib/retentionStore';
 import { play } from '@/lib/audio';
@@ -13,9 +13,9 @@ export function BottomNav() {
   const skyDue = state.dailySkyDate !== dateKey();
   const claimable = state.dailyQuests.some((q) => q.progress >= q.target && !q.claimed);
   const tabs = [
-    { href: '/atlas', label: 'Atlas', Icon: Map, dot: false, match: (p: string) => p.startsWith('/atlas') || p.startsWith('/case') },
+    { href: '/', label: 'Study', Icon: BookOpen, dot: false, match: (p: string) => p === '/' || p.startsWith('/start') || p.startsWith('/case') },
+    { href: '/atlas', label: 'Atlas', Icon: Map, dot: false, match: (p: string) => p.startsWith('/atlas') },
     { href: '/daily', label: 'Daily Sky', Icon: Telescope, dot: skyDue, match: (p: string) => p.startsWith('/daily') },
-    { href: '/league', label: 'League', Icon: Trophy, dot: false, match: (p: string) => p.startsWith('/league') },
   ];
   return (
     <nav
@@ -29,8 +29,9 @@ export function BottomNav() {
             <Link
               key={href}
               href={href}
+              aria-current={on ? 'page' : undefined}
               onClick={() => play('tap')}
-              className={`relative flex min-h-11 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+              className={`relative flex min-h-11 flex-col items-center justify-center gap-0.5 text-xs font-medium ${
                 on ? 'text-gold' : 'text-haze'
               }`}
             >
@@ -39,6 +40,7 @@ export function BottomNav() {
                 {dot && <span className="absolute right-3 top-0.5 h-2 w-2 rounded-full bg-coral ring-2 ring-ink" />}
               </span>
               {label}
+              {dot && <span className="sr-only">, new today</span>}
             </Link>
           );
         })}
@@ -47,13 +49,14 @@ export function BottomNav() {
             play('tap');
             setUi({ fieldKitOpen: true });
           }}
-          className="relative flex min-h-11 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-haze"
+          className="relative flex min-h-11 flex-col items-center justify-center gap-0.5 text-xs font-medium text-haze"
         >
           <span className="relative grid h-8 w-14 place-items-center rounded-full">
             <Backpack className="h-5 w-5" />
             {claimable && <span className="absolute right-3 top-0.5 h-2 w-2 rounded-full bg-gold ring-2 ring-ink" />}
           </span>
           Field Kit
+          {claimable && <span className="sr-only">, reward ready</span>}
         </button>
       </div>
     </nav>

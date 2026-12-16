@@ -2,36 +2,26 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Check, ChevronRight, Lock, Sparkles, Star, Telescope, Wrench, Zap } from 'lucide-react';
 import { formatCountdown, useNow, useStore } from '@/components/StoreProvider';
-import { CASE_META, CURRICULUM, STAR_CHART, getNode, isUnlocked, type InvestigationNode } from '@/data/curriculum';
+import { CASE_META, CURRICULUM, STAR_CHART, getNode, type InvestigationNode } from '@/data/curriculum';
 import { dateKey, isBoostActive } from '@/lib/retentionStore';
 import { play } from '@/lib/audio';
 
-type NodeState = 'done' | 'open' | 'locked';
+type NodeState = 'done' | 'open';
 
 export default function AtlasPage() {
   const { state, setUi } = useStore();
   const router = useRouter();
   const now = useNow(1000);
-  const [toast, setToast] = useState<string | null>(null);
   const completed = state.completedNodeIds;
-  const statusOf = (n: InvestigationNode): NodeState =>
-    completed.includes(n.id) ? 'done' : isUnlocked(n, completed) ? 'open' : 'locked';
+  const statusOf = (n: InvestigationNode): NodeState => (completed.includes(n.id) ? 'done' : 'open');
   const boost = isBoostActive(state, now);
   const skyDone = state.dailySkyDate === dateKey();
   const pct = Math.round((completed.length / CURRICULUM.length) * 100);
 
   const onNode = (n: InvestigationNode) => {
-    const st = statusOf(n);
-    if (st === 'locked') {
-      play('wrong');
-      const missing = n.prerequisites.filter((p) => !completed.includes(p)).map((p) => getNode(p)?.title ?? p);
-      setToast(`Solve “${missing.join('” and “')}” to unlock this star.`);
-      window.setTimeout(() => setToast(null), 2600);
-      return;
-    }
     play('tap');
     router.push(`/case/${n.id}`);
   };
@@ -41,6 +31,7 @@ export default function AtlasPage() {
       <section className="mb-5 animate-rise">
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">Personal Sky Atlas</p>
         <h1 className="mt-1 font-display text-3xl text-white md:text-4xl">Your constellation of cases</h1>
+        <p className="mt-1 text-sm text-haze">Start anywhere. The lines are just a suggested order.</p>
         <div className="mt-3 flex items-center gap-3">
           <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-card-line">
             <div className="h-full rounded-full bg-gradient-to-r from-gold to-nebula transition-[width] duration-700" style={{ width: `${pct}%` }} />
@@ -90,11 +81,6 @@ export default function AtlasPage() {
         {/* ---------- star path ---------- */}
         <section aria-label="Investigation path" className="relative mx-auto w-full max-w-md lg:max-w-none">
           <StarPath statusOf={statusOf} onNode={onNode} />
-          {toast && (
-            <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--nav-h)+var(--safe-bottom)+16px)] z-50 flex justify-center px-4">
-              <p className="animate-rise rounded-2xl border border-card-line bg-card px-4 py-3 text-sm text-slate-200 shadow-xl">{toast}</p>
-            </div>
-          )}
         </section>
 
         {/* ---------- sky chart + cards ---------- */}
@@ -175,7 +161,7 @@ function StarPath({ statusOf, onNode }: { statusOf: (n: InvestigationNode) => No
             className="pointer-events-none absolute"
             style={{ top: y, left: left ? '54%' : 0, right: left ? 0 : '54%', textAlign: left ? 'left' : 'right' }}
           >
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-haze">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-haze">
               Case {c} · {CASE_META[c].constellation}
             </p>
             <p className="font-display text-sm text-slate-300">{CASE_META[c].title}</p>
@@ -189,28 +175,25 @@ function StarPath({ statusOf, onNode }: { statusOf: (n: InvestigationNode) => No
           <button
             key={n.id}
             onClick={() => onNode(n)}
-            aria-label={`${n.title} — ${st === 'done' ? 'completed' : st === 'open' ? 'available' : 'locked'}`}
+            aria-label={`${n.title} — ${st === 'done' ? 'completed' : 'not started'}`}
             className="group absolute flex w-36 -translate-x-1/2 -translate-y-8 flex-col items-center"
             style={{ left: `${p.x}%`, top: p.y }}
           >
             <span className="relative grid h-16 w-16 place-items-center">
-              {st === 'open' && <span className="absolute inset-0 animate-pulseRing rounded-full bg-gold/40" />}
               <span
                 className={`relative grid h-16 w-16 place-items-center rounded-full border-2 transition group-active:scale-95 ${
                   st === 'done'
                     ? 'border-gold bg-gradient-to-br from-gold to-amber-600 text-ink shadow-[0_0_30px_rgba(251,191,36,0.55)]'
-                    : st === 'open'
-                      ? 'border-gold/70 bg-card text-gold shadow-[0_0_24px_rgba(251,191,36,0.25)]'
-                      : 'border-card-line bg-ink-700 text-slate-600'
+                    : 'border-gold/70 bg-card text-gold shadow-[0_0_24px_rgba(251,191,36,0.25)]'
                 }`}
               >
-                {st === 'done' ? <Check className="h-7 w-7" strokeWidth={3} /> : st === 'open' ? <Star className="h-7 w-7 fill-gold/30" /> : <Lock className="h-6 w-6" />}
+                {st === 'done' ? <Check className="h-7 w-7" strokeWidth={3} /> : <Star className="h-7 w-7 fill-gold/30" />}
               </span>
             </span>
-            <span className={`mt-2 text-center text-[13px] font-semibold leading-tight ${st === 'locked' ? 'text-slate-500' : 'text-white'}`}>
+            <span className="mt-2 text-center text-[13px] font-semibold leading-tight text-white">
               {n.title}
             </span>
-            <span className="font-mono text-[10px] text-haze">
+            <span className="font-mono text-xs text-haze">
               {n.id} · {n.xpReward} XP
             </span>
           </button>
@@ -284,7 +267,7 @@ function CollectorCards({ completed }: { completed: string[] }) {
             {unlocked ? (
               <>
                 <div className="flex items-center justify-between">
-                  <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-gold">
+                  <span className="rounded-full bg-gold/15 px-2 py-0.5 text-xs font-bold uppercase tracking-widest text-gold">
                     {n.constellationName}
                   </span>
                   <Sparkles className="h-4 w-4 text-gold" />
@@ -297,9 +280,9 @@ function CollectorCards({ completed }: { completed: string[] }) {
               </>
             ) : (
               <div className="flex h-full min-h-[180px] flex-col items-center justify-center text-center">
-                <Lock className="h-7 w-7 text-slate-600" />
-                <p className="mt-2 font-display text-lg text-slate-500">{n.constellationName} · ???</p>
-                <p className="mt-1 text-xs text-slate-600">Solve “{n.title}” to reveal this card.</p>
+                <Lock className="h-7 w-7 text-slate-400" />
+                <p className="mt-2 font-display text-lg text-slate-400">{n.constellationName} · ???</p>
+                <p className="mt-1 text-xs text-slate-400">Solve “{n.title}” to reveal this card.</p>
               </div>
             )}
           </article>

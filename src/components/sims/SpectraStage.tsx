@@ -101,7 +101,7 @@ export function SpectraStage({ params }: { params: SpectraParams }) {
     ctx.fillStyle = 'rgba(255,255,255,0.025)';
     ctx.fillRect(X(380), padT, X(750) - X(380), ph);
     ctx.fillStyle = 'rgba(148,163,184,0.55)';
-    ctx.font = '600 9px ui-sans-serif, system-ui';
+    ctx.font = '600 12px ui-sans-serif, system-ui';
     ctx.textAlign = 'center';
     ctx.fillText('UV', (padL + X(380)) / 2, padT + 10);
     ctx.fillText('VISIBLE', (X(380) + X(750)) / 2, padT + 10);
@@ -150,7 +150,7 @@ export function SpectraStage({ params }: { params: SpectraParams }) {
     // Wien peak marker
     const peak = wienPeakNm(T);
     ctx.fillStyle = '#FBBF24';
-    ctx.font = '600 10px ui-monospace, monospace';
+    ctx.font = '600 12px ui-monospace, monospace';
     if (peak >= L_MIN && peak <= L_MAX) {
       const px = X(peak);
       ctx.strokeStyle = 'rgba(251,191,36,0.7)';
@@ -168,7 +168,7 @@ export function SpectraStage({ params }: { params: SpectraParams }) {
     }
 
     // element labels for visible lines
-    ctx.font = '700 9px ui-sans-serif, system-ui';
+    ctx.font = '700 12px ui-sans-serif, system-ui';
     ctx.textAlign = 'center';
     for (const el of ELEMENTS) {
       if (!params.enabled.includes(el.id)) continue;
@@ -216,9 +216,9 @@ export function SpectraStage({ params }: { params: SpectraParams }) {
 
     // x axis labels
     ctx.fillStyle = 'rgba(148,163,184,0.9)';
-    ctx.font = '10px ui-monospace, monospace';
+    ctx.font = '12px ui-monospace, monospace';
     ctx.textAlign = 'center';
-    for (let l = 200; l <= 1000; l += 200) ctx.fillText(String(l), X(l), by + bandH + 13);
+    for (let l = 200; l <= (w < 480 ? 800 : 1000); l += 200) ctx.fillText(String(l), X(l), by + bandH + 13);
     ctx.textAlign = 'right';
     ctx.fillText('1200 nm', padL + pw, by + bandH + 13);
     ctx.save();

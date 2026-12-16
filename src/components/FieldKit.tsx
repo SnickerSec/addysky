@@ -75,7 +75,7 @@ export function FieldKit() {
       <div className="space-y-2.5">
         <div className="flex items-center justify-between rounded-2xl border border-card-line p-3">
           <div>
-            <p className="text-sm font-medium text-white">Math Dial</p>
+            <p className="text-sm font-medium text-white">Math level</p>
             <p className="text-xs text-haze">Switch anytime — progress is kept.</p>
           </div>
           <MathDial />
@@ -146,11 +146,11 @@ function ShopItem(props: {
         onClick={props.onBuy}
         aria-disabled={props.disabled}
         className={`flex h-12 min-w-16 shrink-0 flex-col items-center justify-center rounded-xl px-3 text-xs font-bold ${
-          props.disabled ? 'bg-white/5 text-slate-500' : 'bg-sky-400 text-ink active:scale-95'
+          props.disabled ? 'bg-white/5 text-slate-400' : 'bg-sky-400 text-ink active:scale-95'
         }`}
       >
         {props.cta}
-        <span className="flex items-center gap-0.5 font-mono text-[10px]">
+        <span className="flex items-center gap-0.5 font-mono text-xs">
           <Gem className="h-3 w-3" />
           {props.cost}
         </span>
