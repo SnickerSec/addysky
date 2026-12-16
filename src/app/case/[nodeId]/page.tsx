@@ -3,13 +3,15 @@
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check, Eye, Lightbulb, Sigma, Target, X } from 'lucide-react';
+import { ArrowLeft, Check, Eye, GraduationCap, Lightbulb, Sigma, Target, X } from 'lucide-react';
 import { useStore } from '@/components/StoreProvider';
 import { SimControls, SimStage, describeOutcome, type SimParams } from '@/components/sims/Simulator';
 import { Announcer, shakeClass } from '@/components/feedback';
 import { Celebration } from '@/components/Celebration';
+import { Hints, PracticeSet, WorkedExampleCard, parseAnswer } from '@/components/ClassTools';
+import { MathDial } from '@/components/HUD';
 import { CompletionSheet } from '@/components/CompletionSheet';
-import { getNode, type InvestigationNode } from '@/data/curriculum';
+import { getClassTools, getContent, getNode, getSetup, type InvestigationNode } from '@/data/curriculum';
 import type { CompletionSummary } from '@/lib/retentionStore';
 import { haptic, play } from '@/lib/audio';
 
@@ -35,11 +37,13 @@ function Workspace({ node }: { node: InvestigationNode }) {
   const { state, recordMiss, completeInvestigation, markSpectraInspected } = useStore();
   const router = useRouter();
   const mode = state.mathMode;
-  const content = node.content[mode];
+  const content = getContent(node, mode);
+  const tools = getClassTools(node, mode);
   const q = content.question;
-  const locked = node.lockedParams ?? [];
+  const setup = getSetup(node, mode);
+  const locked = setup.locked;
 
-  const [params, setParams] = useState<SimParams>(() => ({ ...node.simulatorDefaults }));
+  const [params, setParams] = useState<SimParams>(() => ({ ...setup.defaults }));
   const [status, setStatus] = useState<Status>('idle');
   const [feedback, setFeedback] = useState<{ text: string; telemetry?: string } | null>(null);
   const [wrongOptions, setWrongOptions] = useState<string[]>([]);
@@ -50,18 +54,24 @@ function Workspace({ node }: { node: InvestigationNode }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [formulaOpen, setFormulaOpen] = useState(mode === 'deep_dive');
   const inspected = useRef(false);
+  const sheetTimer = useRef<number | undefined>(undefined);
 
-  // Switching the Math Dial swaps the question but keeps the simulation + any solve.
+  // Each level has its own question (and sometimes its own simulator setup), so start it fresh.
+  // Finished cases stay finished in the saved progress.
+  const lastMode = useRef(mode);
   useEffect(() => {
+    if (lastMode.current === mode) return;
+    lastMode.current = mode;
+    window.clearTimeout(sheetTimer.current);
+    setParams({ ...getSetup(node, mode).defaults });
     setFormulaOpen(mode === 'deep_dive');
-    if (status !== 'solved') {
-      setStatus('idle');
-      setFeedback(null);
-      setWrongOptions([]);
-      setTyped('');
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode]);
+    setStatus('idle');
+    setFeedback(null);
+    setWrongOptions([]);
+    setTyped('');
+    setSummary(null);
+    setSheetOpen(false);
+  }, [mode, node]);
 
   const setParam = (key: string, v: number) => {
     if (locked.includes(key)) return;
@@ -92,7 +102,7 @@ function Workspace({ node }: { node: InvestigationNode }) {
     setFeedback({ text: q.consequenceFeedback[key] ?? q.consequenceFeedback.correct ?? 'Solved!' });
     const s = completeInvestigation(node.id, node.xpReward, node.simulator === 'stellar_spectra');
     setSummary(s);
-    window.setTimeout(() => setSheetOpen(true), 1100);
+    sheetTimer.current = window.setTimeout(() => setSheetOpen(true), 1100);
   };
 
   const submitNumeric = (value: number) => {
@@ -110,7 +120,7 @@ function Workspace({ node }: { node: InvestigationNode }) {
     }
   };
 
-  const typedValue = Number(typed.replace(/,/g, ''));
+  const typedValue = parseAnswer(typed);
   const simValue = q.numericTarget?.simParam ? params[q.numericTarget.simParam] : undefined;
   const solved = status === 'solved';
 
@@ -123,7 +133,7 @@ function Workspace({ node }: { node: InvestigationNode }) {
       />
 
       {/* ---------- Canvas stage: sticky top on mobile, right pane on desktop ---------- */}
-      <div className="sticky top-[calc(var(--hud-h)+var(--safe-top))] z-20 bg-ink px-2 pb-2 pt-2 lg:order-2 lg:top-[calc(var(--hud-h)+24px)] lg:self-start lg:p-0">
+      <div className="sim-pinned sticky top-[calc(var(--hud-h)+var(--safe-top))] z-20 bg-ink px-2 pb-2 pt-2 lg:order-2 lg:top-[calc(var(--hud-h)+24px)] lg:self-start lg:p-0">
         <div className="relative h-[42dvh] overflow-hidden rounded-3xl border border-white/10 bg-ink-900 shadow-[0_20px_60px_rgba(0,0,0,0.45)] lg:h-[calc(100dvh-var(--hud-h)-48px)]">
           <SimStage type={node.simulator} params={params} />
         </div>
@@ -149,10 +159,16 @@ function Workspace({ node }: { node: InvestigationNode }) {
           </div>
         </div>
 
+        <div className="mb-3 lg:hidden">
+          <MathDial />
+        </div>
+
         <section className="rounded-3xl border border-card-line bg-card p-4">
           <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-haze">
-            {mode === 'intuition' ? <Lightbulb className="h-4 w-4 text-gold" /> : <Sigma className="h-4 w-4 text-nebula" />}
-            {mode === 'intuition' ? 'Intuition briefing' : 'Deep Dive briefing'}
+            {mode === 'intuition' && <Lightbulb className="h-4 w-4 text-gold" />}
+            {mode === 'class' && <GraduationCap className="h-4 w-4 text-mint" />}
+            {mode === 'deep_dive' && <Sigma className="h-4 w-4 text-nebula" />}
+            {{ intuition: 'Intuition briefing', class: 'The idea', deep_dive: 'Deep Dive briefing' }[mode]}
           </div>
           <p className="text-[15px] leading-relaxed text-slate-200">{content.briefing}</p>
           <div className="mt-3 flex gap-2 rounded-2xl bg-gold/10 p-3 text-sm text-gold-soft">
@@ -160,6 +176,8 @@ function Workspace({ node }: { node: InvestigationNode }) {
             <span>{content.missionGoal}</span>
           </div>
         </section>
+
+        {tools && <WorkedExampleCard key={node.id} example={tools.example} />}
 
         <section className="mt-3 rounded-3xl border border-card-line bg-card p-4">
           <h2 className="mb-4 text-xs font-bold uppercase tracking-widest text-haze">Instrument controls</h2>
@@ -216,7 +234,7 @@ function Workspace({ node }: { node: InvestigationNode }) {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                if (!Number.isFinite(typedValue) || typed.trim() === '') return;
+                if (solved || typedValue === null) return;
                 submitNumeric(typedValue);
               }}
               className="flex gap-2"
@@ -236,7 +254,7 @@ function Workspace({ node }: { node: InvestigationNode }) {
               </label>
               <button
                 type="submit"
-                disabled={solved || typed.trim() === ''}
+                disabled={solved || typedValue === null}
                 className="h-14 shrink-0 rounded-2xl bg-gold px-5 font-bold text-ink disabled:opacity-50"
               >
                 Check
@@ -255,6 +273,7 @@ function Workspace({ node }: { node: InvestigationNode }) {
               {feedback.telemetry && <p className="mt-2 font-mono text-xs text-slate-400">{feedback.telemetry}</p>}
             </div>
           )}
+          {tools && !solved && <Hints hints={tools.hints} />}
         </section>
 
         {/* ---------- Math Dial formula reveal ---------- */}
@@ -288,6 +307,7 @@ function Workspace({ node }: { node: InvestigationNode }) {
             See rewards & next case
           </button>
         )}
+        {tools && <PracticeSet problems={tools.practice} />}
         <div className="h-6" />
       </div>
 
@@ -297,6 +317,15 @@ function Workspace({ node }: { node: InvestigationNode }) {
           node={node}
           summary={summary}
           onClose={() => setSheetOpen(false)}
+          onPractice={
+            tools
+              ? () => {
+                  setSheetOpen(false);
+                  // After the sheet has closed and handed focus back.
+                  window.setTimeout(() => document.getElementById('practice')?.focus(), 50);
+                }
+              : undefined
+          }
           onNext={(id) => router.push(id ? `/case/${id}` : '/atlas')}
         />
       )}

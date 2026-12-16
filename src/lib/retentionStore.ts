@@ -130,7 +130,7 @@ export function createInitialState(now: Date = new Date()): RetentionState {
   const today = dateKey(now);
   return {
     isFirstVisit: true,
-    mathMode: 'intuition',
+    mathMode: 'class',
     xp: 0,
     gems: 40,
     streakCount: 0,

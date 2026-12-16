@@ -1,11 +1,12 @@
 'use client';
 
-import { ArrowRight, Flame, Gem, Map, Sparkles, Zap } from 'lucide-react';
+import { ArrowRight, Flame, Gem, Map, PencilLine, Sparkles, Zap } from 'lucide-react';
 import { BottomSheet } from './BottomSheet';
 import { QuestList } from './QuestList';
 import { RollingNumber } from './RollingNumber';
 import { formatCountdown, useNow, useStore } from './StoreProvider';
 import { nextInvestigation, type InvestigationNode } from '@/data/curriculum';
+import { topicForNode } from '@/data/units';
 import type { CompletionSummary } from '@/lib/retentionStore';
 
 interface Props {
@@ -13,13 +14,16 @@ interface Props {
   node: InvestigationNode;
   summary: CompletionSummary;
   onClose: () => void;
+  /** Offered when this level has practice problems. */
+  onPractice?: () => void;
   onNext: (nodeId: string | null) => void;
 }
 
-export function CompletionSheet({ open, node, summary, onClose, onNext }: Props) {
+export function CompletionSheet({ open, node, summary, onClose, onPractice, onNext }: Props) {
   const { state, claimQuest } = useStore();
   const now = useNow(1000);
   const next = nextInvestigation(state.completedNodeIds, node.id);
+  const nextTitle = next && (topicForNode(next.id)?.title ?? next.title);
   const boostLeft = summary.boostExpiresAt ? summary.boostExpiresAt - now : 0;
   const boostOn = boostLeft > 0;
 
@@ -77,12 +81,17 @@ export function CompletionSheet({ open, node, summary, onClose, onNext }: Props)
       <QuestList quests={state.dailyQuests} from={open ? summary.questsBefore : undefined} onClaim={claimQuest} />
 
       <div className="mt-5 space-y-2">
+        {onPractice && (
+          <button onClick={onPractice} className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-mint px-4 text-base font-bold text-ink active:scale-[0.99]">
+            <PencilLine className="h-5 w-5" /> Try the practice problems
+          </button>
+        )}
         {next ? (
           <button
             onClick={() => onNext(next.id)}
             className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gold px-4 text-base font-bold text-ink shadow-[0_8px_30px_rgba(251,191,36,0.35)] active:scale-[0.99]"
           >
-            Next case: {next.title} <ArrowRight className="h-5 w-5" />
+            Next: {nextTitle} <ArrowRight className="h-5 w-5" />
           </button>
         ) : (
           <p className="rounded-2xl bg-mint/10 p-3 text-center text-sm text-mint-soft">

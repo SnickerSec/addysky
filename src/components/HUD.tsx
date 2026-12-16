@@ -3,39 +3,35 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
-import { Backpack, BookOpen, Flame, Gem, Lightbulb, Map, Shield, Sigma, Sparkles, Telescope, Volume2, VolumeX, Zap } from 'lucide-react';
+import { Backpack, BookOpen, Flame, Gem, GraduationCap, Lightbulb, Map, Shield, Sigma, Sparkles, Telescope, Volume2, VolumeX, Zap } from 'lucide-react';
 import { formatCountdown, useNow, useStore } from './StoreProvider';
 import { RollingNumber } from './RollingNumber';
 import { BottomSheet } from './BottomSheet';
 import { MAX_SHIELDS, dateKey, isBoostActive } from '@/lib/retentionStore';
 import { play } from '@/lib/audio';
 
-export function MathDial({ compact = false }: { compact?: boolean }) {
+export function MathDial() {
   const { state, setMathMode } = useStore();
   const opts = [
-    { id: 'intuition' as const, label: 'Intuition', Icon: Lightbulb },
-    { id: 'deep_dive' as const, label: 'Deep Dive', Icon: Sigma },
+    { id: 'intuition' as const, label: 'Intuition', Icon: Lightbulb, on: 'bg-gold text-ink' },
+    { id: 'class' as const, label: 'Class', Icon: GraduationCap, on: 'bg-mint text-ink' },
+    { id: 'deep_dive' as const, label: 'Deep Dive', Icon: Sigma, on: 'bg-nebula text-ink' },
   ];
   return (
-    <div
-      role="group"
-      aria-label="Math level"
-      className="flex shrink-0 items-center rounded-full border border-card-line bg-ink-700 p-0.5"
-    >
-      {opts.map(({ id, label, Icon }) => {
+    <div role="group" aria-label="Math level" className="flex w-full items-center rounded-full border border-card-line bg-ink-700 p-0.5 lg:w-auto">
+      {opts.map(({ id, label, Icon, on: onClass }) => {
         const on = state.mathMode === id;
         return (
           <button
             key={id}
             aria-pressed={on}
-            aria-label={label}
             onClick={() => !on && setMathMode(id)}
-            className={`flex h-11 items-center justify-center gap-1.5 rounded-full text-xs font-semibold transition ${
-              compact ? 'w-11' : 'px-3'
-            } ${on ? (id === 'intuition' ? 'bg-gold text-ink' : 'bg-nebula text-ink') : 'text-haze hover:text-white'}`}
+            className={`flex h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 text-xs font-semibold transition xl:px-3 ${
+              on ? onClass : 'text-haze hover:text-white'
+            }`}
           >
-            <Icon className="h-4 w-4" />
-            {!compact && label}
+            <Icon className="hidden h-4 w-4 min-[380px]:block" aria-hidden />
+            {label}
           </button>
         );
       })}
@@ -124,7 +120,7 @@ export function HUD() {
                   key={href}
                   href={href}
                   aria-current={on ? 'page' : undefined}
-                  className={`flex h-11 items-center gap-2 rounded-xl px-2 text-sm font-medium lg:px-3 ${
+                  className={`flex h-11 items-center gap-2 rounded-xl px-2 text-sm font-medium xl:px-3 ${
                     on ? 'bg-white/10 text-white' : 'text-haze hover:text-white'
                   }`}
                 >
@@ -135,7 +131,7 @@ export function HUD() {
             })}
             <button
               onClick={() => setUi({ fieldKitOpen: true })}
-              className="flex h-11 items-center gap-2 rounded-xl px-2 text-sm font-medium lg:px-3 text-haze hover:text-white"
+              className="flex h-11 items-center gap-2 rounded-xl px-2 text-sm font-medium xl:px-3 text-haze hover:text-white"
             >
               <Backpack className="h-4 w-4" /> Field Kit
             </button>
@@ -144,9 +140,6 @@ export function HUD() {
             <StreakStat onOpen={() => setSheet('streak')} />
             <GemStat />
             <XpStat />
-            <div className="lg:hidden">
-              <MathDial compact />
-            </div>
             <div className="hidden lg:block">
               <MathDial />
             </div>

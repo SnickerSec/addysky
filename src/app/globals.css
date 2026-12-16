@@ -39,6 +39,17 @@ a {
   touch-action: manipulation;
 }
 
+/* Keep focused and scrolled-to elements clear of the fixed bars and the pinned simulation. */
+html {
+  scroll-padding-top: calc(var(--hud-h) + var(--safe-top) + 16px);
+  scroll-padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + 16px);
+}
+@media (max-width: 1023px) {
+  html:has(.sim-pinned) {
+    scroll-padding-top: calc(var(--hud-h) + var(--safe-top) + 42dvh + 32px);
+  }
+}
+
 /* ---------- thumb-friendly range slider (28px thumb) ---------- */
 .astra-range {
   -webkit-appearance: none;

@@ -1,4 +1,6 @@
-export type MathMode = 'intuition' | 'deep_dive';
+import { CLASS_CONTENT, type ClassContent } from './classLevel';
+
+export type MathMode = 'intuition' | 'class' | 'deep_dive';
 export type SimulatorType = 'orbital_sandbox' | 'stellar_spectra' | 'exoplanet_transit';
 
 /**
@@ -43,7 +45,8 @@ export interface InvestigationNode {
   lockedParams?: string[];
   /** Featured star on the collector card. */
   featuredStar: string;
-  content: Record<MathMode, ModeContent>;
+  /** Class-level content lives in classLevel.ts. */
+  content: Record<Exclude<MathMode, 'class'>, ModeContent>;
 }
 
 export const CASE_META: Record<1 | 2 | 3, { title: string; constellation: string; blurb: string }> = {
@@ -416,6 +419,20 @@ export const CURRICULUM: InvestigationNode[] = [
 
 export function getNode(id: string): InvestigationNode | undefined {
   return CURRICULUM.find((n) => n.id === id);
+}
+
+export function getContent(node: InvestigationNode, mode: MathMode): ModeContent {
+  return mode === 'class' ? CLASS_CONTENT[node.id] : node.content[mode];
+}
+
+/** Worked example, hints and practice; only the Class level has them. */
+export function getClassTools(node: InvestigationNode, mode: MathMode): ClassContent | null {
+  return mode === 'class' ? CLASS_CONTENT[node.id] : null;
+}
+
+export function getSetup(node: InvestigationNode, mode: MathMode): { defaults: Record<string, number>; locked: string[] } {
+  const own = mode === 'class' ? CLASS_CONTENT[node.id].setup : undefined;
+  return own ?? { defaults: node.simulatorDefaults, locked: node.lockedParams ?? [] };
 }
 
 /** Next unsolved investigation, looking forward from `afterId` first, then wrapping to the start. */
