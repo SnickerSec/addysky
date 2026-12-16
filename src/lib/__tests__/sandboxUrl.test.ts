@@ -19,11 +19,12 @@ const DEFAULTS: Record<SimulatorType, SimParams> = {
   seasons_tilt: { orbitAngle: 90, axialTilt: 23.5, latitude: 40 },
   moon_eclipses: { moonAngle: 90, nodeTilt: 3.5 },
   habitable_tides: { starLuminosity: 1, planetDistance: 1, albedo: 0.3, moonDistance: 6 },
+  telescope_optics: { aperture: 2.4, wavelength: 550, separation: 0.12, seeing: 0 },
 };
 
 describe('sandboxUrl', () => {
-  it('recognizes all 9 simulator types and rejects invalid strings', () => {
-    expect(SIMULATOR_TYPES).toHaveLength(9);
+  it('recognizes all 10 simulator types and rejects invalid strings', () => {
+    expect(SIMULATOR_TYPES).toHaveLength(10);
     for (const sim of SIMULATOR_TYPES) {
       expect(isSimulatorType(sim)).toBe(true);
     }

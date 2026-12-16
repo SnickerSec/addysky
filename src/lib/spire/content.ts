@@ -460,6 +460,19 @@ export const CARDS: Record<string, CardDef> = {
     base: { block: 10, energy: 1, draw: 1, heal: 4 },
     upgraded: { block: 14, energy: 1, draw: 2, heal: 6 },
   },
+  airy_focus: {
+    id: 'airy_focus',
+    name: 'Airy Focus',
+    type: 'attack',
+    rarity: 'rare',
+    target: 'enemy',
+    cost: 1,
+    unlockedByCase: 8,
+    icon: 'spark',
+    flavor: 'Diffraction-limited precision locks onto a star’s core — splitting defenses and drawing clean telemetry.',
+    base: { damage: 11, applyVulnerable: 2, draw: 2 },
+    upgraded: { damage: 15, applyVulnerable: 3, draw: 2 },
+  },
 };
 
 export const STARTER_DECK_IDS: string[] = [
@@ -673,6 +686,31 @@ export const EXPEDITION_LOADOUTS: Record<LoadoutId, LoadoutDef> = {
     unlockedCardId: 'goldilocks_surge',
     accent: 'mint',
   },
+  optics: {
+    id: 'optics',
+    name: 'Deep-Field Observer',
+    title: 'Case 8 · Telescopes & Starlight Optics',
+    caseNumber: 8,
+    requiredNodes: ['8.1', '8.2'],
+    summary: 'Open every encounter with +2 Radiance from Spectrometer Prism and razor-sharp multi-hit bursts.',
+    maxHp: 74,
+    starterRelicId: 'spectrometer_prism',
+    deckIds: [
+      'solar_flare',
+      'solar_flare',
+      'solar_flare',
+      'magnetosphere',
+      'magnetosphere',
+      'magnetosphere',
+      'magnetosphere',
+      'pulsar_beam',
+      'dark_matter_lens',
+      'planck_spike',
+    ],
+    signatureCardId: 'dark_matter_lens',
+    unlockedCardId: 'airy_focus',
+    accent: 'nebula',
+  },
 };
 
 export const LOADOUT_LIST: LoadoutDef[] = [
@@ -684,6 +722,7 @@ export const LOADOUT_LIST: LoadoutDef[] = [
   EXPEDITION_LOADOUTS.redshift,
   EXPEDITION_LOADOUTS.eclipse,
   EXPEDITION_LOADOUTS.tidal,
+  EXPEDITION_LOADOUTS.optics,
 ];
 
 export const MAX_ASCENSION = 5;

@@ -776,4 +776,108 @@ export const CLASS_CONTENT: Record<string, ClassContent> = {
       },
     ],
   },
+  '8.1': {
+    briefing:
+      'A telescope’s light-gathering power depends on the area of its primary mirror or lens: A = π(D/2)². Comparing two telescopes simplifies to the ratio of their diameters squared: (D₁ / D₂)².',
+    missionGoal: 'Compare the light-gathering power of the 2.4 m Hubble Space Telescope against a 0.20 m (8-inch) backyard telescope.',
+    formulaReveal:
+      'Light-gathering ratio = (D₁ / D₂)²\n\nHubble (2.4 m) vs 0.20 m backyard scope:\n(2.4 / 0.20)² = 12² = 144× more starlight!',
+    setup: { defaults: { aperture: 0.2, wavelength: 550, separation: 0.5, seeing: 0 }, locked: ['wavelength', 'separation', 'seeing'] },
+    question: {
+      prompt: 'How many times more light does the 2.4 m Hubble Space Telescope gather than a 0.20 m backyard telescope?',
+      numericTarget: { unit: '×', expectedValue: 144, tolerancePercent: 2 },
+      consequenceFeedback: {
+        too_low: '12 is the diameter ratio (2.4 ÷ 0.20) — square it because collecting area goes as D²!',
+        too_high: 'Divide 2.4 by 0.20 to get 12, then compute 12² = 144.',
+        correct: '144× more starlight! That lets Hubble capture in 1 minute what an 8-inch telescope would need over 2.4 hours to collect.',
+      },
+    },
+    example: {
+      problem: 'How many times more light does a 10 m Keck mirror gather than a 2 m observatory mirror?',
+      steps: ['Find the diameter ratio: 10 / 2 = 5.', 'Square the ratio: 5² = 25.'],
+      answer: '25 times as much light.',
+    },
+    hints: [
+      'Use the area ratio formula: (D_Hubble / D_backyard)².',
+      'First divide the diameters: 2.4 ÷ 0.20 = 12.',
+      'Square 12: 12 × 12.',
+    ],
+    practice: [
+      {
+        prompt: 'A dark-adapted human pupil is 0.007 m (7 mm) wide. Roughly how many times more light does a 0.07 m (70 mm) telescope collect?',
+        numeric: { value: 100, unit: '×', tolerancePercent: 2 },
+        solution: '(0.07 / 0.007)² = 10² = 100× more light than the naked eye.',
+      },
+      {
+        prompt: 'What is the circular collecting area (in m²) of a 2.0 m telescope mirror using A = π(D/2)²?',
+        numeric: { value: 3.14, unit: 'm²', tolerancePercent: 3 },
+        solution: 'Radius r = 1.0 m, so A = π × 1² ≈ 3.14 m².',
+      },
+      {
+        prompt: 'Why are the largest modern telescopes (like Keck, VLT, and JWST) built with curved mirrors (reflectors) rather than glass lenses (refractors)?',
+        choices: {
+          options: [
+            'Mirrors can be supported from behind, avoid color fringes (chromatic aberration), and can be tiled in lightweight segments',
+            'Glass lenses cannot focus visible light',
+            'Mirrors weigh more than solid lenses',
+            'Lenses only work in radio astronomy',
+          ],
+          correct: 0,
+        },
+        solution: 'Giant lenses sag under their own weight since they can only be held at the rim, absorb UV/IR light, and split colors.',
+      },
+    ],
+  },
+  '8.2': {
+    briefing:
+      'Even a flawless mirror in space blurs point-like stars into tiny Airy diffraction disks. By the Rayleigh criterion, the finest angular detail a circular aperture D can resolve at wavelength λ is θ = 1.22 × (λ / D) × 206,265 arcseconds.',
+    missionGoal: 'Calculate the Hubble Space Telescope’s diffraction-limited resolution (in arcseconds) at visible green light (λ = 550 nm, D = 2.4 m).',
+    formulaReveal:
+      'θ = 1.22 × (λ / D) × 206,265"\n\nλ = 550 × 10⁻⁹ m, D = 2.4 m:\nθ = 1.22 × (550×10⁻⁹ / 2.4) × 206,265" ≈ 0.058"',
+    setup: { defaults: { aperture: 2.4, wavelength: 550, separation: 0.12, seeing: 0 }, locked: ['separation'] },
+    question: {
+      prompt: 'What is Hubble’s diffraction limit (in arcseconds) for D = 2.4 m at λ = 550 nm?',
+      numericTarget: { unit: '"', expectedValue: 0.0577, tolerancePercent: 4 },
+      consequenceFeedback: {
+        too_low: 'Check your powers of 10: 550 nm = 5.5 × 10⁻⁷ m. Multiply 1.22 × (5.5×10⁻⁷ / 2.4) × 206,265.',
+        too_high: 'Make sure λ is converted from nanometers to meters (× 10⁻⁹). The result is about 0.058 arcseconds.',
+        correct: '0.058 arcseconds! That is sharp enough to spot a pair of fireflies in Tokyo from New York — as long as you orbit above Earth’s turbulent air.',
+      },
+    },
+    example: {
+      problem: 'Find the diffraction limit of a 0.10 m (10 cm) backyard telescope at λ = 550 nm.',
+      steps: ['Convert wavelength: 550 nm = 5.5 × 10⁻⁷ m.', 'Compute θ = 1.22 × (5.5×10⁻⁷ / 0.10) × 206,265".'],
+      answer: 'About 1.38 arcseconds.',
+    },
+    hints: [
+      'Convert 550 nm into meters: 550 × 10⁻⁹ m = 5.5 × 10⁻⁷ m.',
+      'Divide λ by D = 2.4 m, then multiply by 1.22 to get radians (≈ 2.80 × 10⁻⁷ rad).',
+      'Multiply radians by 206,265 to convert to arcseconds.',
+    ],
+    practice: [
+      {
+        prompt: 'What is the diffraction limit (in arcseconds) of a 1.0 m mirror at λ = 500 nm?',
+        numeric: { value: 0.126, unit: '"', tolerancePercent: 4 },
+        solution: 'θ = 1.22 × (500×10⁻⁹ / 1.0) × 206,265" ≈ 0.126".',
+      },
+      {
+        prompt: 'If you triple a telescope’s mirror diameter at the same wavelength, its diffraction angle θ becomes what fraction of the original?',
+        choices: { options: ['1/3 (3× sharper)', '1/9 (9× sharper)', '3× larger (blurrier)', 'Unchanged'], correct: 0 },
+        solution: 'Since θ ∝ 1 / D, tripling aperture shrinks θ to 1/3 — three times finer angular resolution.',
+      },
+      {
+        prompt: 'Radio telescopes observe wavelengths ~100,000× longer than visible light. How do radio astronomers achieve sharp resolution despite huge λ?',
+        choices: {
+          options: [
+            'They link widely separated dishes across Earth as an interferometer (creating a giant effective diameter D)',
+            'They chill the radio waves to shrink λ',
+            'Radio waves do not diffract',
+            'They observe only from underwater',
+          ],
+          correct: 0,
+        },
+        solution: 'Interferometers like the VLA and Event Horizon Telescope combine dishes separated by kilometers — or Earth’s whole diameter — to make D enormous!',
+      },
+    ],
+  },
 };
