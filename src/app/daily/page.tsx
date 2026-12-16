@@ -20,6 +20,40 @@ import { play } from '@/lib/audio';
 
 type Result = { id: string; nodeId: string; correct: boolean };
 type Tab = 'sky' | 'observatory';
+type SavedDailyResult = { date: string; marks: boolean[]; seconds: number };
+
+const DAILY_RESULT_KEY = 'addysky.dailyResult.v1';
+
+function loadSavedDailyResult(today: string): SavedDailyResult | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(DAILY_RESULT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SavedDailyResult>;
+    if (
+      parsed.date === today &&
+      Array.isArray(parsed.marks) &&
+      parsed.marks.length > 0 &&
+      parsed.marks.every((m) => typeof m === 'boolean') &&
+      typeof parsed.seconds === 'number' &&
+      Number.isFinite(parsed.seconds)
+    ) {
+      return { date: parsed.date, marks: parsed.marks, seconds: Math.max(0, Math.floor(parsed.seconds)) };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function saveDailyResult(entry: SavedDailyResult): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(DAILY_RESULT_KEY, JSON.stringify(entry));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export default function DailySkyPage() {
   const { state, finishDailySky } = useStore();
@@ -27,6 +61,7 @@ export default function DailySkyPage() {
   const now = useNow(1000);
   const [tab, setTab] = useState<Tab>('sky');
   const [spireCareer, setSpireCareer] = useState<SpireCareer>({ runsPlayed: 0, wins: 0, bestFloor: 0 });
+  const [savedResult, setSavedResult] = useState<SavedDailyResult | null>(null);
   // Freeze today's set at mount so answering doesn't reshuffle it.
   const [questions] = useState(() => dailySkyQuestions(today, state.missedConcepts, state.completedNodeIds));
   const [phase, setPhase] = useState<'intro' | 'quiz' | 'done'>('intro');
@@ -38,11 +73,14 @@ export default function DailySkyPage() {
   const [finalSeconds, setFinalSeconds] = useState(0);
 
   useEffect(() => {
-    const sync = () => setSpireCareer(loadSpireCareer());
+    const sync = () => {
+      setSpireCareer(loadSpireCareer());
+      setSavedResult(loadSavedDailyResult(today));
+    };
     sync();
     window.addEventListener(SPIRE_SYNC_EVENT, sync);
     return () => window.removeEventListener(SPIRE_SYNC_EVENT, sync);
-  }, []);
+  }, [today]);
 
   const alreadyDone = state.dailySkyDate === today && phase !== 'done';
   const correctCount = results.filter((r) => r.correct).length;
@@ -214,6 +252,28 @@ export default function DailySkyPage() {
                   <Award className="h-4 w-4" /> View Observatory ({observatory.earnedBadgeCount}/{observatory.badges.length} badges)
                 </button>
               </div>
+              {savedResult && (
+                <div className="mx-auto mt-4 max-w-sm space-y-2.5 border-t border-card-line pt-4">
+                  <p className="text-xs text-haze">
+                    Today’s score:{' '}
+                    <b className="text-white">
+                      {savedResult.marks.filter(Boolean).length}/{savedResult.marks.length}
+                    </b>{' '}
+                    in {formatElapsed(savedResult.seconds)}
+                  </p>
+                  <ShareButton
+                    card={dailySkyCard({
+                      dateKey: today,
+                      dateLabel,
+                      marks: savedResult.marks,
+                      seconds: savedResult.seconds,
+                      streak: state.streakCount,
+                      moonName: moon.name,
+                    })}
+                    className="w-full"
+                  />
+                </div>
+              )}
             </section>
           ) : (
             <section>
@@ -292,10 +352,14 @@ export default function DailySkyPage() {
                         }
                         const missed = results.filter((r) => !r.correct).map((r) => r.nodeId);
                         const cleared = results.filter((r) => r.correct).map((r) => r.nodeId);
+                        const totalSec = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
                         setReward(finishDailySky(correctCount, missed, cleared));
+                        const entry: SavedDailyResult = { date: today, marks: results.map((r) => r.correct), seconds: totalSec };
+                        saveDailyResult(entry);
+                        setSavedResult(entry);
                         play('chime');
                         setBurst((b) => b + 1);
-                        setFinalSeconds(Math.floor((Date.now() - startedAt) / 1000));
+                        setFinalSeconds(totalSec);
                         setPhase('done');
                       }}
                     />

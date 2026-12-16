@@ -83,7 +83,7 @@ const ACCENT_TEXT = {
 } as const;
 
 export default function SpirePage() {
-  const { state, awardSpireReward, recordSpireCardPlayed } = useStore();
+  const { state, awardSpireReward, recordSpireCardPlayed, toggleSound } = useStore();
   const [run, setRun] = useState<SpireRun | null>(null);
   const [career, setCareer] = useState<SpireCareer>({ runsPlayed: 0, wins: 0, bestFloor: 0 });
   const [selectedLoadout, setSelectedLoadout] = useState<LoadoutId>('standard');
@@ -111,11 +111,15 @@ export default function SpirePage() {
       setCareer(loadSpireCareer());
     };
     sync();
-    setMusicOn(spireMusic.isMusicEnabled());
+    setMusicOn(spireMusic.isMusicEnabled() && spireMusic.getMusicVolume() > 0);
     setLoaded(true);
     spireMusic.setActive(true);
+    const unsubMusic = spireMusic.subscribe(() => {
+      setMusicOn(spireMusic.isMusicEnabled() && spireMusic.getMusicVolume() > 0);
+    });
     window.addEventListener(SPIRE_SYNC_EVENT, sync);
     return () => {
+      unsubMusic();
       window.removeEventListener(SPIRE_SYNC_EVENT, sync);
       spireMusic.setActive(false);
     };
@@ -140,8 +144,21 @@ export default function SpirePage() {
     spireMusic.setMood(musicMood);
   }, [musicMood]);
 
+  const musicAudible = musicOn && state.soundEnabled;
+
   const toggleMusic = () => {
     unlockAudio();
+    if (!state.soundEnabled) {
+      toggleSound();
+      if (spireMusic.getMusicVolume() <= 0) spireMusic.setMusicVolume(0.75);
+      setMusicOn(true);
+      spireMusic.setMusicEnabled(true);
+      play('toggle');
+      return;
+    }
+    if (!musicOn && spireMusic.getMusicVolume() <= 0) {
+      spireMusic.setMusicVolume(0.75);
+    }
     const next = !musicOn;
     setMusicOn(next);
     spireMusic.setMusicEnabled(next);
@@ -226,7 +243,22 @@ export default function SpirePage() {
     const solvedSet = new Set(state.completedNodeIds);
     return (
       <div className="mx-auto max-w-3xl px-4 pb-8 pt-6">
-        <section className="animate-rise rounded-3xl border border-gold/35 bg-gradient-to-b from-[#171B36] via-card to-ink-700 p-6 text-center">
+        <section className="relative animate-rise rounded-3xl border border-gold/35 bg-gradient-to-b from-[#171B36] via-card to-ink-700 p-6 text-center">
+          <button
+            type="button"
+            onClick={toggleMusic}
+            aria-pressed={musicAudible}
+            aria-label={musicAudible ? 'Pause Starspire music' : 'Play Starspire music'}
+            title={musicAudible ? 'Music On' : state.soundEnabled ? 'Music Off' : 'Sound Muted — tap to enable music'}
+            className={`absolute right-4 top-4 inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition ${
+              musicAudible
+                ? 'border-gold/40 bg-gold/10 text-gold-soft hover:bg-gold/15'
+                : 'border-card-line bg-ink-700/80 text-haze hover:text-white'
+            }`}
+          >
+            <Music className={`h-3.5 w-3.5 ${musicAudible ? '' : 'opacity-45'}`} />
+            <span>{musicAudible ? 'Music' : 'Muted'}</span>
+          </button>
           <span className="spire-float mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-gold to-nebula text-ink shadow-[0_0_32px_rgba(251,191,36,0.35)]">
             <Swords className="h-8 w-8" />
           </span>
@@ -533,17 +565,17 @@ export default function SpirePage() {
           <button
             type="button"
             onClick={toggleMusic}
-            aria-pressed={musicOn}
-            aria-label={musicOn ? 'Pause Starspire music' : 'Play Starspire music'}
-            title={musicOn ? 'Music On' : 'Music Off'}
+            aria-pressed={musicAudible}
+            aria-label={musicAudible ? 'Pause Starspire music' : 'Play Starspire music'}
+            title={musicAudible ? 'Music On' : state.soundEnabled ? 'Music Off' : 'Sound Muted — tap to enable music'}
             className={`flex min-h-9 max-md:min-h-10 items-center gap-1 rounded-xl border px-2 text-xs font-semibold transition ${
-              musicOn && state.soundEnabled
+              musicAudible
                 ? 'border-gold/35 bg-gold/10 text-gold-soft hover:bg-gold/15'
                 : 'border-card-line bg-ink-700 text-haze hover:text-white'
             }`}
           >
-            <Music className={`h-3.5 w-3.5 ${musicOn && state.soundEnabled ? '' : 'opacity-45'}`} />
-            <span className="hidden lg:inline">{musicOn ? 'Music' : 'Muted'}</span>
+            <Music className={`h-3.5 w-3.5 ${musicAudible ? '' : 'opacity-45'}`} />
+            <span className="hidden lg:inline">{musicAudible ? 'Music' : 'Muted'}</span>
           </button>
           <button
             type="button"

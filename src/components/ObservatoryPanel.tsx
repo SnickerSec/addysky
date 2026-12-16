@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { Award, Check, ChevronRight, Crown, Flame, Gem, Lock, Sparkles, Swords } from 'lucide-react';
+import { ProfileIcon } from './ProfileCard';
 import type { ObservatorySummary } from '@/lib/observatory';
 import type { RetentionState } from '@/lib/retentionStore';
 
@@ -26,7 +27,13 @@ export function ObservatoryPanel({
       {/* ---------- Astronomer Rank & Core Stats ---------- */}
       <section className="rounded-3xl border border-gold/30 bg-gradient-to-b from-[#171C36] via-card to-ink-700 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
+          <div className="min-w-0">
+            {state.profile && (
+              <p className="mb-3 flex items-center gap-2.5 font-display text-lg text-white">
+                <ProfileIcon id={state.profile.icon} className="h-9 w-9" />
+                <span className="min-w-0 break-words">{state.profile.nickname}</span>
+              </p>
+            )}
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">Observatory Log</p>
             <h2 className="mt-1 font-display text-3xl text-white">{summary.rank.title}</h2>
             <p className="mt-1 text-xs text-haze">
