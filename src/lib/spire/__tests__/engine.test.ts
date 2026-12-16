@@ -345,6 +345,41 @@ describe('Starspire roguelike deckbuilder engine', () => {
     expect(run.combat!.exhaustPile.some((c) => c.uid === 'gld-1')).toBe(true);
   });
 
+  it('unlocks Case 8 Deep-Field Observer loadout and Airy Focus rare attack', () => {
+    const unlocked = getAtlasSpireUnlocks(['8.1', '8.2'], {
+      '8.1': ['intuition', 'class'],
+      '8.2': ['class', 'deep_dive'],
+    });
+    expect(unlocked.unlockedLoadoutIds).toContain('optics');
+    expect(unlocked.masteredLoadoutIds).toContain('optics');
+    expect(unlocked.unlockedCardIds).toContain('airy_focus');
+
+    let run = createNewRun(108, {
+      loadoutId: 'optics',
+      unlockedCardIds: unlocked.unlockedCardIds,
+      mastered: true,
+    });
+    expect(run.maxHp).toBe(74);
+    expect(run.relicIds).toEqual(['spectrometer_prism']);
+    expect(run.deck.some((c) => c.defId === 'dark_matter_lens' && c.upgraded)).toBe(true);
+
+    run = enterNode(run, availableNodeIds(run)[0]);
+    expect(run.combat!.statuses.strength).toBe(2); // Spectrometer Prism +2 Radiance
+    const target = run.combat!.enemies[0];
+    const startHp = target.hp;
+    run = {
+      ...run,
+      combat: {
+        ...run.combat!,
+        hand: [{ uid: 'air-1', defId: 'airy_focus', upgraded: false }],
+      },
+    };
+    run = playCard(run, 'air-1', target.uid);
+    expect(run.combat!.enemies[0].hp).toBe(startHp - 13); // 11 base + 2 Radiance
+    expect(run.combat!.enemies[0].statuses.vulnerable).toBe(2);
+    expect(run.combat!.hand.length).toBe(2);
+  });
+
   it('generates deterministic Daily Seeded Runs and applies Ascension 1–5 scaling and progression', () => {
     const d1 = dailyChallengeForDate('2026-12-16');
     const d2 = dailyChallengeForDate('2026-12-16');

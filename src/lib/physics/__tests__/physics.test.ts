@@ -56,6 +56,14 @@ import {
   stellarFluxEarth,
   surfaceTempK,
 } from '../habitableTides';
+import {
+  collectingAreaM2,
+  effectiveResolutionArcsec,
+  isBinaryResolved,
+  lightGatheringRatio,
+  limitingMagnitude,
+  rayleighLimitArcsec,
+} from '../optics';
 
 describe('orbital mechanics physics', () => {
   it('computes Earth circular and escape velocities at 1 AU around 1 M☉', () => {
@@ -247,5 +255,29 @@ describe('habitable zones, albedo energy balance, tides, and Roche limit', () =>
     expect(roche).toBeCloseTo(2.884, 2);
     expect(isInsideRocheLimit(2.5)).toBe(true);
     expect(isInsideRocheLimit(4.0)).toBe(false);
+  });
+});
+
+describe('telescope optics: aperture area, Rayleigh diffraction, and seeing', () => {
+  it('scales light-gathering power with D² and computes limiting magnitude', () => {
+    expect(lightGatheringRatio(2.4, 0.2)).toBeCloseTo(144, 5); // Hubble vs 20 cm backyard scope
+    expect(lightGatheringRatio(6.5, 2.4)).toBeCloseTo(7.335, 2); // JWST vs Hubble
+    expect(collectingAreaM2(2)).toBeCloseTo(Math.PI, 5);
+    expect(limitingMagnitude(0.007)).toBeCloseTo(6.0, 5);
+    expect(limitingMagnitude(0.7)).toBeCloseTo(16.0, 4); // 100× aperture = 10,000× light = +10 mag
+  });
+
+  it('computes Rayleigh diffraction limit and atmospheric seeing blur', () => {
+    // Hubble (2.4 m) at 550 nm ≈ 0.0577 arcsec
+    expect(rayleighLimitArcsec(550, 2.4)).toBeCloseTo(0.0577, 3);
+    // 0.10 m (10 cm) scope at 550 nm ≈ 1.384 arcsec
+    expect(rayleighLimitArcsec(550, 0.1)).toBeCloseTo(1.384, 2);
+    // JWST (6.5 m) at 2000 nm ≈ 0.0774 arcsec
+    expect(rayleighLimitArcsec(2000, 6.5)).toBeCloseTo(0.0774, 3);
+
+    // Space (seeing = 0) resolves 0.10" binary with Hubble, ground seeing (1.0") blurs it
+    expect(effectiveResolutionArcsec(550, 2.4, 0)).toBeCloseTo(0.0577, 3);
+    expect(isBinaryResolved(0.1, 550, 2.4, 0)).toBe(true);
+    expect(isBinaryResolved(0.1, 550, 2.4, 1.0)).toBe(false);
   });
 });
