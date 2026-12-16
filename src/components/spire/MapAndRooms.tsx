@@ -18,7 +18,7 @@ import {
   Trash2,
   Wrench,
 } from 'lucide-react';
-import { CARDS, COSMIC_EVENTS, RELICS } from '@/lib/spire/content';
+import { CARDS, COSMIC_EVENTS, DAILY_MODIFIERS, EXPEDITION_LOADOUTS, RELICS } from '@/lib/spire/content';
 import { TOTAL_FLOORS, availableNodeIds } from '@/lib/spire/engine';
 import type { CardInstance, MapNode, NodeKind, SpireRun } from '@/lib/spire/types';
 import { SpireCard } from './SpireCard';
@@ -560,6 +560,9 @@ export function EventView({
 
 export function RunEndView({ run, onNewRun }: { run: SpireRun; onNewRun: () => void }) {
   const won = run.phase === 'victory';
+  const loadoutName = EXPEDITION_LOADOUTS[run.loadoutId ?? 'standard'].name;
+  const modName = run.dailyModifier ? DAILY_MODIFIERS[run.dailyModifier]?.name : null;
+  const asc = run.ascension && run.ascension > 0 ? run.ascension : 0;
   return (
     <section
       className={`mx-auto max-w-xl animate-rise rounded-3xl border p-6 text-center ${
@@ -579,6 +582,21 @@ export function RunEndView({ run, onNewRun }: { run: SpireRun; onNewRun: () => v
       <h2 className="mt-1 font-display text-3xl text-white max-md:text-2xl">
         {won ? 'You tamed the Cosmic Boss' : `Reached Floor ${run.floor} of ${TOTAL_FLOORS}`}
       </h2>
+      <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5 text-xs">
+        <span className="rounded-full border border-card-line bg-ink-700/80 px-2.5 py-0.5 font-semibold text-slate-200">
+          {loadoutName}
+        </span>
+        {run.dailyDate && (
+          <span className="rounded-full bg-nebula/20 px-2.5 py-0.5 font-semibold text-nebula-soft">
+            Daily · {modName ?? run.dailyDate}
+          </span>
+        )}
+        {asc > 0 && (
+          <span className="rounded-full bg-coral/20 px-2.5 py-0.5 font-mono font-bold text-coral-soft">
+            Ascension {asc}
+          </span>
+        )}
+      </div>
       <p className="mt-2 text-sm text-slate-300">
         {won
           ? 'Your deck harnessed gravity, starlight, and fusion to conquer the entire sector.'

@@ -193,7 +193,7 @@ export function SpireCard({
           ? 'spire-card-selected z-30 ring-2 ring-gold shadow-[0_14px_34px_rgba(251,191,36,0.38)]'
           : interactive
             ? `spire-card-interactive cursor-grab hover:z-20 focus-visible:z-20 active:cursor-grabbing ${style.hoverBorder} ${style.hoverGlow}`
-            : motionState === 'idle'
+            : !playable && motionState === 'idle'
               ? 'opacity-55 saturate-75'
               : ''
       }`}
