@@ -2,6 +2,7 @@
 
 import { ArrowRight, Award, Flame, Gem, Map, PencilLine, Sparkles, Zap } from 'lucide-react';
 import { BottomSheet } from './BottomSheet';
+import { InstallCard } from './InstallCard';
 import { QuestList } from './QuestList';
 import { RollingNumber } from './RollingNumber';
 import { formatCountdown, useNow, useStore } from './StoreProvider';
@@ -20,7 +21,7 @@ interface Props {
 }
 
 export function CompletionSheet({ open, node, summary, onClose, onPractice, onNext }: Props) {
-  const { state, claimQuest } = useStore();
+  const { state, claimQuest, setUi } = useStore();
   const now = useNow(1000);
   const next = nextInvestigation(state.completedNodeIds, node.id);
   const nextTitle = next && (topicForNode(next.id)?.title ?? next.title);
@@ -115,6 +116,13 @@ export function CompletionSheet({ open, node, summary, onClose, onPractice, onNe
           <Map className="h-4 w-4" /> Back to Sky Atlas
         </button>
       </div>
+
+      <InstallCard
+        onOpenFieldKit={() => {
+          onClose();
+          setUi({ fieldKitOpen: true });
+        }}
+      />
     </BottomSheet>
   );
 }

@@ -6,6 +6,7 @@ import { BottomNav } from './BottomNav';
 import { FieldKit } from './FieldKit';
 import { StreakRepairSheet } from './RecoverySheets';
 import { Notices } from './Notices';
+import '@/lib/installPrompt'; // Starts listening for Chrome's install event on every page.
 
 export function AppShell({ children }: { children: React.ReactNode }) {
 
