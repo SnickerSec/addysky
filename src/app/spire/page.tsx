@@ -2,12 +2,28 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Check, Crown, Flag, Heart, Layers, Lock, Play, RotateCcw, Sparkles, Swords } from 'lucide-react';
+import {
+  ArrowRight,
+  BookOpen,
+  Calendar,
+  Check,
+  Crown,
+  Flag,
+  Flame,
+  Heart,
+  Layers,
+  Lock,
+  Play,
+  RotateCcw,
+  Sparkles,
+  Swords,
+} from 'lucide-react';
 import { useStore } from '@/components/StoreProvider';
 import { Celebration } from '@/components/Celebration';
 import { BottomSheet } from '@/components/BottomSheet';
 import { RollingNumber } from '@/components/RollingNumber';
 import { CombatView } from '@/components/spire/CombatView';
+import { CodexSheet } from '@/components/spire/CodexSheet';
 import {
   DeckViewerSheet,
   EventView,
@@ -17,13 +33,15 @@ import {
   ShopView,
   StarMapView,
 } from '@/components/spire/MapAndRooms';
-import { CARDS, EXPEDITION_LOADOUTS, LOADOUT_LIST, RELICS } from '@/lib/spire/content';
+import { ASCENSION_TIERS, CARDS, DAILY_MODIFIERS, EXPEDITION_LOADOUTS, LOADOUT_LIST, RELICS } from '@/lib/spire/content';
 import {
   SPIRE_SYNC_EVENT,
   TOTAL_FLOORS,
   claimRewardRelic,
   claimRewardStardust,
+  createDailyRun,
   createNewRun,
+  dailyChallengeForDate,
   endTurn,
   enterNode,
   getAtlasSpireUnlocks,
@@ -44,6 +62,7 @@ import {
   shopBuyRelic,
   shopRemoveCard,
 } from '@/lib/spire/engine';
+import { dateKey } from '@/lib/retentionStore';
 import type { CardInstance, LoadoutId, SpireCareer, SpireRun } from '@/lib/spire/types';
 import { haptic, play } from '@/lib/audio';
 
@@ -66,11 +85,17 @@ export default function SpirePage() {
   const [run, setRun] = useState<SpireRun | null>(null);
   const [career, setCareer] = useState<SpireCareer>({ runsPlayed: 0, wins: 0, bestFloor: 0 });
   const [selectedLoadout, setSelectedLoadout] = useState<LoadoutId>('standard');
+  const [selectedAscension, setSelectedAscension] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [pileView, setPileView] = useState<{ title: string; cards: CardInstance[] } | null>(null);
   const [relicSheetOpen, setRelicSheetOpen] = useState(false);
+  const [codexOpen, setCodexOpen] = useState(false);
   const [confirmAbandon, setConfirmAbandon] = useState(false);
   const [burst, setBurst] = useState(0);
+
+  const today = dateKey();
+  const dailyChallenge = useMemo(() => dailyChallengeForDate(today), [today]);
+  const maxAscUnlocked = career.maxAscensionUnlocked ?? 0;
 
   const unlocks = useMemo(
     () => getAtlasSpireUnlocks(state.completedNodeIds, state.completedModes),
@@ -93,6 +118,10 @@ export default function SpirePage() {
       setSelectedLoadout('standard');
     }
   }, [unlocks.unlockedLoadoutIds, selectedLoadout]);
+
+  useEffect(() => {
+    if (selectedAscension > maxAscUnlocked) setSelectedAscension(maxAscUnlocked);
+  }, [selectedAscension, maxAscUnlocked]);
 
   // On phones each new room starts at the top; the map scrolls itself to the current floor.
   const phase = run?.phase;
@@ -124,14 +153,18 @@ export default function SpirePage() {
         haptic(50);
       }
       setCareer((c) => recordCareerProgress(c, next, true));
-    } else if (next.floor > career.bestFloor) {
+    } else if (
+      next.floor > career.bestFloor ||
+      (prev && (next.deck.length !== prev.deck.length || next.relicIds.length !== prev.relicIds.length))
+    ) {
       setCareer((c) => recordCareerProgress(c, next, false));
     }
   };
 
-  const launchNewRun = (overrideLoadout?: LoadoutId) => {
+  const launchNewRun = (overrideLoadout?: LoadoutId, overrideAscension?: number) => {
     const requested = overrideLoadout ?? selectedLoadout;
     const loadoutId: LoadoutId = unlocks.unlockedLoadoutIds.includes(requested) ? requested : 'standard';
+    const asc = Math.min(maxAscUnlocked, Math.max(0, overrideAscension ?? selectedAscension));
     play('whoosh');
     setConfirmAbandon(false);
     commitRun(
@@ -139,12 +172,22 @@ export default function SpirePage() {
         loadoutId,
         unlockedCardIds: unlocks.unlockedCardIds,
         mastered: unlocks.masteredLoadoutIds.includes(loadoutId),
+        ascension: asc,
       }),
     );
   };
 
+  const launchDailyRun = () => {
+    play('whoosh');
+    setConfirmAbandon(false);
+    commitRun(createDailyRun(today, unlocks.unlockedCardIds));
+  };
+
   if (!loaded || !run) {
     const activeLoadout = EXPEDITION_LOADOUTS[selectedLoadout];
+    const dailyLoadout = EXPEDITION_LOADOUTS[dailyChallenge.loadoutId];
+    const dailyWonToday = career.lastDailyCompletedDate === today;
+    const activeAscTier = ASCENSION_TIERS[selectedAscension] ?? ASCENSION_TIERS[0];
     const solvedSet = new Set(state.completedNodeIds);
     return (
       <div className="mx-auto max-w-3xl px-4 pb-8 pt-6">
@@ -159,7 +202,7 @@ export default function SpirePage() {
             read enemy intents, collect relics, and forge unstoppable synergies.
           </p>
 
-          <div className="mt-5 grid grid-cols-3 gap-2.5 text-center">
+          <div className="mt-5 grid grid-cols-3 gap-2.5 text-center sm:grid-cols-4">
             <div className="rounded-2xl border border-card-line bg-ink-700/80 p-3">
               <p className="font-display text-2xl text-white">{career.runsPlayed}</p>
               <p className="text-[11px] uppercase text-haze">Runs</p>
@@ -171,6 +214,51 @@ export default function SpirePage() {
             <div className="rounded-2xl border border-card-line bg-ink-700/80 p-3">
               <p className="font-display text-2xl text-nebula-soft">F{career.bestFloor}</p>
               <p className="text-[11px] uppercase text-haze">Best Floor</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                play('tap');
+                setCodexOpen(true);
+              }}
+              className="col-span-3 flex flex-col items-center justify-center rounded-2xl border border-nebula/40 bg-nebula/10 p-3 transition hover:border-nebula/70 hover:bg-nebula/15 sm:col-span-1"
+            >
+              <BookOpen className="h-6 w-6 text-nebula-soft" />
+              <p className="mt-1 text-[11px] font-bold uppercase text-nebula-soft">Codex</p>
+            </button>
+          </div>
+
+          {/* ---------- Daily Seeded Climb ---------- */}
+          <div className="mt-5 rounded-2xl border border-nebula/45 bg-gradient-to-r from-nebula/15 via-card to-ink-700 p-4 text-left">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-nebula-soft">
+                  <Calendar className="h-3.5 w-3.5" /> Daily Seeded Climb · {today}
+                </p>
+                <p className="mt-1 font-display text-lg text-white">
+                  {dailyLoadout.name} · <span className="text-gold-soft">{dailyChallenge.modifier.name}</span>
+                </p>
+                <p className="mt-0.5 text-xs leading-relaxed text-slate-300">
+                  {dailyChallenge.modifier.description} Anyone can try today’s featured deck — same seed for everyone.
+                </p>
+              </div>
+              {dailyWonToday && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-mint/15 px-2.5 py-1 text-xs font-bold text-mint-soft">
+                  <Check className="h-3.5 w-3.5" /> Cleared today
+                </span>
+              )}
+            </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-[11px] text-haze">
+                Seed #{dailyChallenge.seed.toString(16).toUpperCase().slice(0, 6)} · Daily wins: {career.dailyWins ?? 0}
+              </span>
+              <button
+                type="button"
+                onClick={launchDailyRun}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-nebula px-4 text-xs font-bold text-ink transition hover:brightness-110 active:scale-[0.98]"
+              >
+                <Play className="h-3.5 w-3.5 fill-current" /> {dailyWonToday ? 'Replay Daily Climb' : 'Play Daily Climb'}
+              </button>
             </div>
           </div>
 
@@ -299,19 +387,46 @@ export default function SpirePage() {
             </div>
           </div>
 
-          <div className="mt-5 grid gap-2 text-left text-xs text-slate-300 sm:grid-cols-3">
-            <div className="rounded-2xl border border-card-line bg-black/25 p-3">
-              <p className="font-semibold text-coral-soft">Read Enemy Intents</p>
-              <p className="mt-0.5 text-haze">See incoming attacks &amp; buffs ahead of time and raise Magnetosphere Block.</p>
+          {/* ---------- Ascension Difficulty Tier ---------- */}
+          <div className="mt-5 rounded-2xl border border-card-line bg-black/25 p-4 text-left">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-coral-soft">
+                <Flame className="h-3.5 w-3.5" /> Ascension Level
+              </p>
+              <span className="font-mono text-[11px] text-haze">
+                {maxAscUnlocked === 0 ? 'Beat Floor 8 to unlock Ascension 1' : `Unlocked up to A${maxAscUnlocked}/5`}
+              </span>
             </div>
-            <div className="rounded-2xl border border-card-line bg-black/25 p-3">
-              <p className="font-semibold text-gold-soft">Draft Cosmic Combos</p>
-              <p className="mt-0.5 text-haze">Stack Solar Burn, scale Radiance for multi-hit Pulsar Beams, or slam Block with Transit Eclipse.</p>
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {ASCENSION_TIERS.map((tier) => {
+                const locked = tier.level > maxAscUnlocked;
+                const on = selectedAscension === tier.level;
+                return (
+                  <button
+                    key={tier.level}
+                    type="button"
+                    disabled={locked}
+                    onClick={() => {
+                      play('tap');
+                      setSelectedAscension(tier.level);
+                    }}
+                    className={`flex min-h-9 items-center gap-1 rounded-xl border px-3 font-mono text-xs font-bold transition ${
+                      on
+                        ? 'border-coral bg-coral/20 text-coral-soft'
+                        : locked
+                          ? 'border-card-line bg-ink-700/40 text-slate-500 opacity-60'
+                          : 'border-card-line bg-ink-700 text-slate-300 hover:border-white/25'
+                    }`}
+                  >
+                    {locked && <Lock className="h-3 w-3" />}
+                    {tier.level === 0 ? 'Std' : `A${tier.level}`}
+                  </button>
+                );
+              })}
             </div>
-            <div className="rounded-2xl border border-card-line bg-black/25 p-3">
-              <p className="font-semibold text-nebula-soft">Earn AddySky XP</p>
-              <p className="mt-0.5 text-haze">Every sector victory feeds your XP, Gems, daily quests, and daily streak.</p>
-            </div>
+            <p className="mt-2 text-xs text-slate-300">
+              <b className="text-white">{activeAscTier.name}:</b> {activeAscTier.summary}
+            </p>
           </div>
 
           <button
@@ -320,13 +435,24 @@ export default function SpirePage() {
             className="mt-6 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gold text-base font-bold text-ink shadow-[0_10px_32px_rgba(251,191,36,0.35)] transition hover:brightness-105 active:scale-[0.99]"
           >
             <Play className="h-5 w-5 fill-current" /> Launch {activeLoadout.name}
+            {selectedAscension > 0 ? ` (A${selectedAscension})` : ''}
           </button>
         </section>
+
+        <CodexSheet
+          open={codexOpen}
+          onClose={() => setCodexOpen(false)}
+          career={career}
+          unlockedLoadoutIds={unlocks.unlockedLoadoutIds}
+          masteredLoadoutIds={unlocks.masteredLoadoutIds}
+          unlockedCardIds={unlocks.unlockedCardIds}
+        />
       </div>
     );
   }
 
   const runLoadout = EXPEDITION_LOADOUTS[run.loadoutId ?? 'standard'];
+  const activeModifier = run.dailyModifier ? DAILY_MODIFIERS[run.dailyModifier] : null;
 
   return (
     <div className="mx-auto max-w-5xl px-4 pb-8 pt-4 max-md:px-3 max-md:pb-2 max-md:pt-2">
@@ -342,6 +468,19 @@ export default function SpirePage() {
           <span className={`hidden rounded-lg bg-white/5 px-2 py-1 text-xs font-semibold sm:inline ${ACCENT_TEXT[runLoadout.accent]}`}>
             {runLoadout.name}
           </span>
+          {run.dailyDate && (
+            <span
+              title={activeModifier?.description}
+              className="hidden rounded-lg bg-nebula/20 px-2 py-1 text-xs font-semibold text-nebula-soft md:inline"
+            >
+              Daily · {activeModifier?.name ?? run.dailyDate}
+            </span>
+          )}
+          {(run.ascension ?? 0) > 0 && (
+            <span className="rounded-lg bg-coral/20 px-1.5 py-1 font-mono text-xs font-bold text-coral-soft">
+              A{run.ascension}
+            </span>
+          )}
           <span className="rounded-lg bg-white/5 px-2 py-1 font-mono text-xs font-semibold text-slate-200">
             <span className="max-md:hidden">Floor </span>
             <span aria-hidden className="md:hidden">F</span>
@@ -356,6 +495,17 @@ export default function SpirePage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 max-md:shrink-0 max-md:flex-nowrap max-md:gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              play('tap');
+              setCodexOpen(true);
+            }}
+            aria-label="Open Starspire Codex"
+            className="hidden min-h-9 items-center gap-1 rounded-xl border border-card-line bg-ink-700 px-2.5 text-xs font-semibold text-slate-200 hover:border-nebula/50 sm:flex"
+          >
+            <BookOpen className="h-3.5 w-3.5 text-nebula-soft" /> Codex
+          </button>
           <button
             type="button"
             onClick={() => setRelicSheetOpen(true)}
@@ -499,7 +649,10 @@ export default function SpirePage() {
 
       {(run.phase === 'victory' || run.phase === 'defeat') && (
         <div className="space-y-3">
-          <RunEndView run={run} onNewRun={() => launchNewRun(run.loadoutId)} />
+          <RunEndView
+            run={run}
+            onNewRun={() => (run.dailyDate ? launchDailyRun() : launchNewRun(run.loadoutId, run.ascension))}
+          />
           <div className="text-center">
             <button
               type="button"
@@ -509,13 +662,22 @@ export default function SpirePage() {
               }}
               className="min-h-10 rounded-xl px-4 text-xs font-semibold text-haze hover:bg-white/5 hover:text-white"
             >
-              Change expedition loadout
+              Change expedition or ascension
             </button>
           </div>
         </div>
       )}
 
       {/* ---------- Modals ---------- */}
+      <CodexSheet
+        open={codexOpen}
+        onClose={() => setCodexOpen(false)}
+        career={career}
+        unlockedLoadoutIds={unlocks.unlockedLoadoutIds}
+        masteredLoadoutIds={unlocks.masteredLoadoutIds}
+        unlockedCardIds={unlocks.unlockedCardIds}
+      />
+
       <DeckViewerSheet
         open={Boolean(pileView)}
         title={pileView?.title ?? 'Deck'}

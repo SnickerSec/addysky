@@ -238,6 +238,21 @@ export function sanitizeSpireBackup(raw: unknown): SpireBackupData | undefined {
       typeof rawCareer?.bestFloor === 'number' && Number.isFinite(rawCareer.bestFloor)
         ? Math.max(0, Math.min(8, Math.round(rawCareer.bestFloor)))
         : 0,
+    ...(typeof rawCareer?.maxAscensionUnlocked === 'number' && Number.isFinite(rawCareer.maxAscensionUnlocked)
+      ? { maxAscensionUnlocked: Math.max(0, Math.min(5, Math.round(rawCareer.maxAscensionUnlocked))) }
+      : {}),
+    ...(typeof rawCareer?.dailyWins === 'number' && Number.isFinite(rawCareer.dailyWins)
+      ? { dailyWins: Math.max(0, Math.round(rawCareer.dailyWins)) }
+      : {}),
+    ...(typeof rawCareer?.lastDailyCompletedDate === 'string'
+      ? { lastDailyCompletedDate: rawCareer.lastDailyCompletedDate }
+      : {}),
+    ...(Array.isArray(rawCareer?.seenCardIds)
+      ? { seenCardIds: rawCareer.seenCardIds.filter((id): id is string => typeof id === 'string') }
+      : {}),
+    ...(Array.isArray(rawCareer?.seenRelicIds)
+      ? { seenRelicIds: rawCareer.seenRelicIds.filter((id): id is string => typeof id === 'string') }
+      : {}),
   };
   const candidateRun = obj.activeRun as Partial<SpireRun> | null | undefined;
   const activeRun =

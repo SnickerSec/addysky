@@ -36,7 +36,7 @@ export function Notices() {
       );
   }
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-[calc(var(--hud-h)+var(--safe-top)+8px)] z-50 flex justify-center px-3">
+    <div className="pointer-events-none fixed inset-x-0 top-[calc(var(--hud-shown)+var(--safe-top)+8px)] z-50 flex justify-center px-3">
       <div role="status" className={`pointer-events-auto flex w-full max-w-md animate-rise items-center gap-3 rounded-2xl border p-3 shadow-xl backdrop-blur-xl ${tone}`}>
         <Icon className="h-6 w-6 shrink-0 text-white" />
         <p className="flex-1 text-sm text-slate-100">{text}</p>

@@ -5,10 +5,12 @@ import {
   CARDS,
   COLLECTIBLE_RELIC_IDS,
   COSMIC_EVENTS,
+  DAILY_MODIFIER_LIST,
   ELITE_ENCOUNTERS,
   ENEMIES,
   EXPEDITION_LOADOUTS,
   LOADOUT_LIST,
+  MAX_ASCENSION,
   NORMAL_ENCOUNTERS,
   REWARD_CARD_IDS,
 } from './content';
@@ -17,6 +19,8 @@ import type {
   CardInstance,
   CombatReward,
   CombatState,
+  DailyChallengeDef,
+  DailyModifierId,
   EnemyInstance,
   EnemyIntent,
   EnemyTier,
@@ -217,6 +221,39 @@ export interface CreateRunOptions {
   loadoutId?: LoadoutId;
   unlockedCardIds?: string[];
   mastered?: boolean;
+  ascension?: number;
+  dailyDate?: string;
+  dailyModifier?: DailyModifierId;
+}
+
+/** Deterministic shared Daily Seeded Run configuration for a given YYYY-MM-DD local date key. */
+export function dailyChallengeForDate(dayKey: string): DailyChallengeDef {
+  const rng = mulberry32(hashString(`spire-daily:${dayKey}`));
+  const seed = (hashString(`spire-daily-seed:${dayKey}`) & 0x7fffffff) || 1;
+  const loadout = LOADOUT_LIST[Math.floor(rng() * LOADOUT_LIST.length)];
+  const modifier = DAILY_MODIFIER_LIST[Math.floor(rng() * DAILY_MODIFIER_LIST.length)];
+  return {
+    dateKey: dayKey,
+    seed,
+    loadoutId: loadout.id,
+    modifier,
+  };
+}
+
+/** Launch today's deterministic Daily Seeded Climb (any player can try today's featured loadout). */
+export function createDailyRun(dayKey: string, unlockedCardIds: string[] = []): SpireRun {
+  const daily = dailyChallengeForDate(dayKey);
+  const loadout = EXPEDITION_LOADOUTS[daily.loadoutId];
+  const dailyUnlocked = loadout.unlockedCardId
+    ? Array.from(new Set([...unlockedCardIds, loadout.unlockedCardId]))
+    : unlockedCardIds;
+  return createNewRun(daily.seed, {
+    loadoutId: daily.loadoutId,
+    unlockedCardIds: dailyUnlocked,
+    ascension: 0,
+    dailyDate: daily.dateKey,
+    dailyModifier: daily.modifier.id,
+  });
 }
 
 /* -------------------------------------------------------------------------- */
@@ -226,28 +263,47 @@ export interface CreateRunOptions {
 export function createNewRun(seed: number = Date.now() & 0x7fffffff, options: CreateRunOptions = {}): SpireRun {
   const loadoutId: LoadoutId = options.loadoutId && EXPEDITION_LOADOUTS[options.loadoutId] ? options.loadoutId : 'standard';
   const loadout = EXPEDITION_LOADOUTS[loadoutId];
+  const ascension = Math.max(0, Math.min(MAX_ASCENSION, Math.round(options.ascension ?? 0)));
+  const dailyModifier = options.dailyModifier;
   const unlockedCardIds = Array.from(
     new Set((options.unlockedCardIds ?? []).filter((id) => Boolean(CARDS[id]) && CARDS[id].rarity !== 'starter')),
   );
 
   let uidCounter = 0;
   let upgradedSignature = false;
-  const deck: CardInstance[] = loadout.deckIds.map((defId) => {
+  let deck: CardInstance[] = loadout.deckIds.map((defId) => {
     uidCounter += 1;
     const upgradeNow = Boolean(options.mastered && !upgradedSignature && defId === loadout.signatureCardId);
     if (upgradeNow) upgradedSignature = true;
     return { uid: `c-${uidCounter}`, defId, upgraded: upgradeNow };
   });
 
+  if (dailyModifier === 'upgraded_arsenal') {
+    const rng = mulberry32(hashString(`daily-upg:${seed}`));
+    const indices = deck.map((_, i) => i).filter((i) => !deck[i].upgraded);
+    const picks = shuffle(indices, rng).slice(0, 2);
+    deck = deck.map((c, i) => (picks.includes(i) ? { ...c, upgraded: true } : c));
+  }
+
+  let maxHp = loadout.maxHp;
+  if (ascension >= 2) maxHp = Math.max(40, maxHp - 6);
+  if (dailyModifier === 'fragile_hull') maxHp = Math.max(40, maxHp - 10);
+
+  let stardust = ascension >= 4 ? 50 : 75;
+  if (dailyModifier === 'binary_surge') stardust = 120;
+
   return {
     seed,
     loadoutId,
+    ascension,
+    ...(options.dailyDate ? { dailyDate: options.dailyDate } : {}),
+    ...(dailyModifier ? { dailyModifier } : {}),
     unlockedCardIds,
     phase: 'map',
     floor: 0,
-    hp: loadout.maxHp,
-    maxHp: loadout.maxHp,
-    stardust: 75,
+    hp: maxHp,
+    maxHp,
+    stardust,
     deck,
     relicIds: [loadout.starterRelicId],
     map: generateStarMap(seed),
@@ -291,13 +347,22 @@ function spawnEncounter(run: SpireRun, tier: EnemyTier, floor: number): { enemie
   const rng = mulberry32(hashString(`enc:${run.seed}:${floor}:${tier}:${run.combatsWon}`));
   const pool = tier === 'boss' ? BOSS_ENCOUNTERS : tier === 'elite' ? ELITE_ENCOUNTERS : NORMAL_ENCOUNTERS;
   const ids = pool[Math.floor(rng() * pool.length)];
-  // Gentle HP scaling on deeper floors for normal encounters
-  const hpScale = tier === 'normal' ? 1 + Math.max(0, floor - 1) * 0.08 : 1;
+  const asc = run.ascension ?? 0;
+  // Gentle HP scaling on deeper floors + Ascension & Daily Modifier scaling
+  let hpScale = tier === 'normal' ? 1 + Math.max(0, floor - 1) * 0.08 : 1;
+  if (asc >= 1 && tier !== 'boss') hpScale *= 1.15;
+  if (asc >= 5 && tier === 'boss') hpScale *= 1.25;
+  if (run.dailyModifier === 'supercharged') hpScale *= 1.12;
+
+  const bonusEnemyStrength = (asc >= 3 ? 1 : 0) + (asc >= 5 && tier === 'boss' ? 1 : 0);
+
   let uidCounter = run.uidCounter;
   const enemies: EnemyInstance[] = ids.map((id) => {
     const def = ENEMIES[id];
     uidCounter += 1;
     const maxHp = Math.round(def.maxHp * hpScale);
+    const enemyStatuses = emptyStatuses();
+    if (bonusEnemyStrength > 0) enemyStatuses.strength += bonusEnemyStrength;
     return {
       uid: `e-${uidCounter}`,
       defId: def.id,
@@ -308,7 +373,7 @@ function spawnEncounter(run: SpireRun, tier: EnemyTier, floor: number): { enemie
       hp: maxHp,
       maxHp,
       block: 0,
-      statuses: emptyStatuses(),
+      statuses: enemyStatuses,
       intentIndex: 0,
       intent: def.intents[0],
     };
@@ -321,9 +386,13 @@ function startCombat(run: SpireRun, tier: EnemyTier, floor: number): SpireRun {
   const { enemies, uidCounter } = spawnEncounter(run, tier, floor);
   const statuses = emptyStatuses();
   if (run.relicIds.includes('spectrometer_prism')) statuses.strength += 2;
+  if (run.dailyModifier === 'supercharged') statuses.strength += 1;
   const startBlock = run.relicIds.includes('magnetar_core') ? 10 : 0;
   const startEnergy = BASE_MAX_ENERGY + (run.relicIds.includes('kepler_orrery') ? 1 : 0);
-  const initialDrawCount = BASE_HAND_DRAW + (run.relicIds.includes('binary_stabilizer') ? 2 : 0);
+  const initialDrawCount =
+    BASE_HAND_DRAW +
+    (run.relicIds.includes('binary_stabilizer') ? 2 : 0) +
+    (run.dailyModifier === 'binary_surge' ? 1 : 0);
 
   const initialCombat: CombatState = {
     tier,
@@ -393,18 +462,19 @@ function pickNewRelic(owned: string[], rng: () => number): string | null {
 
 function buildShop(run: SpireRun, floor: number): ShopInventory {
   const rng = mulberry32(hashString(`shop:${run.seed}:${floor}`));
+  const priceScale = (run.ascension ?? 0) >= 4 ? 1.15 : 1;
   const cardIds = pickDistinctCards(rng, 4, floor >= 5, run.unlockedCardIds);
   const cards = cardIds.map((defId) => {
     const r = CARDS[defId].rarity;
     const basePrice = r === 'rare' ? 115 : r === 'uncommon' ? 75 : 50;
-    const price = basePrice + Math.floor(rng() * 15);
+    const price = Math.round((basePrice + Math.floor(rng() * 15)) * priceScale);
     return { defId, price, sold: false };
   });
   const relicId = pickNewRelic(run.relicIds, rng);
   return {
     cards,
-    relic: relicId ? { id: relicId, price: 120, sold: false } : null,
-    removePrice: 60,
+    relic: relicId ? { id: relicId, price: Math.round(120 * priceScale), sold: false } : null,
+    removePrice: Math.round(60 * priceScale),
     removedUsed: false,
   };
 }
@@ -453,9 +523,12 @@ function finalizeCombatVictory(run: SpireRun, combat: CombatState): SpireRun {
   const healedHp = run.relicIds.includes('solar_sail') ? Math.min(run.maxHp, run.hp + 6) : run.hp;
   const combatsWon = run.combatsWon + 1;
 
+  const ascBonus = 1 + (run.ascension ?? 0) * 0.1;
+  const dailyBonus = run.dailyModifier === 'fragile_hull' ? 1.5 : 1;
+
   if (combat.tier === 'boss') {
-    const xpAwarded = 120;
-    const gemsAwarded = 30;
+    const xpAwarded = Math.round(120 * ascBonus * dailyBonus);
+    const gemsAwarded = Math.round(30 * dailyBonus);
     return {
       ...run,
       phase: 'victory',
@@ -481,8 +554,8 @@ function finalizeCombatVictory(run: SpireRun, combat: CombatState): SpireRun {
   const stardust = isElite ? 55 + Math.floor(rng() * 18) : 28 + Math.floor(rng() * 14);
   const cards = pickDistinctCards(rng, 3, isElite, run.unlockedCardIds);
   const relicId = isElite ? pickNewRelic(run.relicIds, rng) : null;
-  const xpAwarded = isElite ? 45 : 20;
-  const gemsAwarded = isElite ? 12 : 4;
+  const xpAwarded = Math.round((isElite ? 45 : 20) * ascBonus * dailyBonus);
+  const gemsAwarded = Math.round((isElite ? 12 : 4) * dailyBonus);
 
   const reward: CombatReward = {
     stardust,
@@ -1052,18 +1125,36 @@ export function saveSpireRun(run: SpireRun | null): void {
 }
 
 export function loadSpireCareer(): SpireCareer {
-  if (typeof window === 'undefined') return { runsPlayed: 0, wins: 0, bestFloor: 0 };
+  const empty: SpireCareer = {
+    runsPlayed: 0,
+    wins: 0,
+    bestFloor: 0,
+    maxAscensionUnlocked: 0,
+    dailyWins: 0,
+    lastDailyCompletedDate: null,
+    seenCardIds: [],
+    seenRelicIds: [],
+  };
+  if (typeof window === 'undefined') return empty;
   try {
     const raw = window.localStorage.getItem(SPIRE_CAREER_KEY);
-    if (!raw) return { runsPlayed: 0, wins: 0, bestFloor: 0 };
+    if (!raw) return empty;
     const p = JSON.parse(raw) as Partial<SpireCareer>;
     return {
       runsPlayed: typeof p.runsPlayed === 'number' ? p.runsPlayed : 0,
       wins: typeof p.wins === 'number' ? p.wins : 0,
       bestFloor: typeof p.bestFloor === 'number' ? p.bestFloor : 0,
+      maxAscensionUnlocked:
+        typeof p.maxAscensionUnlocked === 'number'
+          ? Math.max(0, Math.min(MAX_ASCENSION, Math.round(p.maxAscensionUnlocked)))
+          : 0,
+      dailyWins: typeof p.dailyWins === 'number' ? Math.max(0, Math.round(p.dailyWins)) : 0,
+      lastDailyCompletedDate: typeof p.lastDailyCompletedDate === 'string' ? p.lastDailyCompletedDate : null,
+      seenCardIds: Array.isArray(p.seenCardIds) ? p.seenCardIds.filter((id): id is string => typeof id === 'string') : [],
+      seenRelicIds: Array.isArray(p.seenRelicIds) ? p.seenRelicIds.filter((id): id is string => typeof id === 'string') : [],
     };
   } catch {
-    return { runsPlayed: 0, wins: 0, bestFloor: 0 };
+    return empty;
   }
 }
 
@@ -1078,10 +1169,24 @@ export function saveSpireCareer(career: SpireCareer): void {
 }
 
 export function recordCareerProgress(career: SpireCareer, run: SpireRun, ended = false): SpireCareer {
+  const won = ended && run.phase === 'victory';
+  const curAscMax = career.maxAscensionUnlocked ?? 0;
+  const runAsc = run.ascension ?? 0;
+  const unlockedNextAsc = won && !run.dailyDate && runAsc >= curAscMax ? Math.min(MAX_ASCENSION, curAscMax + 1) : curAscMax;
+  const isNewDailyWin = Boolean(won && run.dailyDate && career.lastDailyCompletedDate !== run.dailyDate);
+
+  const seenCards = new Set([...(career.seenCardIds ?? []), ...run.deck.map((c) => c.defId)]);
+  const seenRelics = new Set([...(career.seenRelicIds ?? []), ...run.relicIds]);
+
   const next: SpireCareer = {
     runsPlayed: ended ? career.runsPlayed + 1 : career.runsPlayed,
-    wins: ended && run.phase === 'victory' ? career.wins + 1 : career.wins,
+    wins: won ? career.wins + 1 : career.wins,
     bestFloor: Math.max(career.bestFloor, run.floor),
+    maxAscensionUnlocked: unlockedNextAsc,
+    dailyWins: isNewDailyWin ? (career.dailyWins ?? 0) + 1 : (career.dailyWins ?? 0),
+    lastDailyCompletedDate: isNewDailyWin ? (run.dailyDate ?? null) : (career.lastDailyCompletedDate ?? null),
+    seenCardIds: Array.from(seenCards),
+    seenRelicIds: Array.from(seenRelics),
   };
   saveSpireCareer(next);
   return next;

@@ -320,7 +320,7 @@ export default function SandboxPage() {
 
       <div className="lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-6">
         {/* Stage */}
-        <div className="sim-pinned sticky top-[calc(var(--hud-h)+var(--safe-top))] z-20 -mx-2 bg-ink px-2 pb-2 pt-1 lg:order-2 lg:top-[calc(var(--hud-h)+24px)] lg:mx-0 lg:self-start lg:p-0">
+        <div className="sim-pinned sticky top-[calc(var(--hud-shown)+var(--safe-top))] z-20 -mx-2 bg-ink px-2 pb-2 pt-1 lg:order-2 lg:top-[calc(var(--hud-h)+24px)] lg:mx-0 lg:self-start lg:p-0">
           <div className="relative h-[42dvh] overflow-hidden rounded-3xl border border-white/10 bg-ink-900 shadow-[0_20px_60px_rgba(0,0,0,0.45)] lg:h-[calc(100dvh-var(--hud-h)-120px)]">
             <SimStage type={sim} params={params} />
           </div>
