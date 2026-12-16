@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Compass, Orbit, RotateCcw, Sparkles, SunDim } from 'lucide-react';
+import { ChartScatter, Compass, Hourglass, Orbit, RotateCcw, Sparkles, SunDim } from 'lucide-react';
 import type { SimulatorType } from '@/data/curriculum';
 import { SimControls, SimStage, describeOutcome, type SimParams } from '@/components/sims/Simulator';
 import { useStore } from '@/components/StoreProvider';
@@ -17,6 +17,8 @@ const TABS: Array<{ id: SimulatorType; label: string; Icon: typeof Orbit; subtit
   { id: 'orbital_sandbox', label: 'Orbits', Icon: Orbit, subtitle: 'Two-body Newtonian gravity (velocity-Verlet)' },
   { id: 'stellar_spectra', label: 'Spectra', Icon: Sparkles, subtitle: 'Planck blackbody + Boltzmann–Saha absorption lines' },
   { id: 'exoplanet_transit', label: 'Transits', Icon: SunDim, subtitle: 'Exact disk overlap + Kepler III timing' },
+  { id: 'hr_diagram', label: 'H-R', Icon: ChartScatter, subtitle: 'Brightness from size and temperature (L = R² × T⁴)' },
+  { id: 'stellar_life', label: 'Lives', Icon: Hourglass, subtitle: 'Approximate lifetimes and endings by starting mass' },
 ];
 
 const PRESETS: Record<SimulatorType, Preset[]> = {
@@ -101,6 +103,21 @@ const PRESETS: Record<SimulatorType, Preset[]> = {
       params: { planetRadius: 10, starRadius: 1, inclination: 85.1, orbitalDistance: 0.05, ghostDepth: 0, referenceDepth: 0 },
     },
   ],
+  hr_diagram: [
+    { name: 'The Sun', note: 'An ordinary main-sequence star, and the yardstick for all the others.', params: { temperature: 5772, radius: 1 } },
+    { name: 'Aldebaran', note: 'Cooler than the Sun but about 400 times as luminous, because it’s so big.', params: { temperature: 3900, radius: 44 } },
+    { name: 'Betelgeuse', note: 'A red supergiant more than 700 times as wide as the Sun.', params: { temperature: 3500, radius: 764 } },
+    { name: 'Rigel', note: 'A blue supergiant, both hot and huge.', params: { temperature: 12100, radius: 79 } },
+    { name: 'Sirius B', note: 'A white dwarf: very hot, but only about the size of Earth.', params: { temperature: 25000, radius: 0.0084 } },
+    { name: 'Proxima Centauri', note: 'The nearest star to the Sun, and too faint to see without a telescope.', params: { temperature: 3040, radius: 0.154 } },
+  ],
+  stellar_life: [
+    { name: 'The Sun', note: 'About 10 billion years on the main sequence. It’s nearly halfway through.', params: { mass: 1, life: 32 } },
+    { name: 'Red dwarf', note: 'The smallest stars far outlast the universe’s current age.', params: { mass: 0.15, life: 40 } },
+    { name: 'Dying Sun', note: 'Near the end, the Sun will swell into a red giant.', params: { mass: 1, life: 70 } },
+    { name: 'Supernova', note: 'A star of 20 solar masses explodes and leaves a neutron star.', params: { mass: 20, life: 82 } },
+    { name: 'Black hole', note: 'What’s left of a star that started with 60 solar masses.', params: { mass: 60, life: 95 } },
+  ],
 };
 
 export default function SandboxPage() {
@@ -110,11 +127,15 @@ export default function SandboxPage() {
     orbital_sandbox: 0,
     stellar_spectra: 0,
     exoplanet_transit: 0,
+    hr_diagram: 0,
+    stellar_life: 0,
   });
   const [allParams, setAllParams] = useState<Record<SimulatorType, SimParams>>({
     orbital_sandbox: { ...PRESETS.orbital_sandbox[0].params },
     stellar_spectra: { ...PRESETS.stellar_spectra[0].params },
     exoplanet_transit: { ...PRESETS.exoplanet_transit[0].params },
+    hr_diagram: { ...PRESETS.hr_diagram[0].params },
+    stellar_life: { ...PRESETS.stellar_life[0].params },
   });
 
   const params = allParams[sim];
@@ -148,7 +169,7 @@ export default function SandboxPage() {
         <div
           role="tablist"
           aria-label="Choose simulator"
-          className="flex rounded-2xl border border-card-line bg-ink-700 p-1"
+          className="flex flex-wrap rounded-2xl border border-card-line bg-ink-700 p-1"
         >
           {TABS.map(({ id, label, Icon }) => {
             const on = sim === id;

@@ -272,4 +272,132 @@ export const CLASS_CONTENT: Record<string, ClassContent> = {
       },
     ],
   },
+  '4.1': {
+    briefing:
+      'The H-R diagram plots each star’s true brightness, called luminosity, against its temperature. Luminosity depends on both size and temperature. If you know any two of them, you can calculate the third, even for a star too far away to see as a disk.',
+    missionGoal: 'This red giant has half the Sun’s temperature but 100 times its luminosity. Calculate its radius, then set the slider to check it.',
+    formulaReveal:
+      'Compared with the Sun:\nL = R² × T⁴\nR = √L / T²\n\nL in solar luminosities (L☉)\nR in solar radii (R☉)\nT as a multiple of the Sun’s 5,772 K',
+    setup: { defaults: { temperature: 2886, radius: 5 }, locked: ['temperature'] },
+    question: {
+      prompt: 'A star has half the Sun’s temperature and 100 times its luminosity. What is its radius?',
+      numericTarget: { unit: 'R☉', expectedValue: 40, tolerancePercent: 5, simParam: 'radius' },
+      consequenceFeedback: {
+        too_low: 'Too small to shine like 100 Suns. If you got 20, you divided by ½ but didn’t square it first. If you got 10, you left out the temperature.',
+        too_high: 'Too big, so it would outshine 100 Suns. If you got 1,600, that’s R², so take the square root.',
+        correct: 'R = √100 / (½)² = 10 / 0.25 = 40. The star is cool, so it needs to be 40 times as wide as the Sun to shine that brightly.',
+      },
+    },
+    example: {
+      problem: 'A blue star is twice as hot as the Sun and 64 times as luminous. What is its radius?',
+      steps: ['Start with R = √L / T².', 'L = 64, so √L = 8.', 'T = 2, so T² = 4.', 'R = 8 / 4'],
+      answer: 'R = 2 R☉. Most of its extra light comes from being hotter, not bigger.',
+    },
+    hints: ['This star is cooler than the Sun but much brighter. Should it be bigger or smaller than the Sun?', 'Use R = √L / T² with L = 100 and T = ½.', '√100 = 10 and (½)² = ¼. Dividing by ¼ is the same as multiplying by 4.'],
+    practice: [
+      {
+        prompt: 'A star has 3 times the Sun’s radius and twice its temperature. What is its luminosity, compared with the Sun’s?',
+        numeric: { value: 144, unit: 'L☉', tolerancePercent: 2 },
+        solution: 'L = R² × T⁴ = 3² × 2⁴ = 9 × 16 = 144 L☉.',
+      },
+      {
+        prompt: 'A white dwarf is twice as hot as the Sun but has only 0.0016 times its luminosity. What is its radius in solar radii?',
+        numeric: { value: 0.01, unit: 'R☉', tolerancePercent: 5 },
+        solution: 'R = √0.0016 / 2² = 0.04 / 4 = 0.01 R☉. That’s about the size of Earth.',
+      },
+      {
+        prompt: 'Where on the H-R diagram would you find a cool, very luminous star?',
+        choices: { options: ['Upper left', 'Upper right', 'Lower left', 'Lower right'], correct: 1 },
+        solution: 'Luminosity increases upward, and temperature increases to the left. A cool, luminous star is at the upper right, with the red giants.',
+      },
+    ],
+  },
+  '4.2': {
+    briefing:
+      'A star stays on the main sequence until it uses up the hydrogen in its core. A heavier star has more fuel but burns it much faster, so it dies sooner. This formula is an estimate, but it’s close to real values for most stars.',
+    missionGoal: 'Calculate how long a star of 4 solar masses lasts. Then set the mass to 4 and read its main-sequence life to check.',
+    formulaReveal:
+      'lifetime ≈ 10,000 million years / M^2.5\n\nM = mass in Suns (M☉)\nM^2.5 = M² × √M\n\nWhy: lifetime ∝ fuel / burn rate = M / L, and L ∝ M^3.5',
+    setup: { defaults: { mass: 1, life: 30 }, locked: [] },
+    question: {
+      prompt: 'How long does a star of 4 solar masses stay on the main sequence? Answer in millions of years (Myr).',
+      numericTarget: { unit: 'Myr', expectedValue: 312.5, tolerancePercent: 4 },
+      consequenceFeedback: {
+        too_low: 'Too short. If you got about 78, you divided by the burn rate, 4^3.5 = 128, but forgot it also has 4 times the fuel. If you got about 0.31, that’s billions of years.',
+        too_high: 'Too long. If you got 625, you divided by 4². You still need to divide by √4. If you got 2,500, you divided by 4 only.',
+        correct: '4^2.5 = 4² × √4 = 16 × 2 = 32, and 10,000 / 32 ≈ 313 million years. The Sun will last about 32 times as long.',
+      },
+    },
+    example: {
+      problem: 'How long does a star of 9 solar masses stay on the main sequence?',
+      steps: ['Use lifetime = 10,000 million years / M^2.5.', '9^2.5 = 9² × √9 = 81 × 3 = 243', 'lifetime = 10,000 / 243'],
+      answer: 'About 41 million years. The dinosaurs died out 66 million years ago, so a star like this born then would already be gone.',
+    },
+    hints: ['Will a star heavier than the Sun last more or less than 10,000 million years?', 'M^2.5 is M² × √M. Work that out for M = 4.', '4^2.5 = 16 × 2 = 32. Now divide 10,000 by 32.'],
+    practice: [
+      {
+        prompt: 'About how long would a red dwarf of 0.25 solar masses last? Answer in billions of years (Gyr).',
+        numeric: { value: 320, unit: 'Gyr', tolerancePercent: 4 },
+        solution: '0.25^2.5 = 0.25² × √0.25 = 0.0625 × 0.5 = 0.03125. The Sun lasts 10 billion years, and 10 / 0.03125 = 320 billion years. The universe is only 13.8 billion years old.',
+      },
+      {
+        prompt: 'In a star cluster, every star heavier than the Sun has already left the main sequence. About how old is the cluster?',
+        choices: { options: ['10 million years', '100 million years', '1 billion years', '10 billion years'], correct: 3 },
+        solution: 'Stars like the Sun are just now running out, and they last about 10 billion years. The stars formed together, so that’s the cluster’s age.',
+      },
+      {
+        prompt: 'What happens to a star like the Sun right after its core runs out of hydrogen?',
+        choices: { options: ['It explodes as a supernova', 'It becomes a black hole', 'It swells toward becoming a red giant', 'It turns back into a nebula'], correct: 2 },
+        solution: 'The core shrinks and heats up, and hydrogen starts fusing in a shell around it. The outer layers swell and cool, so the star becomes a red giant.',
+      },
+    ],
+  },
+  '4.3': {
+    briefing:
+      'A star’s starting mass decides its ending: a white dwarf, a neutron star or a black hole. A black hole’s edge is its event horizon, where escape speed equals the speed of light. Its radius is called the Schwarzschild radius.',
+    missionGoal: 'Try a few masses and slide to the end of each star’s life. Then calculate the size of the black hole in the question.',
+    formulaReveal:
+      'Schwarzschild radius\nR = 2GM / c²\nR ≈ 3 km × M\n\nM = black hole’s mass in Suns (M☉)\n\nStarting mass   Ends as\nunder 10        white dwarf\n10 to 40        neutron star\nover 40         black hole\n(limits are approximate and vary by book)',
+    setup: { defaults: { mass: 60, life: 94 }, locked: [] },
+    question: {
+      prompt: 'A massive star leaves a black hole of 6 solar masses. What is the radius of its event horizon?',
+      numericTarget: { unit: 'km', expectedValue: 17.8, tolerancePercent: 4 },
+      consequenceFeedback: {
+        too_low: 'Too small. Each solar mass adds about 3 km to the radius.',
+        too_high: 'Too big. If you got about 36, that’s the diameter. The question asks for the radius.',
+        correct: '3 km × 6 ≈ 18 km. Six Suns’ worth of mass fits inside something the size of a city.',
+      },
+    },
+    example: {
+      problem: 'The first black hole ever identified, Cygnus X-1, has about 21 solar masses. What is its Schwarzschild radius?',
+      steps: ['Use R ≈ 3 km × M.', 'M = 21', 'R ≈ 3 × 21'],
+      answer: 'About 63 km, so it’s roughly 126 km across.',
+    },
+    hints: ['The Sun’s mass squeezed into a black hole would have a radius of about 3 km. This one has more mass.', 'Use R ≈ 3 km × M with M = 6.', 'Work out 3 × 6.'],
+    practice: [
+      {
+        prompt: 'A black hole’s event horizon has a radius of 30 km. What is its mass in solar masses?',
+        numeric: { value: 10, unit: 'M☉', tolerancePercent: 4 },
+        solution: 'Rearrange R ≈ 3 km × M to get M = R / 3 = 30 / 3 = 10 solar masses.',
+      },
+      {
+        prompt: 'A star starts with 15 times the Sun’s mass. What does it most likely leave behind?',
+        choices: { options: ['A white dwarf', 'A neutron star', 'A planetary nebula', 'A red dwarf'], correct: 1 },
+        solution: 'Stars of about 10 to 40 solar masses explode as supernovae and usually leave neutron stars.',
+      },
+      {
+        prompt: 'Which is the correct order for a star like the Sun?',
+        choices: {
+          options: [
+            'Protostar, red giant, main sequence, white dwarf',
+            'Main sequence, protostar, supernova, neutron star',
+            'Protostar, main sequence, red giant, white dwarf',
+            'Protostar, main sequence, supernova, black hole',
+          ],
+          correct: 2,
+        },
+        solution: 'It forms as a protostar, fuses hydrogen on the main sequence, swells into a red giant, then sheds its outer layers and leaves a white dwarf.',
+      },
+    ],
+  },
 };
