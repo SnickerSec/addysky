@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import * as S from '@/lib/retentionStore';
+import { SPIRE_SYNC_EVENT, saveSpireCareer, saveSpireRun } from '@/lib/spire/engine';
 import type { MathMode } from '@/data/curriculum';
 import { installAudioUnlock, play, setSoundEnabled } from '@/lib/audio';
 
@@ -34,6 +35,7 @@ interface StoreApi {
     cleared: string[],
   ) => { xpGained: number; gemsGained: number; streakExtended: boolean };
   awardSpireReward: (baseXp: number, gemsGained: number) => { xpGained: number; gemsGained: number; streakExtended: boolean };
+  recordSpireCardPlayed: (count?: number) => void;
   repairStreak: () => void;
   dismissNotice: (id: string) => void;
   importBackup: (raw: string) => { ok: true } | { ok: false; error: string };
@@ -140,16 +142,28 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         commit(r.state);
         return { xpGained: r.xpGained, gemsGained: r.gemsGained, streakExtended: r.streakExtended };
       },
+      recordSpireCardPlayed: (count = 1) => {
+        const q = ref.current.dailyQuests.find((x) => x.id === 'spire_cards');
+        if (q && q.progress < q.target) update((s) => S.recordSpireCardPlayed(s, count));
+      },
       repairStreak: () => update(S.repairStreak),
       dismissNotice: (id) => update((s) => ({ ...s, notices: s.notices.filter((n) => n.id !== id) })),
       importBackup: (raw) => {
         const res = S.importStateJson(raw);
         if (!res.ok) return res;
         commit(res.state);
+        if (res.spire) {
+          saveSpireCareer(res.spire.career);
+          saveSpireRun(res.spire.activeRun);
+          if (typeof window !== 'undefined') window.dispatchEvent(new Event(SPIRE_SYNC_EVENT));
+        }
         return { ok: true };
       },
       resetAll: () => {
         commit(S.createInitialState());
+        saveSpireRun(null);
+        saveSpireCareer({ runsPlayed: 0, wins: 0, bestFloor: 0 });
+        if (typeof window !== 'undefined') window.dispatchEvent(new Event(SPIRE_SYNC_EVENT));
       },
     }),
     [state, hydrated, ui, setUi, update, commit],

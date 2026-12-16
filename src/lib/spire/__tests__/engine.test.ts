@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARDS } from '../content';
+import { ATLAS_UNLOCK_CARD_IDS, CARDS, EXPEDITION_LOADOUTS, REWARD_CARD_IDS } from '../content';
 import {
   BASE_HAND_DRAW,
   BASE_MAX_ENERGY,
@@ -12,6 +12,7 @@ import {
   emptyStatuses,
   endTurn,
   enterNode,
+  getAtlasSpireUnlocks,
   leaveReward,
   pickRewardCard,
   playCard,
@@ -177,5 +178,65 @@ describe('Starspire roguelike deckbuilder engine', () => {
       expect(def.name.length).toBeGreaterThan(0);
       expect(def.cost).toBeGreaterThanOrEqual(0);
     }
+  });
+
+  it('ties Atlas case completion and mastery to Starspire loadouts, signature upgrades, and rare unlocks', () => {
+    // Fresh player: only Standard Probe unlocked, no Atlas rare cards yet
+    const fresh = getAtlasSpireUnlocks([], {});
+    expect(fresh.unlockedLoadoutIds).toEqual(['standard']);
+    expect(fresh.masteredLoadoutIds).toEqual([]);
+    expect(fresh.unlockedCardIds).toEqual([]);
+    for (const id of ATLAS_UNLOCK_CARD_IDS) {
+      expect(REWARD_CARD_IDS).not.toContain(id);
+    }
+
+    // Solve Case 1 (1.1 & 1.2) and master both nodes across 2 math levels
+    const progressed = getAtlasSpireUnlocks(['1.1', '1.2', '2.1'], {
+      '1.1': ['intuition', 'class'],
+      '1.2': ['class', 'deep_dive'],
+      '2.1': ['class'],
+    });
+    expect(progressed.unlockedLoadoutIds).toEqual(['standard', 'orbital']);
+    expect(progressed.masteredLoadoutIds).toEqual(['orbital']);
+    expect(progressed.unlockedCardIds).toEqual(['lagrange_anchor']);
+
+    // Launching Mastered Orbital Pilot gives Kepler's Orrery, 74 HP, and upgraded Kepler Resonance+
+    const run = createNewRun(55, {
+      loadoutId: 'orbital',
+      unlockedCardIds: progressed.unlockedCardIds,
+      mastered: true,
+    });
+    expect(run.loadoutId).toBe('orbital');
+    expect(run.maxHp).toBe(EXPEDITION_LOADOUTS.orbital.maxHp);
+    expect(run.relicIds).toEqual(['kepler_orrery']);
+    expect(run.unlockedCardIds).toEqual(['lagrange_anchor']);
+    const sig = run.deck.find((c) => c.defId === EXPEDITION_LOADOUTS.orbital.signatureCardId);
+    expect(sig?.upgraded).toBe(true);
+
+    // Playing Atlas-unlocked Rare cards works cleanly in combat
+    let combatRun = enterNode(run, availableNodeIds(run)[0]);
+    const customHand = [
+      { uid: 'u-1', defId: 'lagrange_anchor', upgraded: false },
+      { uid: 'u-2', defId: 'fraunhofer_prism', upgraded: false },
+      { uid: 'u-3', defId: 'kepler_photometer', upgraded: false },
+    ];
+    combatRun = {
+      ...combatRun,
+      combat: {
+        ...combatRun.combat!,
+        energy: 5,
+        hand: customHand,
+      },
+    };
+    combatRun = playCard(combatRun, 'u-1');
+    expect(combatRun.combat!.block).toBeGreaterThanOrEqual(9);
+    expect(combatRun.combat!.statuses.orbitShield).toBe(2);
+
+    combatRun = playCard(combatRun, 'u-2');
+    expect(combatRun.combat!.statuses.strength).toBe(2);
+    expect(combatRun.combat!.enemies.every((e) => e.statuses.burn >= 3)).toBe(true);
+
+    combatRun = playCard(combatRun, 'u-3');
+    expect(combatRun.combat!.enemies.every((e) => e.statuses.vulnerable >= 2 && e.statuses.weak >= 2)).toBe(true);
   });
 });

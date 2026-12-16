@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Crown, Flag, Heart, Layers, Play, RotateCcw, Sparkles, Swords } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { ArrowRight, Check, Crown, Flag, Heart, Layers, Lock, Play, RotateCcw, Sparkles, Swords } from 'lucide-react';
 import { useStore } from '@/components/StoreProvider';
 import { Celebration } from '@/components/Celebration';
 import { BottomSheet } from '@/components/BottomSheet';
@@ -15,14 +16,16 @@ import {
   ShopView,
   StarMapView,
 } from '@/components/spire/MapAndRooms';
-import { CARDS, RELICS } from '@/lib/spire/content';
+import { CARDS, EXPEDITION_LOADOUTS, LOADOUT_LIST, RELICS } from '@/lib/spire/content';
 import {
+  SPIRE_SYNC_EVENT,
   TOTAL_FLOORS,
   claimRewardRelic,
   claimRewardStardust,
   createNewRun,
   endTurn,
   enterNode,
+  getAtlasSpireUnlocks,
   leaveEvent,
   leaveReward,
   leaveShop,
@@ -40,24 +43,55 @@ import {
   shopBuyRelic,
   shopRemoveCard,
 } from '@/lib/spire/engine';
-import type { CardInstance, SpireCareer, SpireRun } from '@/lib/spire/types';
+import type { CardInstance, LoadoutId, SpireCareer, SpireRun } from '@/lib/spire/types';
 import { haptic, play } from '@/lib/audio';
 
+const ACCENT_RING = {
+  gold: 'border-gold/70 bg-gold/10',
+  nebula: 'border-nebula/70 bg-nebula/10',
+  coral: 'border-coral/70 bg-coral/10',
+  mint: 'border-mint/70 bg-mint/10',
+} as const;
+
+const ACCENT_TEXT = {
+  gold: 'text-gold-soft',
+  nebula: 'text-nebula-soft',
+  coral: 'text-coral-soft',
+  mint: 'text-mint-soft',
+} as const;
+
 export default function SpirePage() {
-  const { awardSpireReward } = useStore();
+  const { state, awardSpireReward, recordSpireCardPlayed } = useStore();
   const [run, setRun] = useState<SpireRun | null>(null);
   const [career, setCareer] = useState<SpireCareer>({ runsPlayed: 0, wins: 0, bestFloor: 0 });
+  const [selectedLoadout, setSelectedLoadout] = useState<LoadoutId>('standard');
   const [loaded, setLoaded] = useState(false);
   const [pileView, setPileView] = useState<{ title: string; cards: CardInstance[] } | null>(null);
   const [relicSheetOpen, setRelicSheetOpen] = useState(false);
   const [confirmAbandon, setConfirmAbandon] = useState(false);
   const [burst, setBurst] = useState(0);
 
+  const unlocks = useMemo(
+    () => getAtlasSpireUnlocks(state.completedNodeIds, state.completedModes),
+    [state.completedNodeIds, state.completedModes],
+  );
+
   useEffect(() => {
-    setRun(loadSpireRun());
-    setCareer(loadSpireCareer());
+    const sync = () => {
+      setRun(loadSpireRun());
+      setCareer(loadSpireCareer());
+    };
+    sync();
     setLoaded(true);
+    window.addEventListener(SPIRE_SYNC_EVENT, sync);
+    return () => window.removeEventListener(SPIRE_SYNC_EVENT, sync);
   }, []);
+
+  useEffect(() => {
+    if (!unlocks.unlockedLoadoutIds.includes(selectedLoadout)) {
+      setSelectedLoadout('standard');
+    }
+  }, [unlocks.unlockedLoadoutIds, selectedLoadout]);
 
   const commitRun = (next: SpireRun | null, prev?: SpireRun | null) => {
     setRun(next);
@@ -87,15 +121,25 @@ export default function SpirePage() {
     }
   };
 
-  const launchNewRun = () => {
+  const launchNewRun = (overrideLoadout?: LoadoutId) => {
+    const requested = overrideLoadout ?? selectedLoadout;
+    const loadoutId: LoadoutId = unlocks.unlockedLoadoutIds.includes(requested) ? requested : 'standard';
     play('whoosh');
     setConfirmAbandon(false);
-    commitRun(createNewRun());
+    commitRun(
+      createNewRun(undefined, {
+        loadoutId,
+        unlockedCardIds: unlocks.unlockedCardIds,
+        mastered: unlocks.masteredLoadoutIds.includes(loadoutId),
+      }),
+    );
   };
 
   if (!loaded || !run) {
+    const activeLoadout = EXPEDITION_LOADOUTS[selectedLoadout];
+    const solvedSet = new Set(state.completedNodeIds);
     return (
-      <div className="mx-auto max-w-2xl px-4 pb-8 pt-6">
+      <div className="mx-auto max-w-3xl px-4 pb-8 pt-6">
         <section className="animate-rise rounded-3xl border border-gold/35 bg-gradient-to-b from-[#171B36] via-card to-ink-700 p-6 text-center">
           <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-gold to-nebula text-ink shadow-[0_0_32px_rgba(251,191,36,0.35)]">
             <Swords className="h-8 w-8" />
@@ -122,10 +166,135 @@ export default function SpirePage() {
             </div>
           </div>
 
+          {/* ---------- Atlas-Unlocked Expedition Loadouts ---------- */}
+          <div className="mt-6 text-left">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest text-gold">Choose Expedition</p>
+                <p className="text-xs text-haze">
+                  Solve Atlas cases to unlock themed decks &amp; rare cards. Master a case (2 levels) to start with its signature card upgraded.
+                </p>
+              </div>
+              <span className="rounded-full border border-card-line bg-ink-700 px-2.5 py-1 font-mono text-[11px] text-slate-300">
+                {unlocks.unlockedLoadoutIds.length}/{LOADOUT_LIST.length} unlocked
+              </span>
+            </div>
+
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              {LOADOUT_LIST.map((loadout) => {
+                const unlocked = unlocks.unlockedLoadoutIds.includes(loadout.id);
+                const mastered = unlocks.masteredLoadoutIds.includes(loadout.id);
+                const selected = selectedLoadout === loadout.id;
+                const relic = RELICS[loadout.starterRelicId];
+                const sigCard = CARDS[loadout.signatureCardId];
+                const bonusCard = loadout.unlockedCardId ? CARDS[loadout.unlockedCardId] : null;
+                const solvedCount = loadout.requiredNodes.filter((id) => solvedSet.has(id)).length;
+                const nextUnsolved = loadout.requiredNodes.find((id) => !solvedSet.has(id)) ?? loadout.requiredNodes[0];
+
+                if (!unlocked) {
+                  return (
+                    <div
+                      key={loadout.id}
+                      className="flex flex-col justify-between rounded-2xl border border-card-line bg-black/25 p-3.5 opacity-85"
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="flex items-center gap-1.5 font-display text-base font-semibold text-slate-300">
+                              <Lock className="h-3.5 w-3.5 text-haze" /> {loadout.name}
+                            </p>
+                            <p className="text-[11px] text-haze">{loadout.title}</p>
+                          </div>
+                          <span className="rounded-full bg-white/5 px-2 py-0.5 font-mono text-[10px] text-slate-300">
+                            {solvedCount}/{loadout.requiredNodes.length} solved
+                          </span>
+                        </div>
+                        <p className="mt-2 text-xs leading-relaxed text-slate-400">{loadout.summary}</p>
+                        <p className="mt-2 text-[11px] text-slate-400">
+                          Starts with <span className="text-slate-200">{relic?.name}</span>
+                          {bonusCard && (
+                            <>
+                              {' '}· unlocks <span className="text-gold-soft">{bonusCard.name}</span> (Rare)
+                            </>
+                          )}
+                        </p>
+                      </div>
+                      {nextUnsolved && (
+                        <Link
+                          href={`/case/${nextUnsolved}`}
+                          className="mt-3 inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-card-line bg-ink-700 px-3 text-xs font-semibold text-gold-soft hover:border-gold/50"
+                        >
+                          Solve Case {loadout.caseNumber} <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                      )}
+                    </div>
+                  );
+                }
+
+                return (
+                  <button
+                    key={loadout.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => {
+                      play('tap');
+                      setSelectedLoadout(loadout.id);
+                    }}
+                    className={`flex flex-col justify-between rounded-2xl border p-3.5 text-left transition ${
+                      selected
+                        ? `${ACCENT_RING[loadout.accent]} shadow-[0_8px_24px_rgba(0,0,0,0.35)]`
+                        : 'border-card-line bg-ink-700/70 hover:border-white/25'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className={`font-display text-base font-semibold ${selected ? ACCENT_TEXT[loadout.accent] : 'text-white'}`}>
+                            {loadout.name}
+                          </p>
+                          <p className="text-[11px] text-haze">{loadout.title}</p>
+                        </div>
+                        <span
+                          className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border ${
+                            selected ? 'border-gold bg-gold text-ink' : 'border-card-line bg-black/30 text-transparent'
+                          }`}
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                        </span>
+                      </div>
+                      <p className="mt-2 text-xs leading-relaxed text-slate-300">{loadout.summary}</p>
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <span className="rounded-lg bg-black/35 px-2 py-0.5 font-mono text-coral-soft">
+                        ♥ {loadout.maxHp}
+                      </span>
+                      {relic && (
+                        <span className="rounded-lg bg-black/35 px-2 py-0.5 text-slate-200">
+                          {relic.name}
+                        </span>
+                      )}
+                      {bonusCard && (
+                        <span className="rounded-lg bg-gold/15 px-2 py-0.5 text-gold-soft">
+                          +{bonusCard.name} in pool
+                        </span>
+                      )}
+                      {mastered && sigCard && (
+                        <span className="rounded-lg bg-mint/15 px-2 py-0.5 font-semibold text-mint-soft">
+                          ★ Mastered · {sigCard.name}+
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="mt-5 grid gap-2 text-left text-xs text-slate-300 sm:grid-cols-3">
             <div className="rounded-2xl border border-card-line bg-black/25 p-3">
               <p className="font-semibold text-coral-soft">Read Enemy Intents</p>
-              <p className="mt-0.5 text-haze">See incoming attacks & buffs ahead of time and raise Magnetosphere Block.</p>
+              <p className="mt-0.5 text-haze">See incoming attacks &amp; buffs ahead of time and raise Magnetosphere Block.</p>
             </div>
             <div className="rounded-2xl border border-card-line bg-black/25 p-3">
               <p className="font-semibold text-gold-soft">Draft Cosmic Combos</p>
@@ -133,21 +302,23 @@ export default function SpirePage() {
             </div>
             <div className="rounded-2xl border border-card-line bg-black/25 p-3">
               <p className="font-semibold text-nebula-soft">Earn AddySky XP</p>
-              <p className="mt-0.5 text-haze">Every sector victory feeds your XP, Starlight League, Gems, and daily streak.</p>
+              <p className="mt-0.5 text-haze">Every sector victory feeds your XP, Gems, daily quests, and daily streak.</p>
             </div>
           </div>
 
           <button
             type="button"
-            onClick={launchNewRun}
+            onClick={() => launchNewRun()}
             className="mt-6 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gold text-base font-bold text-ink shadow-[0_10px_32px_rgba(251,191,36,0.35)] transition hover:brightness-105 active:scale-[0.99]"
           >
-            <Play className="h-5 w-5 fill-current" /> Launch Expedition
+            <Play className="h-5 w-5 fill-current" /> Launch {activeLoadout.name}
           </button>
         </section>
       </div>
     );
   }
+
+  const runLoadout = EXPEDITION_LOADOUTS[run.loadoutId ?? 'standard'];
 
   return (
     <div className="mx-auto max-w-5xl px-4 pb-8 pt-4">
@@ -160,6 +331,9 @@ export default function SpirePage() {
             <Swords className="h-4 w-4 text-gold" />
             <h1 className="font-display text-lg font-semibold text-white">Starspire</h1>
           </div>
+          <span className={`hidden rounded-lg bg-white/5 px-2 py-1 text-xs font-semibold sm:inline ${ACCENT_TEXT[runLoadout.accent]}`}>
+            {runLoadout.name}
+          </span>
           <span className="rounded-lg bg-white/5 px-2 py-1 font-mono text-xs font-semibold text-slate-200">
             Floor {run.floor}/{TOTAL_FLOORS}
           </span>
@@ -222,7 +396,11 @@ export default function SpirePage() {
             if (def?.type === 'attack') play('correct');
             else if (def?.type === 'power') play('whoosh');
             else play('tap');
-            commitRun(playCard(run, cardUid), run);
+            const next = playCard(run, cardUid);
+            if (next.cardsPlayed > run.cardsPlayed) {
+              recordSpireCardPlayed(next.cardsPlayed - run.cardsPlayed);
+            }
+            commitRun(next, run);
           }}
           onEndTurn={() => {
             const next = endTurn(run);
@@ -311,7 +489,21 @@ export default function SpirePage() {
       )}
 
       {(run.phase === 'victory' || run.phase === 'defeat') && (
-        <RunEndView run={run} onNewRun={launchNewRun} />
+        <div className="space-y-3">
+          <RunEndView run={run} onNewRun={() => launchNewRun(run.loadoutId)} />
+          <div className="text-center">
+            <button
+              type="button"
+              onClick={() => {
+                play('tap');
+                commitRun(null);
+              }}
+              className="min-h-10 rounded-xl px-4 text-xs font-semibold text-haze hover:bg-white/5 hover:text-white"
+            >
+              Change expedition loadout
+            </button>
+          </div>
+        </div>
       )}
 
       {/* ---------- Modals ---------- */}

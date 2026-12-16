@@ -1,4 +1,5 @@
 import type { MathMode } from '@/data/curriculum';
+import type { SpireBackupData, SpireCareer, SpireRun } from '@/lib/spire/types';
 
 export type { MathMode } from '@/data/curriculum';
 
@@ -105,6 +106,8 @@ const QUEST_POOL: Array<Omit<DailyQuest, 'progress' | 'claimed'>> = [
   { id: 'earn_xp', label: 'Earn 60 XP', target: 60, gemReward: 15 },
   { id: 'daily_sky', label: 'Finish the Daily Sky', target: 1, gemReward: 10 },
   { id: 'correct_answers', label: 'Answer 4 questions right', target: 4, gemReward: 10 },
+  { id: 'spire_combats', label: 'Win 2 Starspire sectors', target: 2, gemReward: 15 },
+  { id: 'spire_cards', label: 'Play 12 Starspire cards', target: 12, gemReward: 10 },
 ];
 
 export function questsForDay(day: string): DailyQuest[] {
@@ -218,13 +221,44 @@ export function loadState(): RetentionState {
   }
 }
 
-export function exportStateJson(s: RetentionState): string {
+function sanitizeSpireBackup(raw: unknown): SpireBackupData | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const obj = raw as Record<string, unknown>;
+  const rawCareer = obj.career && typeof obj.career === 'object' ? (obj.career as Partial<SpireCareer>) : null;
+  const career: SpireCareer = {
+    runsPlayed:
+      typeof rawCareer?.runsPlayed === 'number' && Number.isFinite(rawCareer.runsPlayed)
+        ? Math.max(0, Math.round(rawCareer.runsPlayed))
+        : 0,
+    wins:
+      typeof rawCareer?.wins === 'number' && Number.isFinite(rawCareer.wins)
+        ? Math.max(0, Math.round(rawCareer.wins))
+        : 0,
+    bestFloor:
+      typeof rawCareer?.bestFloor === 'number' && Number.isFinite(rawCareer.bestFloor)
+        ? Math.max(0, Math.min(8, Math.round(rawCareer.bestFloor)))
+        : 0,
+  };
+  const candidateRun = obj.activeRun as Partial<SpireRun> | null | undefined;
+  const activeRun =
+    candidateRun &&
+    typeof candidateRun === 'object' &&
+    Array.isArray(candidateRun.deck) &&
+    Array.isArray(candidateRun.map) &&
+    typeof candidateRun.phase === 'string'
+      ? (candidateRun as SpireRun)
+      : null;
+  return { career, activeRun };
+}
+
+export function exportStateJson(s: RetentionState, spire?: SpireBackupData): string {
   return JSON.stringify(
     {
       app: 'AddySky',
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       state: s,
+      ...(spire ? { spire } : {}),
     },
     null,
     2,
@@ -234,7 +268,7 @@ export function exportStateJson(s: RetentionState): string {
 export function importStateJson(
   raw: string,
   now: Date = new Date(),
-): { ok: true; state: RetentionState } | { ok: false; error: string } {
+): { ok: true; state: RetentionState; spire?: SpireBackupData } | { ok: false; error: string } {
   try {
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     if (!parsed || typeof parsed !== 'object') return { ok: false, error: 'Backup file is not a valid JSON object.' };
@@ -246,7 +280,8 @@ export function importStateJson(
           : null;
     if (!candidate) return { ok: false, error: 'This does not look like an AddySky save backup.' };
     const sanitized = rollover(sanitizeLoadedState(candidate, now), now);
-    return { ok: true, state: sanitized };
+    const spire = sanitizeSpireBackup(parsed.spire);
+    return spire ? { ok: true, state: sanitized, spire } : { ok: true, state: sanitized };
   } catch {
     return { ok: false, error: 'Could not read JSON — check that the full backup text was pasted.' };
   }
@@ -474,11 +509,18 @@ export function awardSpireReward(
   s: RetentionState,
   baseXp: number,
   gemsGained: number,
+  combatsWon = 1,
 ): { state: RetentionState; xpGained: number; gemsGained: number; streakExtended: boolean } {
   const { state: xpState, gained } = awardXp(s, baseXp);
-  const withGems: RetentionState = { ...xpState, gems: xpState.gems + gemsGained };
-  const act = recordActivity(withGems);
+  let next: RetentionState = { ...xpState, gems: xpState.gems + gemsGained };
+  if (combatsWon > 0) next = bumpQuest(next, 'spire_combats', combatsWon);
+  const act = recordActivity(next);
   return { state: act.state, xpGained: gained, gemsGained, streakExtended: act.extended };
+}
+
+export function recordSpireCardPlayed(s: RetentionState, count = 1): RetentionState {
+  if (count <= 0) return s;
+  return bumpQuest(s, 'spire_cards', count);
 }
 
 export function claimQuest(s: RetentionState, id: string): { state: RetentionState; gems: number } {

@@ -1,4 +1,4 @@
-import type { CardDef, CosmicEventDef, EnemyDef, RelicDef } from './types';
+import type { CardDef, CosmicEventDef, EnemyDef, LoadoutDef, LoadoutId, RelicDef } from './types';
 
 /* -------------------------------------------------------------------------- */
 /*                                 CARD POOL                                  */
@@ -354,6 +354,47 @@ export const CARDS: Record<string, CardDef> = {
     base: { block: 14, draw: 2 },
     upgraded: { block: 18, draw: 3 },
   },
+
+  // --- Atlas Mastery Unlocks (Rare) ---
+  lagrange_anchor: {
+    id: 'lagrange_anchor',
+    name: 'Lagrange Anchor',
+    type: 'skill',
+    rarity: 'rare',
+    target: 'self',
+    cost: 1,
+    unlockedByCase: 1,
+    icon: 'orbit',
+    flavor: 'Park at L2 where Sun and Earth balance in silent equilibrium.',
+    base: { block: 9, gainOrbitShield: 2, draw: 1 },
+    upgraded: { block: 12, gainOrbitShield: 3, draw: 1 },
+  },
+  fraunhofer_prism: {
+    id: 'fraunhofer_prism',
+    name: 'Fraunhofer Prism',
+    type: 'power',
+    rarity: 'rare',
+    target: 'all_enemies',
+    cost: 1,
+    unlockedByCase: 2,
+    icon: 'prism',
+    flavor: 'Split starlight into dark absorption fingerprints — and turn up the heat.',
+    base: { gainStrength: 2, applyBurn: 3 },
+    upgraded: { gainStrength: 3, applyBurn: 5 },
+  },
+  kepler_photometer: {
+    id: 'kepler_photometer',
+    name: 'Kepler Photometer',
+    type: 'skill',
+    rarity: 'rare',
+    target: 'all_enemies',
+    cost: 1,
+    unlockedByCase: 3,
+    icon: 'eclipse',
+    flavor: 'Catch a 0.01% transit dip across a thousand light-years.',
+    base: { block: 8, applyVulnerable: 2, applyWeak: 2 },
+    upgraded: { block: 11, applyVulnerable: 3, applyWeak: 3 },
+  },
 };
 
 export const STARTER_DECK_IDS: string[] = [
@@ -370,8 +411,111 @@ export const STARTER_DECK_IDS: string[] = [
 ];
 
 export const REWARD_CARD_IDS = Object.values(CARDS)
-  .filter((c) => c.rarity !== 'starter')
+  .filter((c) => c.rarity !== 'starter' && c.unlockedByCase === undefined)
   .map((c) => c.id);
+
+export const ATLAS_UNLOCK_CARD_IDS = Object.values(CARDS)
+  .filter((c) => c.unlockedByCase !== undefined)
+  .map((c) => c.id);
+
+export const EXPEDITION_LOADOUTS: Record<LoadoutId, LoadoutDef> = {
+  standard: {
+    id: 'standard',
+    name: 'Standard Probe',
+    title: 'Balanced Explorer',
+    caseNumber: null,
+    requiredNodes: [],
+    summary: 'Reliable hull repairs after every sector with a balanced starter deck.',
+    maxHp: 70,
+    starterRelicId: 'solar_sail',
+    deckIds: STARTER_DECK_IDS,
+    signatureCardId: 'wien_shift',
+    unlockedCardId: null,
+    accent: 'gold',
+  },
+  orbital: {
+    id: 'orbital',
+    name: 'Orbital Pilot',
+    title: 'Case 1 · Gravitational Dance',
+    caseNumber: 1,
+    requiredNodes: ['1.1', '1.2'],
+    summary: 'Fast slingshot tempo with extra Turn 1 energy and card cycling.',
+    maxHp: 74,
+    starterRelicId: 'kepler_orrery',
+    deckIds: [
+      'solar_flare',
+      'solar_flare',
+      'solar_flare',
+      'magnetosphere',
+      'magnetosphere',
+      'magnetosphere',
+      'magnetosphere',
+      'perihelion_slingshot',
+      'escape_velocity',
+      'kepler_resonance',
+    ],
+    signatureCardId: 'kepler_resonance',
+    unlockedCardId: 'lagrange_anchor',
+    accent: 'nebula',
+  },
+  spectra: {
+    id: 'spectra',
+    name: 'Spectrum Weaver',
+    title: 'Case 2 · Decoding Starlight',
+    caseNumber: 2,
+    requiredNodes: ['2.1', '2.2'],
+    summary: 'Ignite intense Solar Burn stacks and detonate them with spectral spikes.',
+    maxHp: 68,
+    starterRelicId: 'wien_thermometer',
+    deckIds: [
+      'solar_flare',
+      'solar_flare',
+      'solar_flare',
+      'magnetosphere',
+      'magnetosphere',
+      'magnetosphere',
+      'magnetosphere',
+      'corona_ignition',
+      'planck_spike',
+      'hydrogen_balmer',
+    ],
+    signatureCardId: 'hydrogen_balmer',
+    unlockedCardId: 'fraunhofer_prism',
+    accent: 'coral',
+  },
+  transit: {
+    id: 'transit',
+    name: 'Transit Warden',
+    title: 'Case 3 · Shadows of Distant Worlds',
+    caseNumber: 3,
+    requiredNodes: ['3.1', '3.2'],
+    summary: 'Fortify massive Magnetosphere shields and slam enemies with Transit Eclipse.',
+    maxHp: 76,
+    starterRelicId: 'magnetar_core',
+    deckIds: [
+      'solar_flare',
+      'solar_flare',
+      'solar_flare',
+      'magnetosphere',
+      'magnetosphere',
+      'magnetosphere',
+      'magnetosphere',
+      'transit_eclipse',
+      'heliosphere',
+      'van_allen_belt',
+    ],
+    signatureCardId: 'transit_eclipse',
+    unlockedCardId: 'kepler_photometer',
+    accent: 'mint',
+  },
+};
+
+export const LOADOUT_LIST: LoadoutDef[] = [
+  EXPEDITION_LOADOUTS.standard,
+  EXPEDITION_LOADOUTS.orbital,
+  EXPEDITION_LOADOUTS.spectra,
+  EXPEDITION_LOADOUTS.transit,
+];
 
 /* -------------------------------------------------------------------------- */
 /*                               COSMIC RELICS                                */
@@ -726,7 +870,10 @@ export function describeCardEffect(def: CardDef, upgraded: boolean, dmgOverride?
     const t = def.target === 'all_enemies' ? ' to ALL' : '';
     parts.push(`Apply ${e.applyVulnerable} Gravity Well${t}.`);
   }
-  if (e.applyWeak) parts.push(`Apply ${e.applyWeak} Redshift.`);
+  if (e.applyWeak) {
+    const t = def.target === 'all_enemies' ? ' to ALL' : '';
+    parts.push(`Apply ${e.applyWeak} Redshift${t}.`);
+  }
   if (e.draw) parts.push(`Draw ${e.draw} card${e.draw > 1 ? 's' : ''}.`);
   if (e.energy) parts.push(`Gain +${e.energy} Energy.`);
   if (e.heal) parts.push(`Heal ${e.heal} Hull.`);

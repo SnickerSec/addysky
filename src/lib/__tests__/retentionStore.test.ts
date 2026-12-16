@@ -4,6 +4,7 @@ import {
   LEGACY_STORAGE_KEY,
   SHIELD_COST,
   STORAGE_KEY,
+  awardSpireReward,
   buyBoost,
   buyShield,
   claimQuest,
@@ -15,6 +16,7 @@ import {
   importStateJson,
   loadState,
   recordMiss,
+  recordSpireCardPlayed,
   repairStreak,
   rollover,
   sanitizeLoadedState,
@@ -150,6 +152,35 @@ describe('retentionStore rollover, streaks, and progression', () => {
     // Rejects invalid backups
     expect(importStateJson('not json').ok).toBe(false);
     expect(importStateJson('{"hello":"world"}').ok).toBe(false);
+  });
+
+  it('tracks Starspire daily quests and round-trips Starspire progress in Field Kit backups', () => {
+    const base = {
+      ...createInitialState(),
+      dailyQuests: [
+        { id: 'spire_combats', label: 'Win 2 Starspire sectors', target: 2, progress: 0, claimed: false, gemReward: 15 },
+        { id: 'spire_cards', label: 'Play 12 Starspire cards', target: 12, progress: 0, claimed: false, gemReward: 10 },
+      ],
+    };
+    const afterWin = awardSpireReward(base, 25, 4);
+    expect(afterWin.state.dailyQuests[0].progress).toBe(1);
+    expect(afterWin.state.gems).toBe(base.gems + 4);
+    expect(afterWin.state.streakCount).toBe(1);
+
+    const afterCards = recordSpireCardPlayed(afterWin.state, 5);
+    expect(afterCards.dailyQuests[1].progress).toBe(5);
+
+    const spirePayload = {
+      career: { runsPlayed: 4, wins: 2, bestFloor: 8 },
+      activeRun: null,
+    };
+    const backup = exportStateJson(afterCards, spirePayload);
+    const restored = importStateJson(backup);
+    expect(restored.ok).toBe(true);
+    if (restored.ok) {
+      expect(restored.spire).toEqual(spirePayload);
+      expect(restored.state.xp).toBe(afterCards.xp);
+    }
   });
 });
 

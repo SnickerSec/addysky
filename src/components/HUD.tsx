@@ -117,14 +117,14 @@ export function HUD() {
             aria-label="AddySky home"
             className="group relative hidden shrink-0 flex-col items-start justify-center rounded-xl px-1.5 py-0.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold md:inline-flex"
           >
-            <span className="font-brand bg-gradient-to-r from-gold-soft via-white to-nebula-soft bg-clip-text px-0.5 pb-0.5 text-[28px] font-bold leading-none tracking-normal text-transparent transition-[filter] duration-200 group-hover:drop-shadow-[0_0_12px_rgba(251,191,36,0.45)]">
+            <span className="font-brand bg-gradient-to-r from-gold-soft via-white to-nebula-soft bg-clip-text px-0.5 pb-1 text-[32px] font-normal leading-none tracking-normal text-transparent [-webkit-text-stroke:0.6px_transparent] transition-[filter] duration-200 group-hover:drop-shadow-[0_0_12px_rgba(251,191,36,0.45)]">
               AddySky
             </span>
             <svg
               aria-hidden="true"
               viewBox="0 0 112 10"
               fill="none"
-              className="-mt-1 h-2.5 w-[104px] overflow-visible opacity-80 transition duration-200 group-hover:opacity-100"
+              className="-mt-1 h-2.5 w-[116px] overflow-visible opacity-80 transition duration-200 group-hover:opacity-100"
             >
               <defs>
                 <linearGradient id="addysky-trail" x1="0" y1="7" x2="102" y2="2" gradientUnits="userSpaceOnUse">
