@@ -13,6 +13,7 @@ import {
 } from '@/lib/spire/engine';
 import { PROGRESS_SAVED_EVENT } from '@/lib/saveEvents';
 import { SYNC_META_KEY, createProgressSync, parseMeta, type SyncMeta, type SyncStatus } from '@/lib/progressSync';
+import { createPasskey, removeAllPasskeys, askForPasskey } from '@/lib/passkeyClient';
 import type { PlayerProfile } from '@/lib/profile';
 import type { MathMode } from '@/data/curriculum';
 import { installAudioUnlock, play, setSoundEnabled } from '@/lib/audio';
@@ -53,10 +54,14 @@ interface StoreApi {
   /** Clears progress but keeps the profile, which has its own remove button. */
   resetAll: () => void;
   setProfile: (profile: PlayerProfile | null) => void;
-  onlineSave: { status: SyncStatus; savedAt: number | null };
+  onlineSave: { status: SyncStatus; savedAt: number | null; protected: boolean };
   /** Deletes the online copy and turns online saving off; resolves false if the server couldn't be reached. */
   deleteOnlineSave: () => Promise<boolean>;
   turnOnOnlineSave: () => void;
+  /** These throw a PasskeyError when they don't succeed. */
+  protectWithPasskey: () => Promise<void>;
+  restoreWithPasskey: () => Promise<void>;
+  removePasskeys: () => Promise<void>;
 }
 
 /** One online save at a time across open tabs; older browsers without locks go one tab at a time. */
@@ -71,7 +76,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [ui, setUiState] = useState<UI>({ fieldKitOpen: false, repairOpen: false });
   const ref = useRef(state);
-  const [onlineSave, setOnlineSave] = useState<StoreApi['onlineSave']>({ status: 'checking', savedAt: null });
+  const [onlineSave, setOnlineSave] = useState<StoreApi['onlineSave']>({ status: 'checking', savedAt: null, protected: false });
   const syncRef = useRef<ReturnType<typeof createProgressSync> | null>(null);
 
   const commit = useCallback((next: S.RetentionState) => {
@@ -131,10 +136,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       },
       fetch: (...args) => window.fetch(...args),
       lock: tabLock,
-      onStatus: (status, savedAt) => setOnlineSave({ status, savedAt }),
+      onStatus: (status, meta) => setOnlineSave({ status, savedAt: meta.savedAt, protected: meta.protected }),
     });
     syncRef.current = sync;
-    const onHide = () => document.visibilityState === 'hidden' && void sync.sync(true);
+    const onHide = () => (document.visibilityState === 'hidden' ? void sync.sync(true) : sync.resumed());
     // Another tab saved: follow it, so this tab can't later overwrite newer progress.
     const onPageShow = (e: PageTransitionEvent) => {
       if (!e.persisted) return; // A page restored by the back button missed any storage events.
@@ -239,6 +244,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       importBackup: (raw) => {
         const res = S.importStateJson(raw);
         if (!res.ok) return res;
+        syncRef.current?.replaceOnline();
         commit({ ...res.state, profile: res.state.profile ?? ref.current.profile });
         if (res.spire) {
           saveSpireCareer(res.spire.career);
@@ -249,6 +255,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       },
       setProfile: (profile) => void update((s) => ({ ...s, profile })),
       resetAll: () => {
+        syncRef.current?.replaceOnline();
         commit({ ...S.createInitialState(), profile: ref.current.profile });
         saveSpireRun(null);
         saveSpireCareer({ runsPlayed: 0, wins: 0, bestFloor: 0 });
@@ -262,6 +269,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       onlineSave,
       deleteOnlineSave: () => syncRef.current?.deleteOnline() ?? Promise.resolve(false),
       turnOnOnlineSave: () => void syncRef.current?.turnOn(),
+      protectWithPasskey: async () => {
+        await createPasskey();
+        syncRef.current?.setProtected(true);
+      },
+      restoreWithPasskey: async () => {
+        const verify = await askForPasskey();
+        await syncRef.current?.signIn(verify);
+      },
+      removePasskeys: async () => {
+        await removeAllPasskeys();
+        syncRef.current?.setProtected(false);
+      },
     }),
     [state, hydrated, ui, setUi, update, commit, onlineSave],
   );

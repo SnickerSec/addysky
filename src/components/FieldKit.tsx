@@ -5,6 +5,7 @@ import { Cloud, CloudOff, Copy, Download, Gem, RotateCcw, Shield, Upload, Volume
 import { BottomSheet } from './BottomSheet';
 import { formatCountdown, useNow, useStore } from './StoreProvider';
 import { MathDial } from './HUD';
+import { PasskeyControls } from './PasskeyControls';
 import { ProfileCard } from './ProfileCard';
 import { QuestList } from './QuestList';
 import { BOOST_COST, MAX_SHIELDS, SHIELD_COST, exportStateJson, isBoostActive } from '@/lib/retentionStore';
@@ -278,7 +279,7 @@ function OnlineSave({ now }: { now: number }) {
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-white">Online saving</p>
           <p className="text-xs text-haze">{text}</p>
-          {!off && <p className="mt-1 text-xs text-haze">Only your game progress and nickname are saved, never an email. It works in this browser only.</p>}
+          {!off && <p className="mt-1 text-xs text-haze">Only your game progress and nickname are saved, never an email.</p>}
         </div>
         <Icon className={`h-5 w-5 shrink-0 ${status === 'saved' ? 'text-mint' : 'text-haze'}`} aria-hidden />
       </div>
@@ -294,6 +295,7 @@ function OnlineSave({ now }: { now: number }) {
         <div className="mt-2.5 rounded-xl border border-coral/40 bg-coral/5 p-3 text-sm">
           <p className="mb-2 text-coral-soft">
             Delete your online copy? Your progress stays on this device, and online saving turns off.
+            {onlineSave.protected && ' This also removes protection and turns off online saving on your other devices.'}
           </p>
           {failed && (
             <p role="alert" className="mb-2 text-xs text-white">
@@ -333,6 +335,7 @@ function OnlineSave({ now }: { now: number }) {
           Delete my online data
         </button>
       )}
+      <PasskeyControls />
     </div>
   );
 }

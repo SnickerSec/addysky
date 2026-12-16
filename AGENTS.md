@@ -27,6 +27,10 @@ uncommitted changes alone.
   and saves on the device only. New progress must go through `saveState`, `saveSpireRun` or
   `saveSpireCareer`, and new `RetentionState` fields need a default in `createInitialState`
   or the server drops them.
+- Passkeys ("Protect with Face ID") belong to the `addysky.com` domain. Moving the site to
+  another domain makes every player's passkey stop working.
+- Several devices can share one online save. Anything that deliberately lowers progress, like a
+  reset, must call `replaceOnline()` first or a merge with another device will undo it.
 - Fonts come from `@fontsource-variable` packages. Don't use `next/font/google`: it
   downloads fonts during the build, which has failed deploys.
 - Increase the `CACHE` version in `public/sw.js` when changing its page list or the icons.

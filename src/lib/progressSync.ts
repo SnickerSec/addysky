@@ -10,6 +10,8 @@ export const SYNC_META_KEY = 'addysky.sync.v1';
 const SAVE_DELAY_MS = 4_000;
 const RETRY_MIN_MS = 15_000;
 const RETRY_MAX_MS = 10 * 60_000;
+/** Coming back to the app after this long checks for progress made on another device. */
+const RECHECK_MS = 60_000;
 /** Browsers reject keepalive requests over 64 KB. */
 const KEEPALIVE_LIMIT = 60_000;
 
@@ -21,6 +23,10 @@ export interface SyncMeta {
   savedAt: number | null;
   /** The player deleted their online copy, so stay local until they turn saving back on. */
   off: boolean;
+  /** The player has a passkey, so other devices may share this save. */
+  protected: boolean;
+  /** A reset or restored backup should replace the online copy, even if another device changed it. */
+  replace: boolean;
 }
 
 export type SyncStatus = 'checking' | 'empty' | 'saving' | 'saved' | 'local' | 'off';
@@ -33,16 +39,23 @@ export interface SyncDeps {
   fetch: typeof fetch;
   /** Runs one job at a time across every open tab. */
   lock: <T>(job: () => Promise<T>) => Promise<T>;
-  onStatus: (status: SyncStatus, savedAt: number | null) => void;
+  onStatus: (status: SyncStatus, meta: SyncMeta) => void;
 }
 
-export const EMPTY_META: SyncMeta = { revision: null, hash: null, savedAt: null, off: false };
+export const EMPTY_META: SyncMeta = { revision: null, hash: null, savedAt: null, off: false, protected: false, replace: false };
 
 export function parseMeta(raw: string | null): SyncMeta {
   try {
     const p = JSON.parse(raw ?? 'null') as Partial<SyncMeta> | null;
     const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-    return { revision: num(p?.revision), hash: num(p?.hash), savedAt: num(p?.savedAt), off: p?.off === true };
+    return {
+      revision: num(p?.revision),
+      hash: num(p?.hash),
+      savedAt: num(p?.savedAt),
+      off: p?.off === true,
+      protected: p?.protected === true,
+      replace: p?.replace === true,
+    };
   } catch {
     return EMPTY_META;
   }
@@ -53,6 +66,7 @@ const fingerprint = (save: ProgressSave) => hashString(JSON.stringify(save));
 interface Remote {
   save: ProgressSave;
   revision: number;
+  protected: boolean;
 }
 
 class SyncError extends Error {
@@ -63,13 +77,14 @@ class SyncError extends Error {
 
 export function createProgressSync(deps: SyncDeps) {
   let checked = false;
+  let checkedAt = 0;
   let stopped = false;
   let gaveUp = false;
   let retryMs = RETRY_MIN_MS;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let retrying = false;
 
-  const status = (s: SyncStatus) => !stopped && deps.onStatus(s, deps.readMeta().savedAt);
+  const status = (s: SyncStatus) => !stopped && deps.onStatus(s, deps.readMeta());
 
   const request = async (method: string, body?: string, closing = false): Promise<Response> => {
     const res = await deps.fetch('/api/progress', {
@@ -85,11 +100,11 @@ export function createProgressSync(deps: SyncDeps) {
     return res;
   };
 
-  const parseRemote = (body: { save?: unknown; revision?: unknown }): Remote | null => {
+  const parseRemote = (body: { save?: unknown; revision?: unknown; protected?: unknown }): Remote | null => {
     if (body.save == null) return null;
     const save = normalizeSave(body.save);
     if (!save || typeof body.revision !== 'number') throw new SyncError();
-    return { save, revision: body.revision };
+    return { save, revision: body.revision, protected: body.protected === true };
   };
 
   const reconcile = (remote: Remote | null) => {
@@ -98,7 +113,14 @@ export function createProgressSync(deps: SyncDeps) {
       deps.writeMeta({ ...EMPTY_META, off: meta.off });
       return;
     }
-    if (remote.revision === meta.revision) return;
+    if (remote.revision === meta.revision) {
+      if (remote.protected !== meta.protected) deps.writeMeta({ ...meta, protected: remote.protected });
+      return;
+    }
+    if (meta.replace) {
+      deps.writeMeta({ ...meta, revision: remote.revision, hash: null, protected: remote.protected });
+      return;
+    }
     const local = deps.read();
     const unchanged = meta.hash !== null ? fingerprint(local) === meta.hash : !hasProgress(local);
     deps.apply(unchanged ? remote.save : mergeSaves(local, remote.save));
@@ -107,16 +129,25 @@ export function createProgressSync(deps: SyncDeps) {
       revision: remote.revision,
       hash: unchanged ? fingerprint(deps.read()) : null,
       savedAt: Date.now(),
+      protected: remote.protected,
     });
+  };
+
+  /** The player deleted their online data from another device. Keep this copy, but don't upload it. */
+  const deletedElsewhere = () => {
+    checked = false;
+    deps.writeMeta({ ...EMPTY_META, off: true });
   };
 
   const check = async () => {
     const res = await request('GET');
+    if (res.status === 410) return deletedElsewhere();
     if (!res.ok) throw new SyncError();
     const remote = parseRemote(await res.json());
     if (stopped) return;
     reconcile(remote);
     checked = true;
+    checkedAt = Date.now();
   };
 
   const run = async (closing: boolean) => {
@@ -126,11 +157,15 @@ export function createProgressSync(deps: SyncDeps) {
       if (deps.readMeta().off) return status('off');
       if (!checked) await check();
       if (stopped) return;
+      if (deps.readMeta().off) return status('off');
 
       const meta = deps.readMeta();
       const local = deps.read();
       const hash = fingerprint(local);
-      if (hash === meta.hash) return status('saved');
+      if (hash === meta.hash) {
+        if (meta.replace) deps.writeMeta({ ...meta, replace: false });
+        return status('saved');
+      }
       if (meta.revision === null && !hasProgress(local)) return status('empty');
 
       status('saving');
@@ -139,11 +174,13 @@ export function createProgressSync(deps: SyncDeps) {
         const remote = parseRemote(await res.json());
         if (stopped) return;
         reconcile(remote);
+      } else if (res.status === 410) {
+        deletedElsewhere();
       } else if (res.status === 428) {
         checked = false; // The cookie is gone: ask for a new one, then save again.
       } else if (res.ok) {
         const { revision } = (await res.json()) as { revision: number };
-        deps.writeMeta({ ...meta, revision, hash, savedAt: Date.now() });
+        deps.writeMeta({ ...meta, revision, hash, savedAt: Date.now(), replace: false });
         if (fingerprint(deps.read()) !== hash) schedule(SAVE_DELAY_MS);
         return status('saved');
       } else {
@@ -187,6 +224,41 @@ export function createProgressSync(deps: SyncDeps) {
     sync,
     /** Progress changed: save soon, grouping quick changes together. */
     changed: () => schedule(SAVE_DELAY_MS),
+    /** The player came back to the app. */
+    resumed: () => {
+      if (!checked || Date.now() - checkedAt < RECHECK_MS) return;
+      checked = false;
+      void sync();
+    },
+    /** Call when the player resets or restores a backup, so a merge can't undo it. */
+    replaceOnline: () => {
+      const meta = deps.readMeta();
+      if (!meta.off && meta.revision !== null) deps.writeMeta({ ...meta, replace: true });
+    },
+    setProtected: (on: boolean) => {
+      deps.writeMeta({ ...deps.readMeta(), protected: on });
+      status(deps.readMeta().off ? 'off' : 'saved');
+    },
+    /**
+     * Switches to the save a passkey unlocked. `verify` runs with other saving paused, because it
+     * changes which online save this browser writes to.
+     */
+    signIn: async (verify: () => Promise<unknown>): Promise<void> => {
+      await deps.lock(async () => {
+        const remote = parseRemote((await verify()) as Parameters<typeof parseRemote>[0]);
+        if (!remote) throw new SyncError();
+        const local = deps.read();
+        const { profile } = remote.save.state;
+        const merged = mergeSaves(local, remote.save);
+        // They are signing in as this player, so that profile wins over one made here.
+        deps.apply(profile ? { ...merged, state: { ...merged.state, profile } } : merged);
+        deps.writeMeta({ ...EMPTY_META, revision: remote.revision, savedAt: Date.now(), protected: true });
+        checked = true;
+        checkedAt = Date.now();
+        gaveUp = false;
+      });
+      await sync();
+    },
     /** The connection came back, so don't wait out a long retry. */
     online: () => {
       if (retrying) void sync();
