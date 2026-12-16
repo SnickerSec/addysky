@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Check, Crown, Flag, Heart, Layers, Lock, Play, RotateCcw, Sparkles, Swords } from 'lucide-react';
+import { ArrowRight, Check, Crown, Flag, Heart, Layers, Lock, Music, Play, RotateCcw, Sparkles, Swords } from 'lucide-react';
 import { useStore } from '@/components/StoreProvider';
 import { Celebration } from '@/components/Celebration';
 import { BottomSheet } from '@/components/BottomSheet';
@@ -45,7 +45,8 @@ import {
   shopRemoveCard,
 } from '@/lib/spire/engine';
 import type { CardInstance, LoadoutId, SpireCareer, SpireRun } from '@/lib/spire/types';
-import { haptic, play } from '@/lib/audio';
+import { haptic, play, unlockAudio } from '@/lib/audio';
+import { spireMusic, type SpireMusicMood } from '@/lib/spireMusic';
 
 const ACCENT_RING = {
   gold: 'border-gold/70 bg-gold/10',
@@ -71,6 +72,7 @@ export default function SpirePage() {
   const [relicSheetOpen, setRelicSheetOpen] = useState(false);
   const [confirmAbandon, setConfirmAbandon] = useState(false);
   const [burst, setBurst] = useState(0);
+  const [musicOn, setMusicOn] = useState(true);
 
   const unlocks = useMemo(
     () => getAtlasSpireUnlocks(state.completedNodeIds, state.completedModes),
@@ -83,10 +85,42 @@ export default function SpirePage() {
       setCareer(loadSpireCareer());
     };
     sync();
+    setMusicOn(spireMusic.isMusicEnabled());
     setLoaded(true);
+    spireMusic.setActive(true);
     window.addEventListener(SPIRE_SYNC_EVENT, sync);
-    return () => window.removeEventListener(SPIRE_SYNC_EVENT, sync);
+    return () => {
+      window.removeEventListener(SPIRE_SYNC_EVENT, sync);
+      spireMusic.setActive(false);
+    };
   }, []);
+
+  // Adaptive Starspire soundtrack mood synced to active room & encounter tier
+  const musicMood: SpireMusicMood = !run
+    ? 'map'
+    : run.phase === 'combat'
+      ? run.combat?.tier === 'boss'
+        ? 'boss'
+        : run.combat?.tier === 'elite'
+          ? 'elite'
+          : 'combat'
+      : run.phase === 'reward' || run.phase === 'rest'
+        ? 'reward'
+        : run.phase === 'victory' || run.phase === 'defeat'
+          ? 'silent'
+          : 'map';
+
+  useEffect(() => {
+    spireMusic.setMood(musicMood);
+  }, [musicMood]);
+
+  const toggleMusic = () => {
+    unlockAudio();
+    const next = !musicOn;
+    setMusicOn(next);
+    spireMusic.setMusicEnabled(next);
+    play('toggle');
+  };
 
   useEffect(() => {
     if (!unlocks.unlockedLoadoutIds.includes(selectedLoadout)) {
@@ -110,7 +144,7 @@ export default function SpirePage() {
     const justWonCombat = prev?.phase === 'combat' && (next.phase === 'reward' || next.phase === 'victory');
     if (justWonCombat && next.reward) {
       awardSpireReward(next.reward.xpAwarded, next.reward.gemsAwarded);
-      play(next.phase === 'victory' ? 'chime' : 'streak');
+      play(next.phase === 'victory' ? 'victory_fanfare' : 'streak');
       if (next.phase === 'victory' || prev?.combat?.tier === 'elite') setBurst((b) => b + 1);
     }
 
@@ -120,7 +154,7 @@ export default function SpirePage() {
       (prev?.phase !== 'defeat' && next.phase === 'defeat');
     if (justEnded) {
       if (next.phase === 'defeat') {
-        play('wrong');
+        play('defeat_sting');
         haptic(50);
       }
       setCareer((c) => recordCareerProgress(c, next, true));
@@ -358,6 +392,21 @@ export default function SpirePage() {
         <div className="flex flex-wrap items-center gap-1.5 max-md:shrink-0 max-md:flex-nowrap max-md:gap-1">
           <button
             type="button"
+            onClick={toggleMusic}
+            aria-pressed={musicOn}
+            aria-label={musicOn ? 'Pause Starspire music' : 'Play Starspire music'}
+            title={musicOn ? 'Music On' : 'Music Off'}
+            className={`flex min-h-9 max-md:min-h-10 items-center gap-1 rounded-xl border px-2 text-xs font-semibold transition ${
+              musicOn && state.soundEnabled
+                ? 'border-gold/35 bg-gold/10 text-gold-soft hover:bg-gold/15'
+                : 'border-card-line bg-ink-700 text-haze hover:text-white'
+            }`}
+          >
+            <Music className={`h-3.5 w-3.5 ${musicOn && state.soundEnabled ? '' : 'opacity-45'}`} />
+            <span className="hidden lg:inline">{musicOn ? 'Music' : 'Muted'}</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setRelicSheetOpen(true)}
             aria-label={`Relics (${run.relicIds.length})`}
             className="flex min-h-9 max-md:min-h-10 items-center gap-1 rounded-xl border border-nebula/35 bg-nebula/10 px-2.5 text-xs font-semibold text-nebula-soft hover:bg-nebula/15"
@@ -394,7 +443,10 @@ export default function SpirePage() {
         <StarMapView
           run={run}
           onSelectNode={(id) => {
-            play('tap');
+            const node = run.map.find((n) => n.id === id);
+            if (node?.kind === 'boss' || node?.kind === 'elite') play('boss_enter');
+            else if (node?.kind === 'combat') play('card_shuffle');
+            else play('tap');
             commitRun(enterNode(run, id), run);
           }}
         />
@@ -433,11 +485,11 @@ export default function SpirePage() {
             commitRun(claimRewardStardust(run), run);
           }}
           onClaimRelic={() => {
-            play('chime');
+            play('relic_equip');
             commitRun(claimRewardRelic(run), run);
           }}
           onPickCard={(defId) => {
-            play('correct');
+            play('card_draw');
             commitRun(pickRewardCard(run, defId), run);
           }}
           onContinue={() => {
@@ -455,7 +507,7 @@ export default function SpirePage() {
             commitRun(restHeal(run), run);
           }}
           onUpgrade={(uid) => {
-            play('streak');
+            play('card_upgrade');
             commitRun(restUpgradeCard(run, uid), run);
           }}
         />
@@ -469,11 +521,11 @@ export default function SpirePage() {
             commitRun(shopBuyCard(run, i), run);
           }}
           onBuyRelic={() => {
-            play('chime');
+            play('relic_equip');
             commitRun(shopBuyRelic(run), run);
           }}
           onRemoveCard={(uid) => {
-            play('whoosh');
+            play('card_purge');
             commitRun(shopRemoveCard(run, uid), run);
           }}
           onLeave={() => {
