@@ -11,6 +11,7 @@ import {
   orbitParams,
   transitParams,
 } from '@/data/exoplanets';
+import { GAIA_URL, REAL_STARS } from '@/data/realStars';
 import { SimControls, SimStage, WIDE_TRANSIT_SLIDERS, describeOutcome, type SimParams } from '@/components/sims/Simulator';
 import { useStore } from '@/components/StoreProvider';
 import { play } from '@/lib/audio';
@@ -322,7 +323,7 @@ export default function SandboxPage() {
         {/* Stage */}
         <div className="sim-pinned sticky top-[calc(var(--hud-shown)+var(--safe-top))] z-20 -mx-2 bg-ink px-2 pb-2 pt-1 lg:order-2 lg:top-[calc(var(--hud-h)+24px)] lg:mx-0 lg:self-start lg:p-0">
           <div className="relative h-[42dvh] overflow-hidden rounded-3xl border border-white/10 bg-ink-900 shadow-[0_20px_60px_rgba(0,0,0,0.45)] lg:h-[calc(100dvh-var(--hud-h)-120px)]">
-            <SimStage type={sim} params={params} />
+            <SimStage type={sim} params={params} realStars />
           </div>
         </div>
 
@@ -353,6 +354,16 @@ export default function SandboxPage() {
                 <a href={EXOPLANET_SOURCE_URL} target="_blank" rel="noreferrer" className="text-gold-soft underline">
                   NASA Exoplanet Archive
                 </a>
+              </p>
+            )}
+            {sim === 'hr_diagram' && (
+              <p className="mt-2 text-xs leading-relaxed text-slate-300">
+                The small dots are {REAL_STARS.length} real stars measured by the Gaia space telescope. They’re picked to show each
+                group, so they don’t show how common each kind is: most real stars are red dwarfs. Data:{' '}
+                <a href={GAIA_URL} target="_blank" rel="noreferrer" className="text-gold-soft underline">
+                  ESA/Gaia/DPAC
+                </a>
+                ; white dwarfs from Gentile Fusillo et al. 2021.
               </p>
             )}
           </section>
