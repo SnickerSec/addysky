@@ -423,6 +423,19 @@ export const CARDS: Record<string, CardDef> = {
     base: { energy: 2, draw: 3 },
     upgraded: { energy: 3, draw: 4 },
   },
+  syzygy_alignment: {
+    id: 'syzygy_alignment',
+    name: 'Syzygy Alignment',
+    type: 'power',
+    rarity: 'rare',
+    target: 'self',
+    cost: 1,
+    unlockedByCase: 6,
+    icon: 'eclipse',
+    flavor: 'Sun, Earth, and Moon snap into one razor-sharp line of defensive harmony.',
+    base: { gainDexterity: 2, gainOrbitShield: 3 },
+    upgraded: { gainDexterity: 3, gainOrbitShield: 4 },
+  },
 };
 
 export const STARTER_DECK_IDS: string[] = [
@@ -586,6 +599,31 @@ export const EXPEDITION_LOADOUTS: Record<LoadoutId, LoadoutDef> = {
     unlockedCardId: 'hubble_horizon',
     accent: 'nebula',
   },
+  eclipse: {
+    id: 'eclipse',
+    name: 'Eclipse Seer',
+    title: 'Case 6 · Earth, Sun & Moon',
+    caseNumber: 6,
+    requiredNodes: ['6.1', '6.2', '6.3'],
+    summary: 'Turn shadows into momentum with Horizon Lens rewards on every collapse and fortified Tidal Lock control.',
+    maxHp: 74,
+    starterRelicId: 'horizon_lens',
+    deckIds: [
+      'solar_flare',
+      'solar_flare',
+      'solar_flare',
+      'magnetosphere',
+      'magnetosphere',
+      'magnetosphere',
+      'magnetosphere',
+      'tidal_lock',
+      'transit_eclipse',
+      'nebula_veil',
+    ],
+    signatureCardId: 'tidal_lock',
+    unlockedCardId: 'syzygy_alignment',
+    accent: 'gold',
+  },
 };
 
 export const LOADOUT_LIST: LoadoutDef[] = [
@@ -595,6 +633,7 @@ export const LOADOUT_LIST: LoadoutDef[] = [
   EXPEDITION_LOADOUTS.transit,
   EXPEDITION_LOADOUTS.supergiant,
   EXPEDITION_LOADOUTS.redshift,
+  EXPEDITION_LOADOUTS.eclipse,
 ];
 
 /* -------------------------------------------------------------------------- */

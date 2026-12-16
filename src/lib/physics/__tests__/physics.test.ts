@@ -32,6 +32,18 @@ import {
   observedWavelengthNm,
   velocityFromWavelengthKms,
 } from '../doppler';
+import {
+  beamIntensityPct,
+  daylightHours,
+  eclipseStatus,
+  extraSynodicDegrees,
+  moonCycleDay,
+  moonIlluminationPct,
+  moonPhaseNameFromAngle,
+  noonSunAltitudeDeg,
+  solarDeclinationDeg,
+  sunMoonDiameterRatio,
+} from '../skyGeometry';
 
 describe('orbital mechanics physics', () => {
   it('computes Earth circular and escape velocities at 1 AU around 1 M☉', () => {
@@ -163,5 +175,33 @@ describe('Doppler shift and Hubble expansion physics', () => {
     expect(hubbleDistanceMpc(21000)).toBeCloseTo(300, 5);
     expect(hubbleDistanceMpc(-3000)).toBe(0);
     expect(hubbleVelocityKms(100)).toBeCloseTo(7000, 5);
+  });
+});
+
+describe('seasons, lunar phases, and eclipse geometry', () => {
+  it('computes solar declination, noon altitude, beam intensity, and daylight hours', () => {
+    expect(solarDeclinationDeg(90, 23.5)).toBeCloseTo(23.5, 4);
+    expect(solarDeclinationDeg(270, 23.5)).toBeCloseTo(-23.5, 4);
+    expect(noonSunAltitudeDeg(40, 23.5, 90)).toBeCloseTo(73.5, 4);
+    expect(noonSunAltitudeDeg(40, 23.5, 270)).toBeCloseTo(26.5, 4);
+    expect(beamIntensityPct(40, 23.5, 90)).toBeGreaterThan(90);
+    expect(beamIntensityPct(40, 23.5, 270)).toBeLessThan(50);
+    expect(daylightHours(40, 23.5, 0)).toBeCloseTo(12, 4);
+    expect(daylightHours(70, 23.5, 90)).toBe(24); // Arctic midnight sun
+  });
+
+  it('models lunar illumination, synodic cycle days, and eclipse alignment', () => {
+    expect(moonIlluminationPct(0)).toBe(0);
+    expect(moonIlluminationPct(90)).toBe(50);
+    expect(moonIlluminationPct(120)).toBe(75);
+    expect(moonIlluminationPct(180)).toBe(100);
+    expect(moonCycleDay(90)).toBeCloseTo(7.38, 2);
+    expect(moonPhaseNameFromAngle(180)).toBe('Full Moon');
+
+    expect(eclipseStatus(0, 0)).toBe('Total Solar Eclipse');
+    expect(eclipseStatus(180, 0)).toBe('Total Lunar Eclipse');
+    expect(eclipseStatus(180, 3.5)).toBe('None');
+    expect(extraSynodicDegrees()).toBeCloseTo(29.1, 1);
+    expect(sunMoonDiameterRatio()).toBeCloseTo(400.8, 0);
   });
 });

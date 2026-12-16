@@ -13,8 +13,11 @@ import { TransitStage } from './TransitStage';
 import { HrStage } from './HrStage';
 import { LifeStageView } from './LifeStage';
 import { DopplerStage } from './DopplerStage';
+import { SeasonsStage } from './SeasonsStage';
+import { MoonPhaseStage } from './MoonPhaseStage';
 import { describeLife, describeStar, formatWide, stageAt } from '@/lib/physics/stars';
 import { describeDoppler } from '@/lib/physics/doppler';
+import { describeMoonEclipse, describeSeasons, orbitSeasonLabel } from '@/lib/physics/skyGeometry';
 import { play } from '@/lib/audio';
 
 export type SimParams = Record<string, number>;
@@ -92,6 +95,56 @@ export const SLIDERS: Record<SimulatorType, SliderDef[]> = {
       hint: 'Negative = approaching (blueshift) · Positive = receding (redshift)',
     },
   ],
+  seasons_tilt: [
+    {
+      key: 'orbitAngle',
+      label: 'Earth Orbit Position',
+      min: 0,
+      max: 360,
+      step: 5,
+      unit: '°',
+      format: (v) => `${Math.round(v)}° (${orbitSeasonLabel(v)})`,
+    },
+    {
+      key: 'axialTilt',
+      label: 'Axial Tilt',
+      min: 0,
+      max: 45,
+      step: 0.5,
+      unit: '°',
+      format: (v) => v.toFixed(1),
+    },
+    {
+      key: 'latitude',
+      label: 'Observer Latitude',
+      min: 0,
+      max: 75,
+      step: 1,
+      unit: '°N',
+      format: (v) => Math.round(v).toString(),
+    },
+  ],
+  moon_eclipses: [
+    {
+      key: 'moonAngle',
+      label: 'Moon Orbit Angle',
+      min: 0,
+      max: 360,
+      step: 5,
+      unit: '°',
+      format: (v) => Math.round(v).toString(),
+    },
+    {
+      key: 'nodeTilt',
+      label: 'Ecliptic Offset (5° Tilt)',
+      min: -5,
+      max: 5,
+      step: 0.1,
+      unit: '°',
+      format: (v) => `${v >= 0 ? '+' : ''}${v.toFixed(1)}`,
+      hint: '0° lines up with the Sun-Earth shadow plane for eclipses',
+    },
+  ],
 };
 
 export function enabledElements(p: SimParams): ElementId[] {
@@ -125,9 +178,23 @@ export function SimStage({ type, params }: { type: SimulatorType; params: SimPar
   );
   const life = useMemo(() => ({ mass: params.mass, life: params.life }), [params.mass, params.life]);
   const doppler = useMemo(() => ({ velocity: params.velocity ?? 0 }), [params.velocity]);
+  const seasons = useMemo(
+    () => ({
+      orbitAngle: params.orbitAngle ?? 90,
+      axialTilt: params.axialTilt ?? 23.5,
+      latitude: params.latitude ?? 40,
+    }),
+    [params.orbitAngle, params.axialTilt, params.latitude],
+  );
+  const moonEclipses = useMemo(
+    () => ({ moonAngle: params.moonAngle ?? 90, nodeTilt: params.nodeTilt ?? 3.5 }),
+    [params.moonAngle, params.nodeTilt],
+  );
   if (type === 'hr_diagram') return <HrStage params={hr} />;
   if (type === 'stellar_life') return <LifeStageView params={life} />;
   if (type === 'doppler_redshift') return <DopplerStage params={doppler} />;
+  if (type === 'seasons_tilt') return <SeasonsStage params={seasons} />;
+  if (type === 'moon_eclipses') return <MoonPhaseStage params={moonEclipses} />;
   if (type === 'orbital_sandbox') return <OrbitalStage params={orbital} />;
   if (type === 'stellar_spectra') return <SpectraStage params={spectra} />;
   return <TransitStage params={transit} />;
@@ -139,6 +206,12 @@ export function describeOutcome(type: SimulatorType, p: SimParams): string {
   if (type === 'hr_diagram') return describeStar(p.radius, p.temperature);
   if (type === 'stellar_life') return describeLife(p.mass, p.life);
   if (type === 'doppler_redshift') return describeDoppler({ velocity: p.velocity ?? 0 });
+  if (type === 'seasons_tilt') {
+    return describeSeasons({ orbitAngle: p.orbitAngle ?? 90, axialTilt: p.axialTilt ?? 23.5, latitude: p.latitude ?? 40 });
+  }
+  if (type === 'moon_eclipses') {
+    return describeMoonEclipse({ moonAngle: p.moonAngle ?? 90, nodeTilt: p.nodeTilt ?? 3.5 });
+  }
   return describeTransit({
     planetRadius: p.planetRadius,
     starRadius: p.starRadius,

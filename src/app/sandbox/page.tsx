@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ChartScatter, Compass, Hourglass, Orbit, Radio, RotateCcw, Sparkles, SunDim } from 'lucide-react';
+import { ChartScatter, Compass, Hourglass, Moon, Orbit, Radio, RotateCcw, Sparkles, Sun, SunDim } from 'lucide-react';
 import type { SimulatorType } from '@/data/curriculum';
 import { SimControls, SimStage, describeOutcome, type SimParams } from '@/components/sims/Simulator';
 import { useStore } from '@/components/StoreProvider';
@@ -20,6 +20,8 @@ const TABS: Array<{ id: SimulatorType; label: string; Icon: typeof Orbit; subtit
   { id: 'hr_diagram', label: 'H-R', Icon: ChartScatter, subtitle: 'Brightness from size and temperature (L = R² × T⁴)' },
   { id: 'stellar_life', label: 'Lives', Icon: Hourglass, subtitle: 'Approximate lifetimes and endings by starting mass' },
   { id: 'doppler_redshift', label: 'Doppler', Icon: Radio, subtitle: 'Balmer spectral shifts & Hubble’s expanding universe' },
+  { id: 'seasons_tilt', label: 'Seasons', Icon: Sun, subtitle: 'Axial tilt, solar declination, beam angle & daylight hours' },
+  { id: 'moon_eclipses', label: 'Moon', Icon: Moon, subtitle: 'Lunar phases & 5° orbital inclination eclipse alignment' },
 ];
 
 const PRESETS: Record<SimulatorType, Preset[]> = {
@@ -146,6 +148,60 @@ const PRESETS: Record<SimulatorType, Preset[]> = {
       params: { velocity: 30000 },
     },
   ],
+  seasons_tilt: [
+    {
+      name: 'June Solstice (40°N)',
+      note: 'North Pole leans toward the Sun — high 73.5° noon Sun & ~15h daylight.',
+      params: { orbitAngle: 90, axialTilt: 23.5, latitude: 40 },
+    },
+    {
+      name: 'Dec Solstice (40°N)',
+      note: 'North Pole leans away — low 26.5° noon Sun & ~9h daylight.',
+      params: { orbitAngle: 270, axialTilt: 23.5, latitude: 40 },
+    },
+    {
+      name: 'Arctic Midnight Sun',
+      note: 'At 70°N in June, the Sun stays above the horizon all 24 hours!',
+      params: { orbitAngle: 90, axialTilt: 23.5, latitude: 70 },
+    },
+    {
+      name: 'Zero-Tilt Earth',
+      note: 'Set Axial Tilt to 0° — seasons vanish and every day has 12h daylight.',
+      params: { orbitAngle: 90, axialTilt: 0, latitude: 40 },
+    },
+    {
+      name: 'Uranus-Like Tilt (45°)',
+      note: 'Extreme axial tilt creates blistering summers and dark polar winters.',
+      params: { orbitAngle: 90, axialTilt: 45, latitude: 40 },
+    },
+  ],
+  moon_eclipses: [
+    {
+      name: 'First Quarter',
+      note: '90° from the Sun (~Day 7.4) — half-lit right disk high at sunset.',
+      params: { moonAngle: 90, nodeTilt: 3.5 },
+    },
+    {
+      name: 'Full Moon (No Eclipse)',
+      note: 'Opposite the Sun at 180°, but 3.5° above Earth’s shadow cone.',
+      params: { moonAngle: 180, nodeTilt: 3.5 },
+    },
+    {
+      name: 'Total Lunar Eclipse',
+      note: 'Full Moon (180°) aligned at 0° node — Earth’s shadow turns it copper-red.',
+      params: { moonAngle: 180, nodeTilt: 0 },
+    },
+    {
+      name: 'Total Solar Eclipse',
+      note: 'New Moon (0°) aligned at 0° node — lunar disk covers the Sun’s photosphere.',
+      params: { moonAngle: 0, nodeTilt: 0 },
+    },
+    {
+      name: 'Waxing Gibbous (120°)',
+      note: '120° elongation — exactly 75% illuminated by (1 − cos θ)/2.',
+      params: { moonAngle: 120, nodeTilt: -2.0 },
+    },
+  ],
 };
 
 export default function SandboxPage() {
@@ -158,6 +214,8 @@ export default function SandboxPage() {
     hr_diagram: 0,
     stellar_life: 0,
     doppler_redshift: 0,
+    seasons_tilt: 0,
+    moon_eclipses: 0,
   });
   const [allParams, setAllParams] = useState<Record<SimulatorType, SimParams>>({
     orbital_sandbox: { ...PRESETS.orbital_sandbox[0].params },
@@ -166,6 +224,8 @@ export default function SandboxPage() {
     hr_diagram: { ...PRESETS.hr_diagram[0].params },
     stellar_life: { ...PRESETS.stellar_life[0].params },
     doppler_redshift: { ...PRESETS.doppler_redshift[0].params },
+    seasons_tilt: { ...PRESETS.seasons_tilt[0].params },
+    moon_eclipses: { ...PRESETS.moon_eclipses[0].params },
   });
 
   const params = allParams[sim];
