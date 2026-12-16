@@ -713,7 +713,7 @@ export function playCard(run: SpireRun, cardUid: string, explicitTargetUid?: str
     exhaustPile,
     attacksPlayedThisCombat,
     lastHitEnemyUid,
-    log: log.slice(-8),
+    log: log.slice(-24),
   };
 
   // Update selected target if current one died
@@ -821,7 +821,7 @@ export function endTurn(run: SpireRun): SpireRun {
 
   // Did all enemies die from Solar Burn?
   if (enemies.every((e) => e.hp <= 0)) {
-    return finalizeCombatVictory({ ...run, hp }, { ...c, enemies, hand: [], discardPile, log: log.slice(-8) });
+    return finalizeCombatVictory({ ...run, hp }, { ...c, enemies, hand: [], discardPile, log: log.slice(-24) });
   }
 
   // Did the player fall?
@@ -830,7 +830,7 @@ export function endTurn(run: SpireRun): SpireRun {
       ...run,
       hp: 0,
       phase: 'defeat',
-      combat: { ...c, enemies, hand: [], discardPile, block: 0, lastPlayerHit: totalPlayerDamage, log: log.slice(-8) },
+      combat: { ...c, enemies, hand: [], discardPile, block: 0, lastPlayerHit: totalPlayerDamage, log: log.slice(-24) },
     };
   }
 
@@ -865,7 +865,7 @@ export function endTurn(run: SpireRun): SpireRun {
     selectedTargetUid: nextSelected,
     lastHitEnemyUid: null,
     lastPlayerHit: totalPlayerDamage,
-    log: log.slice(-8),
+    log: log.slice(-24),
   };
   const drawn = drawCards(preDraw, BASE_HAND_DRAW + extraDraw, rng);
 
