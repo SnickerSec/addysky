@@ -378,6 +378,8 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
   } | null>(null);
   const [relicPulseSeq, setRelicPulseSeq] = useState<Record<string, number>>({});
   const [relicToasts, setRelicToasts] = useState<RelicProcToast[]>([]);
+  const [reshufflePulseSeq, setReshufflePulseSeq] = useState(0);
+  const [exhaustPulseSeq, setExhaustPulseSeq] = useState(0);
   const [finishingEnemies, setFinishingEnemies] = useState<EnemyInstance[] | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
 
@@ -389,6 +391,12 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
   const handSectionRef = useRef<HTMLElement>(null);
   const blockBadgeRef = useRef<HTMLDivElement>(null);
   const energyOrbRef = useRef<HTMLDivElement>(null);
+  const drawDesktopRef = useRef<HTMLButtonElement>(null);
+  const discardDesktopRef = useRef<HTMLButtonElement>(null);
+  const exhaustDesktopRef = useRef<HTMLButtonElement>(null);
+  const drawMobileRef = useRef<HTMLButtonElement>(null);
+  const discardMobileRef = useRef<HTMLButtonElement>(null);
+  const exhaustMobileRef = useRef<HTMLButtonElement>(null);
   const timersRef = useRef<number[]>([]);
   const floatIdRef = useRef(0);
   const relicToastIdRef = useRef(0);
@@ -491,11 +499,30 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
     if (!root || !el) return null;
     const r = root.getBoundingClientRect();
     const b = el.getBoundingClientRect();
+    if (b.width === 0 && b.height === 0) return null;
     return {
       x: b.left - r.left + b.width / 2,
       y: b.top - r.top + b.height / 2,
     };
   }, []);
+
+  const pileCenter = useCallback(
+    (kind: 'draw' | 'discard' | 'exhaust'): Point | null => {
+      if (kind === 'draw') {
+        return relativeCenter(drawDesktopRef.current) ?? relativeCenter(drawMobileRef.current);
+      }
+      if (kind === 'discard') {
+        return relativeCenter(discardDesktopRef.current) ?? relativeCenter(discardMobileRef.current);
+      }
+      return (
+        relativeCenter(exhaustDesktopRef.current) ??
+        relativeCenter(exhaustMobileRef.current) ??
+        relativeCenter(discardDesktopRef.current) ??
+        relativeCenter(discardMobileRef.current)
+      );
+    },
+    [relativeCenter],
+  );
 
   const spawnFloat = useCallback(
     (anchor: string, text: string, tone: FloatTone, delayMs = 0, offsetY = 0) => {
@@ -760,6 +787,35 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
         triggerRelic('solar_sail', `+${Math.min(6, run.maxHp - run.hp)} Hull`, 140);
       }
 
+      // Exhaust dissolve trail, normal discard zip, and mid-turn deck reshuffle stream
+      const isExhausted = Boolean(def.exhaust || def.type === 'power');
+      const discardPt = pileCenter('discard');
+      const drawPt = pileCenter('draw');
+      const exhaustPt = pileCenter('exhaust');
+
+      if (isExhausted && exhaustPt) {
+        const exhaustColor = def.type === 'power' ? '#FBBF24' : '#C084FC';
+        vfxRef.current?.exhaustTrail(cardOrigin, exhaustPt, exhaustColor);
+        setExhaustPulseSeq((s) => s + 1);
+        if (def.exhaust) {
+          play('card_purge', { gain: 0.75 });
+          spawnFloat('player', 'Exhausted', 'debuff', 65, -28);
+        }
+      } else if (discardPt && !winsCombat) {
+        vfxRef.current?.cardZip(cardOrigin, discardPt, palette.color);
+      }
+
+      const hadDiscardToShuffle = combat.discardPile.length + (isExhausted ? 0 : 1) > 0;
+      const didReshuffle = Boolean(next.combat && hadDiscardToShuffle && next.combat.discardPile.length === 0);
+      if (didReshuffle && discardPt && drawPt) {
+        schedule(() => {
+          vfxRef.current?.deckReshuffle(discardPt, drawPt, Math.min(7, Math.max(4, combat.discardPile.length + 1)));
+          setReshufflePulseSeq((s) => s + 1);
+          play('card_shuffle');
+          spawnFloat('player', 'Deck Reshuffled', 'buff', 30, -32);
+        }, 90);
+      }
+
       if (anyCollapsed) {
         schedule(() => play('enemy_collapse'), (hits - 1) * 85 + 20);
       }
@@ -782,7 +838,7 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
         onPlayCard(cardUid, explicitTargetUid);
       }
     }, 140);
-  }, [busy, combat, onPlayCard, relativeCenter, run, schedule, spawnFloat, triggerEnemyMotion, triggerRelic]);
+  }, [busy, combat, onPlayCard, pileCenter, relativeCenter, run, schedule, spawnFloat, triggerEnemyMotion, triggerRelic]);
 
   const hitTestEnemy = useCallback(
     (clientX: number, clientY: number): string | null => {
@@ -1090,6 +1146,17 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
       if (next.phase === 'combat') {
         play('turn_banner');
         schedule(() => play('card_shuffle'), 55);
+        const hadDiscardToShuffle = combat.discardPile.length + combat.hand.length > 0;
+        const didReshuffle = Boolean(next.combat && hadDiscardToShuffle && next.combat.discardPile.length === 0);
+        if (didReshuffle) {
+          const discardPt = pileCenter('discard');
+          const drawPt = pileCenter('draw');
+          if (discardPt && drawPt) {
+            vfxRef.current?.deckReshuffle(discardPt, drawPt, Math.min(8, Math.max(4, combat.discardPile.length + combat.hand.length)));
+          }
+          setReshufflePulseSeq((s) => s + 1);
+          spawnFloat('player', 'Deck Reshuffled', 'buff', 40, -24);
+        }
         if (next.combat?.turn === 3 && run.relicIds.includes('helium_flash')) {
           triggerRelic('helium_flash', '+2 Radiance · Draw 2', 110);
           setPowerWaveSeq((s) => s + 1);
@@ -1558,16 +1625,25 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
             {/* Piles + End Turn */}
             <div className="flex flex-wrap items-center gap-2 max-md:shrink-0">
               <button
+                ref={drawDesktopRef}
                 type="button"
                 onClick={() => onInspectPile('Draw Pile', combat.drawPile)}
-                className="flex h-11 items-center gap-1.5 rounded-xl border border-card-line bg-ink-700 px-3 font-mono text-xs font-semibold text-slate-200 transition hover:border-nebula/50 active:scale-95 max-md:hidden"
+                className="relative flex h-11 items-center gap-1.5 rounded-xl border border-card-line bg-ink-700 px-3 font-mono text-xs font-semibold text-slate-200 transition hover:border-nebula/50 active:scale-95 max-md:hidden"
               >
+                {reshufflePulseSeq > 0 && (
+                  <span
+                    key={reshufflePulseSeq}
+                    aria-hidden
+                    className="spire-shield-ripple pointer-events-none absolute inset-0 rounded-xl border-2 border-nebula"
+                  />
+                )}
                 <Layers className="h-4 w-4 text-nebula-soft" /> Draw{' '}
                 <span key={combat.drawPile.length} className="animate-pop inline-block tabular-nums">
                   {combat.drawPile.length}
                 </span>
               </button>
               <button
+                ref={discardDesktopRef}
                 type="button"
                 onClick={() => onInspectPile('Discard Pile', combat.discardPile)}
                 className="flex h-11 items-center gap-1.5 rounded-xl border border-card-line bg-ink-700 px-3 font-mono text-xs font-semibold text-slate-200 transition hover:border-gold/50 active:scale-95 max-md:hidden"
@@ -1579,10 +1655,18 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
               </button>
               {combat.exhaustPile.length > 0 && (
                 <button
+                  ref={exhaustDesktopRef}
                   type="button"
                   onClick={() => onInspectPile('Exhausted', combat.exhaustPile)}
-                  className="flex h-11 items-center gap-1 rounded-xl border border-card-line bg-ink-700 px-2.5 font-mono text-xs text-haze transition hover:text-white active:scale-95 max-md:hidden"
+                  className="relative flex h-11 items-center gap-1 rounded-xl border border-card-line bg-ink-700 px-2.5 font-mono text-xs text-haze transition hover:text-white active:scale-95 max-md:hidden"
                 >
+                  {exhaustPulseSeq > 0 && (
+                    <span
+                      key={exhaustPulseSeq}
+                      aria-hidden
+                      className="spire-shield-ripple pointer-events-none absolute inset-0 rounded-xl border-2 border-fuchsia-400"
+                    />
+                  )}
                   <Trash2 className="h-3.5 w-3.5" /> {combat.exhaustPile.length}
                 </button>
               )}
@@ -1628,10 +1712,25 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
                 label === 'Exhaust' && pile.length === 0 ? null : (
                   <button
                     key={label}
+                    ref={label === 'Draw' ? drawMobileRef : label === 'Discard' ? discardMobileRef : exhaustMobileRef}
                     type="button"
                     onClick={() => onInspectPile(title, pile)}
-                    className="h-10 px-2 text-slate-300 active:text-white"
+                    className="relative h-10 px-2 text-slate-300 active:text-white"
                   >
+                    {label === 'Draw' && reshufflePulseSeq > 0 && (
+                      <span
+                        key={reshufflePulseSeq}
+                        aria-hidden
+                        className="spire-shield-ripple pointer-events-none absolute inset-0 rounded-lg border border-nebula"
+                      />
+                    )}
+                    {label === 'Exhaust' && exhaustPulseSeq > 0 && (
+                      <span
+                        key={exhaustPulseSeq}
+                        aria-hidden
+                        className="spire-shield-ripple pointer-events-none absolute inset-0 rounded-lg border border-fuchsia-400"
+                      />
+                    )}
                     {label} <span className="tabular-nums text-white">{pile.length}</span>
                   </button>
                 ),
