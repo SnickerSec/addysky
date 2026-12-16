@@ -59,40 +59,36 @@ export function dailySkyCard(r: {
   };
 }
 
+/** '2026-12-16' to 'Wed, Dec 16'. Midday, so no time zone can tip it into the next day. */
+function dayLabel(dayKey: string): string {
+  return new Date(`${dayKey}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
 export function spireRunCard(run: SpireRun): ShareCard {
   const won = run.phase === 'victory';
   const loadout = EXPEDITION_LOADOUTS[run.loadoutId ?? 'standard'].name;
-  const modifier = run.dailyModifier ? DAILY_MODIFIERS[run.dailyModifier]?.name : undefined;
-  const asc = run.ascension && run.ascension > 0 ? run.ascension : 0;
-  const result = won ? 'Cosmic Boss defeated' : `Reached Floor ${run.floor} of ${TOTAL_FLOORS}`;
-  const eyebrow = run.dailyDate
-    ? `Starspire Daily · ${run.dailyDate}`
-    : asc > 0
-      ? `Starspire · Ascension ${asc}`
+  const modifier = run.dailyModifier && DAILY_MODIFIERS[run.dailyModifier]?.name;
+  const setup = modifier ? `${loadout} · ${modifier}` : loadout;
+  const mode = run.dailyDate
+    ? `Starspire Daily · ${dayLabel(run.dailyDate)}`
+    : run.ascension
+      ? `Starspire · Ascension ${run.ascension}`
       : 'Starspire';
-  const runMeta = [loadout, modifier].filter(Boolean).join(' · ');
-  const headerTag = run.dailyDate
-    ? `Daily (${run.dailyDate})`
-    : asc > 0
-      ? `Ascension ${asc}`
-      : null;
+  const result = won ? 'Cosmic Boss defeated' : `Reached Floor ${run.floor} of ${TOTAL_FLOORS}`;
   return {
-    eyebrow,
+    eyebrow: mode,
     headline: won ? 'Victory' : `Floor ${run.floor}/${TOTAL_FLOORS}`,
-    detail: won ? `Cosmic Boss defeated · ${runMeta}` : runMeta,
+    detail: won && !modifier ? `Cosmic Boss defeated · ${loadout}` : setup,
     stats: [
       { value: String(run.combatsWon), label: run.combatsWon === 1 ? 'Battle won' : 'Battles won' },
       { value: String(run.cardsPlayed), label: run.cardsPlayed === 1 ? 'Card played' : 'Cards played' },
     ],
     accent: won ? GOLD : CORAL,
-    fileName: run.dailyDate
-      ? `addysky-starspire-${run.dailyDate}.png`
-      : asc > 0
-        ? `addysky-starspire-a${asc}.png`
-        : 'addysky-starspire.png',
+    fileName: run.dailyDate ? `addysky-starspire-daily-${run.dailyDate}.png` : 'addysky-starspire.png',
     text: [
-      `AddySky Starspire${headerTag ? ` ${headerTag}` : ''} · ${runMeta}`,
+      `AddySky ${mode}`,
       `${won ? '👑' : '🚀'} ${result}`,
+      `🃏 ${setup}`,
       `⚔️ ${count(run.combatsWon, 'battle')} won, ${count(run.cardsPlayed, 'card')} played`,
       `https://${SHARE_HOST}/spire`,
     ].join('\n'),
