@@ -193,9 +193,35 @@ export interface LoadoutDef {
   accent: 'gold' | 'nebula' | 'coral' | 'mint';
 }
 
+export type DailyModifierId = 'supercharged' | 'binary_surge' | 'fragile_hull' | 'upgraded_arsenal';
+
+export interface DailyModifierDef {
+  id: DailyModifierId;
+  name: string;
+  description: string;
+}
+
+export interface DailyChallengeDef {
+  dateKey: string;
+  seed: number;
+  loadoutId: LoadoutId;
+  modifier: DailyModifierDef;
+}
+
+export interface AscensionTierDef {
+  level: number;
+  name: string;
+  summary: string;
+}
+
 export interface SpireRun {
   seed: number;
   loadoutId?: LoadoutId;
+  /** Ascension difficulty tier (0..5). */
+  ascension?: number;
+  /** Set when this run is a shared Daily Seeded Climb (YYYY-MM-DD). */
+  dailyDate?: string;
+  dailyModifier?: DailyModifierId;
   /** Atlas-unlocked card IDs active in this run's draft & shop pools. */
   unlockedCardIds?: string[];
   phase: RunPhase;
@@ -223,6 +249,16 @@ export interface SpireCareer {
   runsPlayed: number;
   wins: number;
   bestFloor: number;
+  /** Highest Ascension tier unlocked (0..5). */
+  maxAscensionUnlocked?: number;
+  /** Total Daily Seeded Climbs won. */
+  dailyWins?: number;
+  /** Most recent YYYY-MM-DD Daily Seeded Climb completed with a boss kill. */
+  lastDailyCompletedDate?: string | null;
+  /** Card definition IDs discovered in decks during runs. */
+  seenCardIds?: string[];
+  /** Relic IDs collected during runs. */
+  seenRelicIds?: string[];
 }
 
 export interface SpireBackupData {

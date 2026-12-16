@@ -8,7 +8,9 @@ import {
   claimRewardStardust,
   computeCardBlock,
   computeCardDamage,
+  createDailyRun,
   createNewRun,
+  dailyChallengeForDate,
   emptyStatuses,
   endTurn,
   enterNode,
@@ -16,6 +18,7 @@ import {
   leaveReward,
   pickRewardCard,
   playCard,
+  recordCareerProgress,
   resolveEventChoice,
   restHeal,
   restUpgradeCard,
@@ -305,5 +308,41 @@ describe('Starspire roguelike deckbuilder engine', () => {
     run = playCard(run, 'syz-1');
     expect(run.combat!.statuses.dexterity).toBe(2);
     expect(run.combat!.statuses.orbitShield).toBe(3);
+  });
+
+  it('generates deterministic Daily Seeded Runs and applies Ascension 1–5 scaling and progression', () => {
+    const d1 = dailyChallengeForDate('2026-12-16');
+    const d2 = dailyChallengeForDate('2026-12-16');
+    const dNext = dailyChallengeForDate('2026-12-17');
+    expect(d1).toEqual(d2);
+    expect(d1.seed).not.toBe(dNext.seed);
+
+    const dailyRun = createDailyRun('2026-12-16');
+    expect(dailyRun.dailyDate).toBe('2026-12-16');
+    expect(dailyRun.seed).toBe(d1.seed);
+    expect(dailyRun.loadoutId).toBe(d1.loadoutId);
+
+    // Ascension 4: −6 Max Hull, 50 Stardust, enemies have +15% HP & +1 Radiance
+    const stdRun = enterNode(createNewRun(77, { ascension: 0 }), availableNodeIds(createNewRun(77))[0]);
+    const asc4 = createNewRun(77, { ascension: 4 });
+    expect(asc4.maxHp).toBe(64);
+    expect(asc4.stardust).toBe(50);
+    const asc4Combat = enterNode(asc4, availableNodeIds(asc4)[0]);
+    expect(asc4Combat.combat!.enemies[0].maxHp).toBeGreaterThan(stdRun.combat!.enemies[0].maxHp);
+    expect(asc4Combat.combat!.enemies[0].statuses.strength).toBe(1);
+
+    // Winning at Ascension 0 unlocks Ascension 1 and records seen cards & relics
+    const wonStd: SpireRun = { ...createNewRun(12, { ascension: 0 }), phase: 'victory', floor: 8 };
+    const careerAfterStd = recordCareerProgress({ runsPlayed: 0, wins: 0, bestFloor: 0 }, wonStd, true);
+    expect(careerAfterStd.maxAscensionUnlocked).toBe(1);
+    expect(careerAfterStd.seenCardIds).toContain('solar_flare');
+    expect(careerAfterStd.seenRelicIds).toContain('solar_sail');
+
+    // Winning a Daily Run increments dailyWins without advancing standard Ascension
+    const wonDaily: SpireRun = { ...dailyRun, phase: 'victory', floor: 8 };
+    const careerAfterDaily = recordCareerProgress(careerAfterStd, wonDaily, true);
+    expect(careerAfterDaily.dailyWins).toBe(1);
+    expect(careerAfterDaily.lastDailyCompletedDate).toBe('2026-12-16');
+    expect(careerAfterDaily.maxAscensionUnlocked).toBe(1);
   });
 });
