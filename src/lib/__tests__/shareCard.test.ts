@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dailySkyCard, spireRunCard } from '../shareCard';
-import { createNewRun } from '../spire/engine';
+import { createDailyRun, createNewRun } from '../spire/engine';
 
 describe('share cards', () => {
   it('sums up a Daily Sky without the questions', () => {
@@ -22,6 +22,20 @@ describe('share cards', () => {
     expect(won.headline).toBe('Victory');
     expect(won.text).toContain('Cosmic Boss defeated');
     expect(won.text).toContain('https://addysky.com/spire');
+  });
+
+  it('includes Daily Climb date/modifier and Ascension tier in Starspire share cards', () => {
+    const daily = createDailyRun('2026-12-16');
+    const dailyCard = spireRunCard({ ...daily, phase: 'victory', floor: 8, combatsWon: 6, cardsPlayed: 74 });
+    expect(dailyCard.eyebrow).toBe('Starspire Daily · 2026-12-16');
+    expect(dailyCard.fileName).toBe('addysky-starspire-2026-12-16.png');
+    expect(dailyCard.text).toContain('Daily (2026-12-16)');
+
+    const ascRun = createNewRun(42, { ascension: 3 });
+    const ascCard = spireRunCard({ ...ascRun, phase: 'victory', floor: 8, combatsWon: 6, cardsPlayed: 81 });
+    expect(ascCard.eyebrow).toBe('Starspire · Ascension 3');
+    expect(ascCard.fileName).toBe('addysky-starspire-a3.png');
+    expect(ascCard.text).toContain('Ascension 3');
   });
 
   it('handles old saved runs that have no loadout', () => {

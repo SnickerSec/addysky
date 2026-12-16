@@ -248,6 +248,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         commit(S.createInitialState());
         saveSpireRun(null);
         saveSpireCareer({ runsPlayed: 0, wins: 0, bestFloor: 0 });
+        try {
+          window.localStorage.removeItem('addysky.dailyResult.v1');
+        } catch {
+          // ignore storage errors
+        }
         if (typeof window !== 'undefined') window.dispatchEvent(new Event(SPIRE_SYNC_EVENT));
       },
       onlineSave,
