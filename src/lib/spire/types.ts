@@ -35,8 +35,8 @@ export interface CardDef {
   cost: number;
   upgradedCost?: number;
   exhaust?: boolean;
-  /** Optional Atlas Case (1..8) that unlocks this card for Starspire drafts & shops. */
-  unlockedByCase?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+  /** Optional Atlas Case (1..9) that unlocks this card for Starspire drafts & shops. */
+  unlockedByCase?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
   icon: string;
   flavor: string;
   base: CardEffect;
@@ -172,14 +172,14 @@ export interface CombatState {
 
 export type RunPhase = 'map' | 'combat' | 'reward' | 'rest' | 'event' | 'shop' | 'victory' | 'defeat';
 
-export type LoadoutId = 'standard' | 'orbital' | 'spectra' | 'transit' | 'supergiant' | 'redshift' | 'eclipse' | 'tidal' | 'optics';
+export type LoadoutId = 'standard' | 'orbital' | 'spectra' | 'transit' | 'supergiant' | 'redshift' | 'eclipse' | 'tidal' | 'optics' | 'kepler';
 
 export interface LoadoutDef {
   id: LoadoutId;
   name: string;
   title: string;
   /** Curriculum Case number required to unlock (null = always unlocked). */
-  caseNumber: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | null;
+  caseNumber: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | null;
   /** Node IDs required to unlock this expedition (empty = always unlocked). */
   requiredNodes: string[];
   summary: string;

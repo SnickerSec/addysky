@@ -473,6 +473,19 @@ export const CARDS: Record<string, CardDef> = {
     base: { damage: 11, applyVulnerable: 2, draw: 2 },
     upgraded: { damage: 15, applyVulnerable: 3, draw: 2 },
   },
+  perihelion_whip: {
+    id: 'perihelion_whip',
+    name: 'Perihelion Whip',
+    type: 'attack',
+    rarity: 'rare',
+    target: 'enemy',
+    cost: 1,
+    unlockedByCase: 9,
+    icon: 'orbit',
+    flavor: 'Plunging past closest approach converts falling potential into blinding slingshot momentum.',
+    base: { damage: 12, draw: 1, energy: 1 },
+    upgraded: { damage: 16, draw: 2, energy: 1 },
+  },
 };
 
 export const STARTER_DECK_IDS: string[] = [
@@ -711,6 +724,31 @@ export const EXPEDITION_LOADOUTS: Record<LoadoutId, LoadoutDef> = {
     unlockedCardId: 'airy_focus',
     accent: 'nebula',
   },
+  kepler: {
+    id: 'kepler',
+    name: 'Keplerian Navigator',
+    title: 'Case 9 · Laws of Planetary Motion',
+    caseNumber: 9,
+    requiredNodes: ['9.1', '9.2', '9.3'],
+    summary: 'Open fast with Kepler’s Orrery (+1 Energy on Turn 1) and chain elliptical slingshot momentum.',
+    maxHp: 74,
+    starterRelicId: 'kepler_orrery',
+    deckIds: [
+      'solar_flare',
+      'solar_flare',
+      'solar_flare',
+      'magnetosphere',
+      'magnetosphere',
+      'magnetosphere',
+      'magnetosphere',
+      'kepler_resonance',
+      'perihelion_slingshot',
+      'escape_velocity',
+    ],
+    signatureCardId: 'kepler_resonance',
+    unlockedCardId: 'perihelion_whip',
+    accent: 'gold',
+  },
 };
 
 export const LOADOUT_LIST: LoadoutDef[] = [
@@ -723,6 +761,7 @@ export const LOADOUT_LIST: LoadoutDef[] = [
   EXPEDITION_LOADOUTS.eclipse,
   EXPEDITION_LOADOUTS.tidal,
   EXPEDITION_LOADOUTS.optics,
+  EXPEDITION_LOADOUTS.kepler,
 ];
 
 export const MAX_ASCENSION = 5;

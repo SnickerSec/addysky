@@ -214,6 +214,39 @@ export const SLIDERS: Record<SimulatorType, SliderDef[]> = {
       hint: 'Set to 0.00" to launch above Earth’s turbulent air like Hubble or JWST',
     },
   ],
+  kepler_orbits: [
+    {
+      key: 'semiMajorAxis',
+      label: 'Semi-Major Axis (a)',
+      min: 0.3,
+      max: 20,
+      step: 0.008,
+      unit: 'AU',
+      log: true,
+      format: (v) => (v < 1 ? v.toFixed(2) : v < 10 ? v.toFixed(2) : v.toFixed(1)),
+      hint: 'Average orbital distance — sets the orbital period via P² = a³ / M',
+    },
+    {
+      key: 'eccentricity',
+      label: 'Eccentricity (e)',
+      min: 0,
+      max: 0.97,
+      step: 0.01,
+      unit: '',
+      format: (v) => v.toFixed(2),
+      hint: '0.00 = perfect circle · 0.60+ = diving comet orbit with blazing perihelion whip',
+    },
+    {
+      key: 'starMass',
+      label: 'Star Mass (M)',
+      min: 0.2,
+      max: 4.0,
+      step: 0.05,
+      unit: 'M☉',
+      format: (v) => v.toFixed(2),
+      hint: 'Heavier stars pull harder, shortening orbital period (P = √(a³ / M))',
+    },
+  ],
 };
 
 /** Transit sliders for the Lab: wide enough for real planets, plus star mass, which sets the period. */

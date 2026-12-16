@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
+  Atom,
   Award,
   ChartScatter,
   Check,
@@ -55,6 +56,7 @@ const TABS: Array<{ id: SimulatorType; label: string; Icon: typeof Orbit; subtit
   { id: 'moon_eclipses', label: 'Moon', Icon: Moon, subtitle: 'Lunar phases & 5° orbital inclination eclipse alignment' },
   { id: 'habitable_tides', label: 'Habitable', Icon: Globe2, subtitle: 'Habitable zones, albedo energy balance, tidal bulges & Roche limit' },
   { id: 'telescope_optics', label: 'Optics', Icon: Telescope, subtitle: 'Mirror light-gathering power (D²), Rayleigh diffraction & atmospheric seeing' },
+  { id: 'kepler_orbits', label: 'Kepler', Icon: Atom, subtitle: 'Elliptical orbits, equal-area sweeps (Kepler II), P² = a³/M & comet tails' },
 ];
 
 const PRESETS: Record<SimulatorType, Preset[]> = {
@@ -291,6 +293,38 @@ const PRESETS: Record<SimulatorType, Preset[]> = {
       params: { aperture: 0.05, wavelength: 550, separation: 1.5, seeing: 0.6 },
     },
   ],
+  kepler_orbits: [
+    {
+      name: 'Earth (1 AU)',
+      note: 'Nearly circular orbit (e = 0.017) completing 1.00 year at ~29.8 km/s.',
+      params: { semiMajorAxis: 1.0, eccentricity: 0.02, starMass: 1.0 },
+    },
+    {
+      name: 'Mercury (Elliptical)',
+      note: 'Most eccentric major planet (e = 0.21) — whips from 38.9 km/s up to 59.0 km/s at perihelion.',
+      params: { semiMajorAxis: 0.39, eccentricity: 0.21, starMass: 1.0 },
+    },
+    {
+      name: 'Jupiter (11.9 yr)',
+      note: 'Orbits at a = 5.20 AU with an 11.9-year period by Kepler’s Third Law (5.2³ ≈ 11.9²).',
+      params: { semiMajorAxis: 5.2, eccentricity: 0.05, starMass: 1.0 },
+    },
+    {
+      name: 'Halley’s Comet (75 yr)',
+      note: 'Extreme e = 0.97 ellipse plunges from beyond Neptune (35 AU) to 0.59 AU, lighting twin solar-wind tails!',
+      params: { semiMajorAxis: 17.8, eccentricity: 0.97, starMass: 1.0 },
+    },
+    {
+      name: 'Eccentric Exoplanet',
+      note: 'At e = 0.60, perihelion speed is exactly 4× aphelion speed — compare the gold vs. indigo equal-area wedges!',
+      params: { semiMajorAxis: 2.5, eccentricity: 0.6, starMass: 1.0 },
+    },
+    {
+      name: 'Heavy Blue Star (4 M☉)',
+      note: 'Quadrupling star mass cuts the orbital period in half (P = √(a³ / M)).',
+      params: { semiMajorAxis: 4.0, eccentricity: 0.35, starMass: 4.0 },
+    },
+  ],
 };
 
 const DEFAULT_PARAMS_BY_SIM: Record<SimulatorType, SimParams> = {
@@ -304,6 +338,7 @@ const DEFAULT_PARAMS_BY_SIM: Record<SimulatorType, SimParams> = {
   moon_eclipses: { ...PRESETS.moon_eclipses[0].params },
   habitable_tides: { ...PRESETS.habitable_tides[0].params },
   telescope_optics: { ...PRESETS.telescope_optics[0].params },
+  kepler_orbits: { ...PRESETS.kepler_orbits[0].params },
 };
 
 export default function SandboxPage() {
@@ -320,6 +355,7 @@ export default function SandboxPage() {
     moon_eclipses: 0,
     habitable_tides: 0,
     telescope_optics: 0,
+    kepler_orbits: 0,
   });
   const [allParams, setAllParams] = useState<Record<SimulatorType, SimParams>>(() => ({
     orbital_sandbox: { ...DEFAULT_PARAMS_BY_SIM.orbital_sandbox },
@@ -332,6 +368,7 @@ export default function SandboxPage() {
     moon_eclipses: { ...DEFAULT_PARAMS_BY_SIM.moon_eclipses },
     habitable_tides: { ...DEFAULT_PARAMS_BY_SIM.habitable_tides },
     telescope_optics: { ...DEFAULT_PARAMS_BY_SIM.telescope_optics },
+    kepler_orbits: { ...DEFAULT_PARAMS_BY_SIM.kepler_orbits },
   }));
   const [shareState, setShareState] = useState<'idle' | 'copied' | 'error'>('idle');
   const shareTimerRef = useRef<number | undefined>(undefined);

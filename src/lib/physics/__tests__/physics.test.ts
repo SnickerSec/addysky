@@ -33,6 +33,16 @@ import {
   velocityFromWavelengthKms,
 } from '../doppler';
 import {
+  aphelionAu,
+  aphelionSpeedKms,
+  keplerStateAtMeanAnomaly,
+  orbitalPeriodYears,
+  perihelionAu,
+  perihelionSpeedKms,
+  solveEccentricAnomaly,
+  speedRatioPeriToAph,
+} from '../kepler';
+import {
   beamIntensityPct,
   daylightHours,
   eclipseStatus,
@@ -279,5 +289,34 @@ describe('telescope optics: aperture area, Rayleigh diffraction, and seeing', ()
     expect(effectiveResolutionArcsec(550, 2.4, 0)).toBeCloseTo(0.0577, 3);
     expect(isBinaryResolved(0.1, 550, 2.4, 0)).toBe(true);
     expect(isBinaryResolved(0.1, 550, 2.4, 1.0)).toBe(false);
+  });
+});
+
+describe('Kepler’s laws, elliptical orbits, and comet speeds', () => {
+  it('computes perihelion, aphelion, harmonic periods, and Newton mass scaling', () => {
+    expect(perihelionAu(4.0, 0.5)).toBeCloseTo(2.0, 5);
+    expect(aphelionAu(4.0, 0.5)).toBeCloseTo(6.0, 5);
+    expect(perihelionAu(17.8, 0.967)).toBeCloseTo(0.5874, 3);
+    expect(aphelionAu(17.8, 0.967)).toBeCloseTo(35.0126, 3);
+
+    expect(orbitalPeriodYears(1.0, 1.0)).toBeCloseTo(1.0, 5);
+    expect(orbitalPeriodYears(4.0, 1.0)).toBeCloseTo(8.0, 5);
+    expect(orbitalPeriodYears(9.0, 1.0)).toBeCloseTo(27.0, 5);
+    expect(orbitalPeriodYears(17.8, 1.0)).toBeCloseTo(75.1, 1);
+    expect(orbitalPeriodYears(4.0, 4.0)).toBeCloseTo(4.0, 5);
+  });
+
+  it('satisfies Kepler’s equation and angular-momentum speed ratio at high eccentricity', () => {
+    const e = 0.967;
+    const M = 1.2;
+    const E = solveEccentricAnomaly(M, e);
+    expect(E - e * Math.sin(E)).toBeCloseTo(M, 8);
+
+    const peri = keplerStateAtMeanAnomaly(0, 17.8, e, 1);
+    const aph = keplerStateAtMeanAnomaly(Math.PI, 17.8, e, 1);
+    expect(peri.rAu).toBeCloseTo(perihelionAu(17.8, e), 5);
+    expect(aph.rAu).toBeCloseTo(aphelionAu(17.8, e), 5);
+    expect(peri.speedKms / aph.speedKms).toBeCloseTo(speedRatioPeriToAph(e), 4);
+    expect(perihelionSpeedKms(2.0, 0.6, 1) / aphelionSpeedKms(2.0, 0.6, 1)).toBeCloseTo(4.0, 5);
   });
 });

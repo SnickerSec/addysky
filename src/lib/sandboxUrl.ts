@@ -13,6 +13,7 @@ export const SIMULATOR_TYPES: readonly SimulatorType[] = [
   'moon_eclipses',
   'habitable_tides',
   'telescope_optics',
+  'kepler_orbits',
 ] as const;
 
 export function isSimulatorType(value: string | null | undefined): value is SimulatorType {

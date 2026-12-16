@@ -5,14 +5,14 @@ import { dailySkyQuestions, generateProceduralQuestions, optionOrder, pickReview
 const VALID_NODE_IDS = new Set(CURRICULUM.map((n) => n.id));
 
 describe('review bank & procedural question generator', () => {
-  it('generates 14 deterministic procedural questions spanning all 8 cases', () => {
+  it('generates 16 deterministic procedural questions spanning all 9 cases', () => {
     const a = generateProceduralQuestions('2026-12-16');
     const b = generateProceduralQuestions('2026-12-16');
     expect(a).toEqual(b);
-    expect(a.length).toBe(14);
+    expect(a.length).toBe(16);
 
     const casePrefixes = new Set(a.map((q) => q.nodeId.split('.')[0]));
-    expect(casePrefixes).toEqual(new Set(['1', '2', '3', '4', '5', '6', '7', '8']));
+    expect(casePrefixes).toEqual(new Set(['1', '2', '3', '4', '5', '6', '7', '8', '9']));
 
     for (const q of a) {
       expect(VALID_NODE_IDS.has(q.nodeId)).toBe(true);
@@ -28,7 +28,7 @@ describe('review bank & procedural question generator', () => {
     const seenIds = new Set<string>();
     for (let i = 0; i < 100; i++) {
       const qs = generateProceduralQuestions(`seed-2026-${i}`);
-      expect(qs.length).toBe(14);
+      expect(qs.length).toBe(16);
       for (const q of qs) {
         seenIds.add(q.id.replace(`seed-2026-${i}-`, ''));
         expect(VALID_NODE_IDS.has(q.nodeId)).toBe(true);
@@ -48,7 +48,7 @@ describe('review bank & procedural question generator', () => {
     expect(q1.length).toBe(3);
     expect(q1.some((q) => q.nodeId === '3.1')).toBe(true);
 
-    for (const nodeId of ['4.1', '4.3', '5.1', '5.2', '6.1', '6.2', '7.1', '7.3', '8.1', '8.2']) {
+    for (const nodeId of ['4.1', '4.3', '5.1', '5.2', '6.1', '6.2', '7.1', '7.3', '8.1', '8.2', '9.1', '9.2', '9.3']) {
       const missedPick = dailySkyQuestions('2026-12-16', [nodeId], []);
       expect(missedPick.length).toBe(3);
       expect(missedPick.some((q) => q.nodeId === nodeId)).toBe(true);

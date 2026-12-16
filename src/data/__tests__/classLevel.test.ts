@@ -3,6 +3,7 @@ import { spectralClass, wienPeakNm } from '@/lib/physics/blackbody';
 import { H_ALPHA_NM, hubbleDistanceMpc, velocityFromWavelengthKms } from '@/lib/physics/doppler';
 import { extraSynodicDegrees, moonCycleDay, moonIlluminationPct, noonSunAltitudeDeg, sunMoonDiameterRatio } from '@/lib/physics/skyGeometry';
 import { equilibriumTempK, hzCenterAu, relativeTidalForce } from '@/lib/physics/habitableTides';
+import { aphelionAu, orbitalPeriodYears, perihelionAu, speedRatioPeriToAph } from '@/lib/physics/kepler';
 import { lightGatheringRatio, rayleighLimitArcsec } from '@/lib/physics/optics';
 import { circularVelocityKms, escapeVelocityKms } from '@/lib/physics/orbital';
 import { eventHorizonKm, lifeStages, luminosity, mainSequenceLifetimeYears, mainSequenceLuminosity, stageAt, starGroup } from '@/lib/physics/stars';
@@ -71,6 +72,15 @@ describe('Class level answers match the simulators', () => {
     within(getNode('8.1')!.content.deep_dive.question.numericTarget!.expectedValue, lightGatheringRatio(6.5, 2.4), 0.5);
     within(target('8.2').expectedValue, rayleighLimitArcsec(550, 2.4), 0.5);
     within(getNode('8.2')!.content.deep_dive.question.numericTarget!.expectedValue, rayleighLimitArcsec(2000, 6.5), 0.5);
+  });
+  it('Kepler’s laws, harmonic period, and comet orbits', () => {
+    within(target('9.1').expectedValue, perihelionAu(4.0, 0.5), 0.5);
+    within(getNode('9.1')!.content.deep_dive.question.numericTarget!.expectedValue, speedRatioPeriToAph(0.6), 0.5);
+    within(target('9.2').expectedValue, orbitalPeriodYears(9.0, 1.0), 0.5);
+    // 9.2 deep dive solves M = a^3 / P^2 = 4^3 / 4^2 = 4 M☉
+    within(orbitalPeriodYears(4.0, getNode('9.2')!.content.deep_dive.question.numericTarget!.expectedValue), 4.0, 0.5);
+    within(target('9.3').expectedValue, aphelionAu(17.8, 0.967), 0.5);
+    within(getNode('9.3')!.content.deep_dive.question.numericTarget!.expectedValue, orbitalPeriodYears(17.8, 1.0), 0.5);
   });
 });
 

@@ -246,7 +246,7 @@ export default function StudyPage() {
               <Compass className="h-4 w-4 text-mint" aria-hidden />
               <div className="mt-2">
                 <p className="text-sm font-semibold text-white">Free Lab</p>
-                <p className="text-[11px] leading-snug text-haze">9 live simulators</p>
+                <p className="text-[11px] leading-snug text-haze">11 live simulators</p>
               </div>
             </Link>
           </div>
