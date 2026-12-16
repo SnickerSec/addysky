@@ -1,6 +1,9 @@
 import { REVIEW_BANK, type ReviewQuestion } from '@/data/curriculum';
-import { spectralClass, wienPeakNm } from './physics/blackbody';
+import { SUN_TEMP, spectralClass, wienPeakNm } from './physics/blackbody';
+import { C_KMS, H_ALPHA_NM, HUBBLE_H0, hubbleDistanceMpc, observedWavelengthNm } from './physics/doppler';
 import { circularVelocityKms, escapeVelocityKms } from './physics/orbital';
+import { moonCycleDay, moonIlluminationPct, moonPhaseNameFromAngle, noonSunAltitudeDeg } from './physics/skyGeometry';
+import { eventHorizonKm, luminosity } from './physics/stars';
 import { hashString, mulberry32 } from './retentionStore';
 
 /**
@@ -97,6 +100,149 @@ export function generateProceduralQuestions(seed: string): ReviewQuestion[] {
         ? `Escape speed is always √2 ≈ 1.414× circular speed: ${vCirc.toFixed(1)} × √2 ≈ ${vEsc.toFixed(1)} km/s.`
         : `Circular speed follows v = √(GM/r) ∝ 1/√r, giving ~${vCirc.toFixed(1)} km/s at ${dPick} AU.`,
   });
+
+  // 5. H-R Diagram luminosity scaling (node 4.1)
+  const hrCases = [
+    { r: 2, tRatio: 2, tText: 'twice', wrong: ['8 L☉', '16 L☉', '32 L☉'] },
+    { r: 3, tRatio: 1, tText: 'the same', wrong: ['3 L☉', '27 L☉', '81 L☉'] },
+    { r: 1, tRatio: 2, tText: 'twice', wrong: ['2 L☉', '4 L☉', '8 L☉'] },
+    { r: 5, tRatio: 1, tText: 'the same', wrong: ['5 L☉', '10 L☉', '125 L☉'] },
+    { r: 10, tRatio: 0.5, tText: 'half', wrong: ['25 L☉', '50 L☉', '5 L☉'] },
+    { r: 2, tRatio: 3, tText: '3 times', wrong: ['18 L☉', '36 L☉', '108 L☉'] },
+  ];
+  const hrPick = hrCases[Math.floor(rng() * hrCases.length)];
+  const lum = Math.round(luminosity(hrPick.r, SUN_TEMP * hrPick.tRatio) * 100) / 100;
+  out.push({
+    id: `proc-hr-${seed}-${hrPick.r}-${hrPick.tRatio}`,
+    nodeId: '4.1',
+    sky: true,
+    prompt: `A star has ${hrPick.r}× the Sun’s radius and ${hrPick.tText} the Sun’s surface temperature. Using L/L☉ = (R/R☉)²(T/T☉)⁴, its luminosity is…`,
+    options: [`${lum} L☉`, ...hrPick.wrong],
+    correct: 0,
+    explanation: `L/L☉ = (${hrPick.r})² × (${hrPick.tRatio})⁴ = ${hrPick.r * hrPick.r} × ${Math.pow(hrPick.tRatio, 4)} = ${lum} L☉.`,
+  });
+
+  // 6. Black hole Schwarzschild radius (node 4.3)
+  const bhMasses = [4, 5, 8, 10, 12, 15, 20, 25];
+  const bhM = bhMasses[Math.floor(rng() * bhMasses.length)];
+  const rs = Math.round(eventHorizonKm(bhM));
+  const rsDistractors = Array.from(new Set([rs * 2, Math.max(2, Math.round(rs / 2)), bhM, rs * 10]))
+    .filter((v) => v !== rs)
+    .slice(0, 3);
+  out.push({
+    id: `proc-bh-${seed}-${bhM}`,
+    nodeId: '4.3',
+    sky: true,
+    prompt: `A stellar-mass black hole contains ${bhM} solar masses. Using R_s ≈ 3 km × (M/M☉), its event horizon radius is closest to…`,
+    options: [`~${rs} km`, ...rsDistractors.map((v) => `~${v} km`)],
+    correct: 0,
+    explanation: `Schwarzschild radius scales linearly with mass: 2.95 km × ${bhM} ≈ ${rs} km.`,
+  });
+
+  // 7. Doppler redshift / blueshift radial velocity (node 5.1)
+  const zChoices = [-0.03, -0.02, -0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08];
+  const zPick = zChoices[Math.floor(rng() * zChoices.length)];
+  const vRaw = Math.round((zPick * C_KMS) / 100) * 100;
+  const vAbs = Math.abs(vRaw);
+  const obsHa = observedWavelengthNm(H_ALPHA_NM, vRaw);
+  const dirRight = vRaw > 0 ? 'Receding' : 'Approaching';
+  const dirWrong = vRaw > 0 ? 'Approaching' : 'Receding';
+  out.push({
+    id: `proc-doppler-${seed}-${zPick}`,
+    nodeId: '5.1',
+    sky: true,
+    prompt: `A galaxy’s Hα line (lab 656.3 nm) is observed at ${obsHa.toFixed(1)} nm (|z| ≈ ${Math.abs(zPick).toFixed(2)}). How is it moving along our line of sight?`,
+    options: [
+      `${dirRight} at ~${vAbs.toLocaleString()} km/s`,
+      `${dirWrong} at ~${vAbs.toLocaleString()} km/s`,
+      `${dirRight} at ~${Math.round(vAbs / 2).toLocaleString()} km/s`,
+      `${dirRight} at ~${(vAbs * 2).toLocaleString()} km/s`,
+    ],
+    correct: 0,
+    explanation: `${obsHa > H_ALPHA_NM ? 'Longer wavelength = redshift (receding)' : 'Shorter wavelength = blueshift (approaching)'}, and v = |z| × c ≈ ${Math.abs(zPick).toFixed(2)} × 300,000 ≈ ${vAbs.toLocaleString()} km/s.`,
+  });
+
+  // 8. Hubble's Law cosmic distance (node 5.2)
+  const hubbleSpeeds = [3500, 7000, 10500, 14000, 21000, 28000, 35000];
+  const hv = hubbleSpeeds[Math.floor(rng() * hubbleSpeeds.length)];
+  const distMpc = Math.round(hubbleDistanceMpc(hv, HUBBLE_H0));
+  const distDistractors = Array.from(new Set([Math.round(distMpc / 2), distMpc * 2, Math.round(hv / 10), distMpc + 70]))
+    .filter((v) => v !== distMpc)
+    .slice(0, 3);
+  out.push({
+    id: `proc-hubble-${seed}-${hv}`,
+    nodeId: '5.2',
+    sky: true,
+    prompt: `A distant galaxy recedes at ${hv.toLocaleString()} km/s. Using Hubble’s law (H₀ = ${HUBBLE_H0} km/s/Mpc), its distance is…`,
+    options: [`${distMpc} Mpc`, ...distDistractors.map((v) => `${v} Mpc`)],
+    correct: 0,
+    explanation: `d = v ÷ H₀ = ${hv.toLocaleString()} ÷ ${HUBBLE_H0} = ${distMpc} Mpc.`,
+  });
+
+  // 9. Seasons noon Sun altitude (node 6.1)
+  const latitudes = [30, 35, 40, 45, 50, 55];
+  const seasonAngles: Array<{ angle: number; label: string; declText: string }> = [
+    { angle: 90, label: 'June Solstice', declText: '+23.5°' },
+    { angle: 0, label: 'March Equinox', declText: '0°' },
+    { angle: 270, label: 'December Solstice', declText: '−23.5°' },
+  ];
+  const lat = latitudes[Math.floor(rng() * latitudes.length)];
+  const seas = seasonAngles[Math.floor(rng() * seasonAngles.length)];
+  const alt = Math.round(noonSunAltitudeDeg(lat, 23.5, seas.angle) * 10) / 10;
+  const altCandidates = [
+    Math.round(noonSunAltitudeDeg(lat, 23.5, (seas.angle + 180) % 360) * 10) / 10,
+    90 - lat,
+    Math.min(90, lat),
+    Math.min(89, Math.round((alt + 23.5) * 10) / 10),
+    Math.max(5, Math.round((alt - 23.5) * 10) / 10),
+    Math.max(5, Math.round((alt - 15) * 10) / 10),
+    Math.min(89, Math.round((alt + 15) * 10) / 10),
+    Math.max(5, Math.round((alt - 10) * 10) / 10),
+    Math.min(89, Math.round((alt + 10) * 10) / 10),
+  ];
+  const altDistractors = Array.from(new Set(altCandidates))
+    .filter((v) => Math.abs(v - alt) >= 2)
+    .slice(0, 3);
+  out.push({
+    id: `proc-seasons-${seed}-${lat}-${seas.angle}`,
+    nodeId: '6.1',
+    sky: true,
+    prompt: `At latitude ${lat}°N on the ${seas.label} (δ = ${seas.declText}), how high does the Sun reach at local noon?`,
+    options: [`${alt}°`, ...altDistractors.map((v) => `${v}°`)],
+    correct: 0,
+    explanation: `h_noon = 90° − |${lat}° − (${seas.declText})| = ${alt}°.`,
+  });
+
+  // 10. Lunar phase illumination & cycle timing (node 6.2)
+  const moonAngles = [60, 90, 120, 180, 240, 270];
+  const mAngle = moonAngles[Math.floor(rng() * moonAngles.length)];
+  const mLit = moonIlluminationPct(mAngle);
+  const mDay = Math.round(moonCycleDay(mAngle) * 10) / 10;
+  const mName = moonPhaseNameFromAngle(mAngle);
+  const askLit = rng() < 0.5;
+  if (askLit) {
+    const litDistractors = [0, 25, 50, 75, 100, 15].filter((v) => v !== mLit).slice(0, 3);
+    out.push({
+      id: `proc-moon-lit-${seed}-${mAngle}`,
+      nodeId: '6.2',
+      sky: true,
+      prompt: `At orbital angle θ = ${mAngle}° (${mName}), using f = (1 − cos θ) / 2, what percentage of the Moon’s disk is illuminated?`,
+      options: [`${mLit}%`, ...litDistractors.map((v) => `${v}%`)],
+      correct: 0,
+      explanation: `At θ = ${mAngle}°, (1 − cos ${mAngle}°) / 2 = ${mLit}% illuminated (${mName}).`,
+    });
+  } else {
+    const dayDistractors = [3.7, 7.4, 14.8, 22.1, 29.5].filter((v) => Math.abs(v - mDay) > 1.5).slice(0, 3);
+    out.push({
+      id: `proc-moon-day-${seed}-${mAngle}`,
+      nodeId: '6.2',
+      sky: true,
+      prompt: `Starting from New Moon (synodic month = 29.5 days), roughly how many days later does the Moon reach ${mAngle}° (${mName})?`,
+      options: [`~${mDay} days`, ...dayDistractors.map((v) => `~${v} days`)],
+      correct: 0,
+      explanation: `(${mAngle}° ÷ 360°) × 29.53 days ≈ ${mDay} days.`,
+    });
+  }
 
   return out;
 }
