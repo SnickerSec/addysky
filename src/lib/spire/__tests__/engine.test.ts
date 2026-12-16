@@ -239,4 +239,40 @@ describe('Starspire roguelike deckbuilder engine', () => {
     combatRun = playCard(combatRun, 'u-3');
     expect(combatRun.combat!.enemies.every((e) => e.statuses.vulnerable >= 2 && e.statuses.weak >= 2)).toBe(true);
   });
+
+  it('unlocks Case 4 & Case 5 Starspire loadouts, rare cards, and triggers Helium Flash on Turn 3', () => {
+    const unlocked = getAtlasSpireUnlocks(['4.1', '4.2', '4.3', '5.1', '5.2'], {
+      '4.1': ['intuition', 'class'],
+      '4.2': ['class', 'deep_dive'],
+      '4.3': ['intuition', 'class'],
+      '5.1': ['class'],
+      '5.2': ['class'],
+    });
+    expect(unlocked.unlockedLoadoutIds).toContain('supergiant');
+    expect(unlocked.unlockedLoadoutIds).toContain('redshift');
+    expect(unlocked.masteredLoadoutIds).toContain('supergiant');
+    expect(unlocked.unlockedCardIds).toContain('chandrasekhar_limit');
+    expect(unlocked.unlockedCardIds).toContain('hubble_horizon');
+
+    // Red Giant Core starts with 82 Hull, Helium Flash relic, and upgraded Fusion Core+
+    let run = createNewRun(88, {
+      loadoutId: 'supergiant',
+      unlockedCardIds: unlocked.unlockedCardIds,
+      mastered: true,
+    });
+    expect(run.maxHp).toBe(82);
+    expect(run.relicIds).toEqual(['helium_flash']);
+    expect(run.deck.some((c) => c.defId === 'fusion_core' && c.upgraded)).toBe(true);
+
+    // Enter combat and advance to Turn 3 -> Helium Flash grants +2 Radiance & +2 extra draw (7 cards)
+    run = enterNode(run, availableNodeIds(run)[0]);
+    expect(run.combat!.turn).toBe(1);
+    run = endTurn(run); // Turn 2
+    expect(run.combat!.turn).toBe(2);
+    expect(run.combat!.statuses.strength).toBe(0);
+    run = endTurn(run); // Turn 3
+    expect(run.combat!.turn).toBe(3);
+    expect(run.combat!.statuses.strength).toBe(2);
+    expect(run.combat!.hand).toHaveLength(BASE_HAND_DRAW + 2);
+  });
 });

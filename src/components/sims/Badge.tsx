@@ -1,7 +1,7 @@
 import type { OrbitFate } from '@/lib/physics/orbital';
 
-export function Badge({ label, value, tone = 'default' }: { label: string; value: string; tone?: 'default' | 'gold' | 'violet' }) {
-  const color = tone === 'gold' ? 'text-gold' : tone === 'violet' ? 'text-nebula-soft' : 'text-white';
+export function Badge({ label, value, tone = 'default' }: { label: string; value: string; tone?: 'default' | 'gold' | 'violet' | 'coral' }) {
+  const color = tone === 'gold' ? 'text-gold' : tone === 'violet' ? 'text-nebula-soft' : tone === 'coral' ? 'text-coral-soft' : 'text-white';
   return (
     <span className="inline-flex items-baseline gap-1 rounded-lg border border-white/10 bg-black/45 px-2 py-1 font-mono text-xs leading-none backdrop-blur-sm">
       <span className="text-haze">{label}</span>

@@ -57,7 +57,7 @@ export const UNITS: Unit[] = [
       { title: 'Color and temperature', blurb: 'Use a star’s color as a thermometer.', keywords: 'colour wien law blackbody peak wavelength stefan boltzmann', reading: '5-2-the-electromagnetic-spectrum', nodeId: '2.1' },
       { title: 'Spectral lines and star types', blurb: 'Read the barcode hidden in starlight.', keywords: 'spectra spectrum absorption hydrogen balmer obafgkm class elements', reading: '17-3-the-spectra-of-stars-and-brown-dwarfs', nodeId: '2.2' },
       { title: 'How light behaves', blurb: 'Waves, photons and the inverse-square law.', keywords: 'wavelength frequency photon wave inverse square', reading: '5-1-the-behavior-of-light' },
-      { title: 'Doppler shift', blurb: 'How light shows whether something is coming or going.', keywords: 'doppler effect redshift blueshift radial velocity', reading: '5-6-the-doppler-effect' },
+      { title: 'Doppler shift', blurb: 'How light shows whether something is coming or going.', keywords: 'doppler effect redshift blueshift radial velocity', reading: '5-6-the-doppler-effect', nodeId: '5.1' },
       { title: 'Telescopes', blurb: 'Why bigger mirrors see fainter, sharper things.', keywords: 'mirror lens resolution refractor reflector hubble webb jwst aperture', reading: '6-1-telescopes' },
     ],
   },
@@ -109,7 +109,7 @@ export const UNITS: Unit[] = [
     topics: [
       { title: 'The Milky Way', blurb: 'The shape of our galaxy and where we sit in it.', keywords: 'galaxy disk halo bulge spiral', reading: '25-1-the-architecture-of-the-galaxy' },
       { title: 'Types of galaxies', blurb: 'Spirals, ellipticals and irregulars.', keywords: 'spiral elliptical irregular hubble', reading: '26-2-types-of-galaxies' },
-      { title: 'The expanding universe', blurb: 'Why distant galaxies are rushing away.', keywords: 'redshift hubble law constant expansion', reading: '26-5-the-expanding-universe' },
+      { title: 'The expanding universe', blurb: 'Why distant galaxies are rushing away.', keywords: 'redshift hubble law constant expansion', reading: '26-5-the-expanding-universe', nodeId: '5.2' },
       { title: 'Dark matter', blurb: 'The mass we can detect but can’t see.', keywords: 'rotation curve invisible mass', reading: '28-4-the-challenge-of-dark-matter' },
       { title: 'The Big Bang', blurb: 'What we know about the first moments.', keywords: 'beginning origin age universe inflation', reading: '29-3-the-beginning-of-the-universe' },
       { title: 'Cosmic microwave background', blurb: 'The oldest light there is.', keywords: 'cmb radiation big bang', reading: '29-4-the-cosmic-microwave-background' },
