@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import type { CSSProperties } from 'react';
 import {
   ArrowRight,
   Check,
@@ -22,6 +23,19 @@ import { TOTAL_FLOORS, availableNodeIds } from '@/lib/spire/engine';
 import type { CardInstance, MapNode, NodeKind, SpireRun } from '@/lib/spire/types';
 import { SpireCard } from './SpireCard';
 import { BottomSheet } from '@/components/BottomSheet';
+import { RollingNumber } from '@/components/RollingNumber';
+
+const MAP_STARS = [
+  { left: '9%', top: '8%', size: 2, dur: '3.2s', delay: '0.1s' },
+  { left: '84%', top: '12%', size: 2.5, dur: '3.9s', delay: '0.8s' },
+  { left: '15%', top: '28%', size: 1.5, dur: '4.3s', delay: '1.4s' },
+  { left: '91%', top: '34%', size: 2, dur: '2.8s', delay: '0.5s' },
+  { left: '7%', top: '54%', size: 2.5, dur: '3.6s', delay: '1.9s' },
+  { left: '88%', top: '61%', size: 1.5, dur: '4.1s', delay: '0.3s' },
+  { left: '12%', top: '79%', size: 2, dur: '3.4s', delay: '1.1s' },
+  { left: '86%', top: '88%', size: 2.5, dur: '3.7s', delay: '1.6s' },
+  { left: '48%', top: '4%', size: 2, dur: '2.9s', delay: '0.9s' },
+];
 
 const NODE_META: Record<NodeKind, { label: string; Icon: typeof Swords; cls: string }> = {
   combat: { label: 'Skirmish', Icon: Swords, cls: 'text-coral-soft border-coral/40 bg-coral/10' },
@@ -50,8 +64,28 @@ export function StarMapView({ run, onSelectNode }: { run: SpireRun; onSelectNode
   });
 
   return (
-    <section className="rounded-3xl border border-card-line bg-gradient-to-b from-[#0E1326] to-card p-4 sm:p-6">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <section className="animate-rise relative overflow-hidden rounded-3xl border border-card-line bg-gradient-to-b from-[#0E1326] to-card p-4 sm:p-6">
+      {/* Subtle twinkling starfield */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+        {MAP_STARS.map((st, i) => (
+          <span
+            key={i}
+            className="spire-twinkle absolute rounded-full bg-white/75"
+            style={
+              {
+                left: st.left,
+                top: st.top,
+                width: `${st.size}px`,
+                height: `${st.size}px`,
+                '--twinkle-dur': st.dur,
+                '--twinkle-delay': st.delay,
+              } as CSSProperties
+            }
+          />
+        ))}
+      </div>
+
+      <div className="relative z-10 mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">Sector Chart</p>
           <h2 className="font-display text-2xl text-white">Choose your next star system</h2>
@@ -83,9 +117,10 @@ export function StarMapView({ run, onSelectNode }: { run: SpireRun; onSelectNode
                   x2={b.x}
                   y2={b.y}
                   stroke={traversed ? '#FBBF24' : activePath ? '#818CF8' : '#262D44'}
-                  strokeWidth={traversed ? 2.5 : activePath ? 2.2 : 1.4}
-                  strokeDasharray={traversed ? undefined : '4 5'}
+                  strokeWidth={traversed ? 2.5 : activePath ? 2.4 : 1.4}
+                  strokeDasharray={traversed ? undefined : activePath ? '6 3' : '4 5'}
                   vectorEffect="non-scaling-stroke"
+                  className={activePath ? 'spire-path-active' : undefined}
                 />
               );
             }),
@@ -117,13 +152,13 @@ export function StarMapView({ run, onSelectNode }: { run: SpireRun; onSelectNode
               <span className="relative grid h-12 w-12 place-items-center">
                 {isOpen && <span className="absolute inset-0 animate-pulseRing rounded-full bg-gold/35" />}
                 <span
-                  className={`relative grid h-12 w-12 place-items-center rounded-full border-2 transition ${
+                  className={`relative grid h-12 w-12 place-items-center rounded-full border-2 transition-transform duration-200 ease-out ${
                     isCurrent
                       ? 'border-gold bg-gold text-ink shadow-[0_0_24px_rgba(251,191,36,0.5)]'
                       : node.visited
                         ? 'border-gold/40 bg-gold/15 text-gold'
                         : isOpen
-                          ? `${meta.cls} shadow-lg group-hover:scale-105`
+                          ? `${meta.cls} shadow-lg group-hover:scale-110 group-active:scale-95`
                           : 'border-card-line bg-ink-700 text-slate-500 opacity-65'
                   }`}
                 >
@@ -192,7 +227,9 @@ export function RewardView({
           }`}
         >
           <span>✦ {r.stardust} Stardust</span>
-          <span>{r.stardustClaimed ? 'Claimed ✓' : 'Collect'}</span>
+          <span key={String(r.stardustClaimed)} className={r.stardustClaimed ? 'animate-pop' : ''}>
+            {r.stardustClaimed ? 'Claimed ✓' : 'Collect'}
+          </span>
         </button>
 
         {relic && (
@@ -200,7 +237,7 @@ export function RewardView({
             type="button"
             disabled={r.relicClaimed}
             onClick={onClaimRelic}
-            className={`flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border px-4 py-2 text-left text-sm transition ${
+            className={`flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border px-4 py-2 text-left text-sm transition active:scale-[0.99] ${
               r.relicClaimed
                 ? 'border-mint/30 bg-mint/10 text-mint-soft'
                 : 'border-nebula/50 bg-nebula/15 text-white hover:bg-nebula/20'
@@ -210,7 +247,9 @@ export function RewardView({
               <p className="font-semibold text-gold-soft">Relic: {relic.name}</p>
               <p className="text-xs text-slate-300">{relic.description}</p>
             </div>
-            <span className="shrink-0 font-semibold">{r.relicClaimed ? 'Equipped ✓' : 'Claim'}</span>
+            <span key={String(r.relicClaimed)} className={`shrink-0 font-semibold ${r.relicClaimed ? 'animate-pop' : ''}`}>
+              {r.relicClaimed ? 'Equipped ✓' : 'Claim'}
+            </span>
           </button>
         )}
       </div>
@@ -221,24 +260,26 @@ export function RewardView({
         </h3>
         {!r.cardPicked ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {r.cards.map((defId) => (
+            {r.cards.map((defId, idx) => (
               <SpireCard
                 key={defId}
                 compact
                 card={{ uid: `rew-${defId}`, defId, upgraded: false }}
+                entrance="reveal"
+                entranceDelayMs={idx * 90}
                 onClick={() => onPickCard(defId)}
               />
             ))}
           </div>
         ) : (
-          <p className="rounded-2xl bg-mint/10 p-3 text-center text-sm text-mint-soft">Draft complete ✓</p>
+          <p className="animate-pop rounded-2xl bg-mint/10 p-3 text-center text-sm text-mint-soft">Draft complete ✓</p>
         )}
       </div>
 
       <button
         type="button"
         onClick={onContinue}
-        className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gold text-sm font-bold text-ink"
+        className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gold text-sm font-bold text-ink transition hover:brightness-105 active:scale-[0.98]"
       >
         Continue to Star Map <ArrowRight className="h-4 w-4" />
       </button>
@@ -307,8 +348,15 @@ export function RestView({
             </button>
           </div>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-            {upgradable.map((c) => (
-              <SpireCard key={c.uid} compact card={{ ...c, upgraded: true }} onClick={() => onUpgrade(c.uid)} />
+            {upgradable.map((c, idx) => (
+              <SpireCard
+                key={c.uid}
+                compact
+                card={{ ...c, upgraded: true }}
+                entrance="reveal"
+                entranceDelayMs={Math.min(idx, 8) * 45}
+                onClick={() => onUpgrade(c.uid)}
+              />
             ))}
           </div>
         </div>
@@ -347,7 +395,7 @@ export function ShopView({
           <h2 className="mt-1 font-display text-3xl text-white">Astronomer’s Exchange</h2>
         </div>
         <span className="rounded-full bg-gold/15 px-3.5 py-1.5 font-mono text-sm font-bold text-gold">
-          ✦ {run.stardust} Stardust
+          ✦ <RollingNumber value={run.stardust} duration={450} /> Stardust
         </span>
       </div>
 
@@ -363,6 +411,8 @@ export function ShopView({
                 playable={!item.sold && run.stardust >= item.price}
                 priceTag={item.sold ? undefined : item.price}
                 disabledReason={item.sold ? 'Sold' : run.stardust < item.price ? 'Not enough Stardust' : undefined}
+                entrance="reveal"
+                entranceDelayMs={i * 70}
                 onClick={() => onBuyCard(i)}
               />
             ))}
@@ -478,12 +528,12 @@ export function EventView({
           ))}
         </div>
       ) : (
-        <div className="mt-5 space-y-4">
+        <div className="mt-5 animate-rise space-y-4">
           <div className="rounded-2xl border border-mint/30 bg-mint/10 p-4 text-sm text-mint-soft">{run.eventOutcome}</div>
           <button
             type="button"
             onClick={onLeave}
-            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gold text-sm font-bold text-ink"
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gold text-sm font-bold text-ink transition hover:brightness-105 active:scale-[0.98]"
           >
             Continue to Star Map <ArrowRight className="h-4 w-4" />
           </button>
@@ -506,8 +556,8 @@ export function RunEndView({ run, onNewRun }: { run: SpireRun; onNewRun: () => v
       }`}
     >
       <span
-        className={`mx-auto grid h-16 w-16 place-items-center rounded-2xl ${
-          won ? 'bg-gold/20 text-gold' : 'bg-coral/20 text-coral'
+        className={`spire-float mx-auto grid h-16 w-16 place-items-center rounded-2xl ${
+          won ? 'bg-gold/20 text-gold shadow-[0_0_28px_rgba(251,191,36,0.3)]' : 'bg-coral/20 text-coral'
         }`}
       >
         {won ? <Crown className="h-9 w-9" /> : <Skull className="h-9 w-9" />}
@@ -526,15 +576,21 @@ export function RunEndView({ run, onNewRun }: { run: SpireRun; onNewRun: () => v
 
       <div className="mt-5 grid grid-cols-3 gap-2">
         <div className="rounded-2xl bg-white/5 p-3">
-          <p className="font-display text-2xl text-white">{run.combatsWon}</p>
+          <p className="font-display text-2xl text-white">
+            <RollingNumber value={run.combatsWon} duration={650} />
+          </p>
           <p className="text-[11px] uppercase text-haze">Victories</p>
         </div>
         <div className="rounded-2xl bg-gold/10 p-3">
-          <p className="font-display text-2xl text-gold">+{run.totalXpEarned}</p>
+          <p className="font-display text-2xl text-gold">
+            +<RollingNumber value={run.totalXpEarned} duration={800} />
+          </p>
           <p className="text-[11px] uppercase text-haze">AddySky XP</p>
         </div>
         <div className="rounded-2xl bg-sky-400/10 p-3">
-          <p className="font-display text-2xl text-sky-200">+{run.totalGemsEarned}</p>
+          <p className="font-display text-2xl text-sky-200">
+            +<RollingNumber value={run.totalGemsEarned} duration={800} />
+          </p>
           <p className="text-[11px] uppercase text-haze">Gems</p>
         </div>
       </div>
@@ -542,7 +598,7 @@ export function RunEndView({ run, onNewRun }: { run: SpireRun; onNewRun: () => v
       <button
         type="button"
         onClick={onNewRun}
-        className="mt-6 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gold text-base font-bold text-ink shadow-[0_8px_30px_rgba(251,191,36,0.3)]"
+        className="mt-6 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gold text-base font-bold text-ink shadow-[0_8px_30px_rgba(251,191,36,0.3)] transition hover:brightness-105 active:scale-[0.98]"
       >
         <RotateCcw className="h-5 w-5" /> Launch New Expedition
       </button>

@@ -1,5 +1,6 @@
 'use client';
 
+import type { CSSProperties } from 'react';
 import {
   Atom,
   Flame,
@@ -51,26 +52,44 @@ interface Props {
   onClick?: () => void;
   priceTag?: number;
   disabledReason?: string;
+  /** Entrance animation style. */
+  entrance?: 'draw' | 'reveal' | 'none';
+  /** Delay in ms for staggered draw/reveal. */
+  entranceDelayMs?: number;
+  /** Active play or discard transition state. */
+  motionState?: 'idle' | 'playing' | 'discarding';
+  /** Optional subtle hand fan rotation (degrees) & vertical arc offset (px). */
+  fanDeg?: number;
+  fanY?: number;
 }
 
 const TYPE_STYLE = {
   attack: {
     border: 'border-coral/45',
+    hoverBorder: 'hover:border-coral/90',
+    hoverGlow: 'hover:shadow-[0_16px_34px_rgba(251,113,133,0.28),0_0_0_1px_rgba(251,113,133,0.35)]',
     bg: 'from-[#2A1522] via-card to-[#161020]',
     badge: 'bg-coral/20 text-coral-soft',
     icon: 'text-coral',
+    emblemGlow: 'group-hover:border-coral/50 group-hover:shadow-[0_0_18px_rgba(251,113,133,0.35)]',
   },
   skill: {
     border: 'border-nebula/45',
+    hoverBorder: 'hover:border-nebula/90',
+    hoverGlow: 'hover:shadow-[0_16px_34px_rgba(129,140,248,0.28),0_0_0_1px_rgba(129,140,248,0.35)]',
     bg: 'from-[#161E3A] via-card to-[#101628]',
     badge: 'bg-nebula/20 text-nebula-soft',
     icon: 'text-nebula-soft',
+    emblemGlow: 'group-hover:border-nebula/55 group-hover:shadow-[0_0_18px_rgba(129,140,248,0.35)]',
   },
   power: {
-    border: 'border-gold/50',
+    border: 'border-gold/55',
+    hoverBorder: 'hover:border-gold',
+    hoverGlow: 'hover:shadow-[0_16px_36px_rgba(251,191,36,0.32),0_0_0_1px_rgba(251,191,36,0.45)]',
     bg: 'from-[#2B2012] via-card to-[#1C1428]',
     badge: 'bg-gold/20 text-gold-soft',
     icon: 'text-gold',
+    emblemGlow: 'group-hover:border-gold/60 group-hover:shadow-[0_0_20px_rgba(251,191,36,0.4)]',
   },
 } as const;
 
@@ -78,7 +97,7 @@ const RARITY_DOT = {
   starter: 'bg-slate-400',
   common: 'bg-slate-200',
   uncommon: 'bg-sky-400',
-  rare: 'bg-gold',
+  rare: 'bg-gold shadow-[0_0_8px_rgba(251,191,36,0.85)]',
 } as const;
 
 export function SpireCard({
@@ -92,6 +111,11 @@ export function SpireCard({
   onClick,
   priceTag,
   disabledReason,
+  entrance = 'none',
+  entranceDelayMs = 0,
+  motionState = 'idle',
+  fanDeg = 0,
+  fanY = 0,
 }: Props) {
   const def = CARDS[card.defId];
   const cost = cardCost(def, card.upgraded);
@@ -119,36 +143,79 @@ export function SpireCard({
     (eff.damage !== undefined && liveDmg !== undefined && liveDmg < eff.damage) ||
     (eff.block !== undefined && liveBlock !== undefined && liveBlock < eff.block);
 
+  const interactive = Boolean(playable && onClick && motionState === 'idle');
+  const isRareOrUpgraded = def.rarity === 'rare' || card.upgraded;
+
+  const motionClass =
+    motionState === 'playing'
+      ? 'spire-card-play z-30'
+      : motionState === 'discarding'
+        ? 'spire-card-discard'
+        : entrance === 'draw'
+          ? 'spire-card-draw'
+          : entrance === 'reveal'
+            ? 'spire-card-reveal'
+            : '';
+
+  const cardStyle = {
+    '--fan-rot': `${fanDeg}deg`,
+    '--fan-y': `${fanY}px`,
+    animationDelay: motionState === 'idle' && entrance !== 'none' ? `${entranceDelayMs}ms` : undefined,
+    transform:
+      motionState === 'idle' && (fanDeg !== 0 || fanY !== 0)
+        ? `translateY(${fanY}px) rotate(${fanDeg}deg)`
+        : undefined,
+  } as CSSProperties;
+
   return (
     <button
       type="button"
       onClick={onClick}
-      disabled={!onClick || !playable}
+      disabled={!onClick || !playable || motionState !== 'idle'}
       aria-label={`${def.name}${card.upgraded ? ' upgraded' : ''}, ${cost} energy, ${def.type}. ${desc}`}
       title={disabledReason ?? def.flavor}
-      className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border bg-gradient-to-b text-left transition ${style.border} ${style.bg} ${
-        compact ? 'min-h-[158px] w-full p-2.5' : 'min-h-[188px] w-[148px] shrink-0 p-3 sm:w-[162px]'
-      } ${
+      style={cardStyle}
+      className={`group spire-card-sheen relative flex flex-col justify-between overflow-hidden rounded-2xl border bg-gradient-to-b text-left transition-[transform,box-shadow,border-color,opacity,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${style.border} ${style.bg} ${
+        compact ? 'min-h-[158px] w-full p-2.5' : 'min-h-[192px] w-[148px] shrink-0 p-3 sm:w-[162px]'
+      } ${motionClass} ${
         selected
-          ? 'ring-2 ring-gold -translate-y-2 shadow-[0_12px_30px_rgba(251,191,36,0.3)]'
-          : playable && onClick
-            ? 'hover:-translate-y-1.5 hover:border-gold/70 hover:shadow-[0_10px_28px_rgba(0,0,0,0.5)] active:scale-[0.98]'
-            : 'opacity-55'
+          ? 'z-20 -translate-y-2.5 scale-[1.03] ring-2 ring-gold shadow-[0_14px_34px_rgba(251,191,36,0.34)]'
+          : interactive
+            ? `cursor-pointer hover:z-20 hover:!-translate-y-3 hover:!rotate-0 hover:scale-[1.045] focus-visible:z-20 focus-visible:!-translate-y-3 focus-visible:!rotate-0 active:scale-[0.96] ${style.hoverBorder} ${style.hoverGlow}`
+            : motionState === 'idle'
+              ? 'opacity-55 saturate-75'
+              : ''
       }`}
     >
-      {/* Top row: Energy orb + Name */}
-      <div className="flex items-start justify-between gap-1.5">
+      {/* Subtle top foil rim for rare / upgraded cards */}
+      {isRareOrUpgraded && (
         <span
-          className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border font-mono text-sm font-bold shadow ${
+          aria-hidden
+          className={`pointer-events-none absolute inset-x-0 top-0 h-[2px] ${
+            card.upgraded
+              ? 'bg-gradient-to-r from-transparent via-mint-soft to-transparent'
+              : 'bg-gradient-to-r from-transparent via-gold-soft to-transparent'
+          }`}
+        />
+      )}
+
+      {/* Top row: Energy orb + Name */}
+      <div className="relative z-10 flex items-start justify-between gap-1.5">
+        <span
+          className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border font-mono text-sm font-bold shadow transition-transform duration-200 group-hover:scale-110 ${
             playable
-              ? 'border-gold/70 bg-gold text-ink'
+              ? 'border-gold/80 bg-gradient-to-br from-gold-soft via-gold to-gold-deep text-ink shadow-[0_0_12px_rgba(251,191,36,0.45)]'
               : 'border-slate-600 bg-ink-700 text-slate-400'
           }`}
         >
           {cost}
         </span>
         <div className="min-w-0 flex-1">
-          <p className={`truncate font-display text-[13px] font-semibold leading-tight ${card.upgraded ? 'text-mint-soft' : 'text-white'}`}>
+          <p
+            className={`truncate font-display text-[13px] font-semibold leading-tight ${
+              card.upgraded ? 'text-mint-soft' : 'text-white'
+            }`}
+          >
             {def.name}
             {card.upgraded ? '+' : ''}
           </p>
@@ -162,16 +229,18 @@ export function SpireCard({
       </div>
 
       {/* Emblem */}
-      <div className="my-2 flex items-center justify-center">
-        <span className={`grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-black/30 ${style.icon}`}>
+      <div className="relative z-10 my-2 flex items-center justify-center">
+        <span
+          className={`grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-black/35 transition-all duration-200 group-hover:scale-110 ${style.icon} ${style.emblemGlow}`}
+        >
           <CardGlyph icon={def.icon} className="h-5 w-5" />
         </span>
       </div>
 
       {/* Rules text */}
       <p
-        className={`text-center text-[11.5px] leading-snug ${
-          isBuffed ? 'text-mint-soft' : isNerfed ? 'text-coral-soft' : 'text-slate-200'
+        className={`relative z-10 text-center text-[11.5px] leading-snug transition-colors ${
+          isBuffed ? 'font-medium text-mint-soft' : isNerfed ? 'text-coral-soft' : 'text-slate-200'
         }`}
       >
         {desc}
@@ -179,7 +248,7 @@ export function SpireCard({
 
       {/* Optional shop price */}
       {priceTag !== undefined && (
-        <div className="mt-2 rounded-lg bg-gold/15 py-1 text-center font-mono text-xs font-bold text-gold">
+        <div className="relative z-10 mt-2 rounded-lg bg-gold/15 py-1 text-center font-mono text-xs font-bold text-gold">
           ✦ {priceTag} Stardust
         </div>
       )}
