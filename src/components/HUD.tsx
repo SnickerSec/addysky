@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Backpack, BookOpen, Compass, Flame, Gem, GraduationCap, Lightbulb, Map, Shield, Sigma, Sparkles, Swords, Telescope, Volume2, VolumeX, Zap } from 'lucide-react';
 import { formatCountdown, useNow, useStore } from './StoreProvider';
 import { RollingNumber } from './RollingNumber';
 import { BottomSheet } from './BottomSheet';
 import { MAX_SHIELDS, dateKey, isBoostActive } from '@/lib/retentionStore';
 import { play } from '@/lib/audio';
+import { nextHudScroll, type HudScroll } from '@/lib/hudVisibility';
 
 export function MathDial() {
   const { state, setMathMode } = useStore();
@@ -101,16 +102,42 @@ const NAV = [
   { href: '/sandbox', label: 'Lab', Icon: Compass },
 ];
 
+function showHud() {
+  delete document.documentElement.dataset.hud;
+}
+
+/** Sets data-hud on <html> while the bar should be away. Only the phone styles act on it. */
+function useHideOnScroll(pathname: string) {
+  useEffect(() => {
+    let scroll: HudScroll = { hidden: false, anchor: window.scrollY };
+    showHud();
+    const onScroll = () => {
+      const root = document.documentElement;
+      // Keyboard focus can bring the bar back without scrolling, so start from what's on screen.
+      const hidden = root.dataset.hud === 'hidden';
+      scroll = nextHudScroll({ ...scroll, hidden }, window.scrollY, root.scrollHeight - window.innerHeight);
+      if (scroll.hidden) root.dataset.hud = 'hidden';
+      else showHud();
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      showHud();
+    };
+  }, [pathname]);
+}
+
 export function HUD() {
   const { state, toggleSound, setUi } = useStore();
   const pathname = usePathname();
   const [sheet, setSheet] = useState<null | 'streak'>(null);
+  useHideOnScroll(pathname);
   const skyDue = state.dailySkyDate !== dateKey();
   const claimable = state.dailyQuests.some((q) => q.progress >= q.target && !q.claimed);
 
   return (
     <>
-      <header className="fixed inset-x-0 top-0 z-40 border-b border-white/5 bg-ink/95 pt-[var(--safe-top)] backdrop-blur-xl">
+      <header onFocus={showHud} className="hud-bar fixed inset-x-0 top-0 z-40 border-b border-white/5 bg-ink/95 pt-[var(--safe-top)] backdrop-blur-xl">
         <div className="mx-auto flex h-[var(--hud-h)] max-w-6xl items-center justify-between gap-1 px-2 sm:px-4">
           <Link
             href="/"
