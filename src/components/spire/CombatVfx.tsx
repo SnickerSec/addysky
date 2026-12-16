@@ -14,6 +14,9 @@ export interface CombatVfxHandle {
   shieldDome: (at: Point) => void;
   powerSurge: (at: Point, color?: string) => void;
   enemyStrike: (from: Point, to: Point, blocked: boolean, heavy?: boolean) => void;
+  deckReshuffle: (from: Point, to: Point, count?: number) => void;
+  exhaustTrail: (from: Point, to: Point, color?: string) => void;
+  cardZip: (from: Point, to: Point, color?: string) => void;
 }
 
 interface Spark {
@@ -52,6 +55,22 @@ interface Bolt {
   impacted: boolean;
 }
 
+interface CardGhost {
+  from: Point;
+  to: Point;
+  ctrl: Point;
+  life: number; // negative = delayed start
+  max: number;
+  color: string;
+  spinStart: number;
+  spinEnd: number;
+  scaleStart: number;
+  scaleEnd: number;
+  dissolve: boolean;
+  onArriveBurst: boolean;
+  arrived: boolean;
+}
+
 function drawFourStar(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
   ctx.beginPath();
   for (let i = 0; i < 8; i++) {
@@ -79,6 +98,7 @@ export const CombatVfxCanvas = forwardRef<CombatVfxHandle>(function CombatVfxCan
   const sparksRef = useRef<Spark[]>([]);
   const ringsRef = useRef<Ring[]>([]);
   const boltsRef = useRef<Bolt[]>([]);
+  const ghostsRef = useRef<CardGhost[]>([]);
   const rafRef = useRef<number>(0);
   const lastRef = useRef<number>(0);
 
@@ -255,10 +275,83 @@ export const CombatVfxCanvas = forwardRef<CombatVfxHandle>(function CombatVfxCan
       }
       sparksRef.current = nextSparks;
 
+      // Update & draw flying mini-card ghosts (reshuffle, exhaust dissolve, discard zip)
+      const nextGhosts: CardGhost[] = [];
+      for (const g of ghostsRef.current) {
+        g.life += dt;
+        if (g.life < 0) {
+          nextGhosts.push(g);
+          continue;
+        }
+        const t = Math.min(1, g.life / g.max);
+        const ease = 1 - Math.pow(1 - t, 2.2);
+        const pt = quadPoint(g.from, g.ctrl, g.to, ease);
+        const rot = g.spinStart + (g.spinEnd - g.spinStart) * ease;
+        const sc = g.scaleStart + (g.scaleEnd - g.scaleStart) * ease;
+        const alpha = g.dissolve ? Math.max(0, 1 - t * 0.92) : t < 0.85 ? 0.95 : (1 - t) * 6.3;
+
+        // Draw luminous mini-card silhouette
+        ctx.save();
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(rot);
+        ctx.scale(sc, sc);
+        ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+        ctx.fillStyle = 'rgba(20, 25, 40, 0.92)';
+        ctx.strokeStyle = g.color;
+        ctx.lineWidth = 2;
+        const cw = 22;
+        const ch = 30;
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') {
+          ctx.roundRect(-cw / 2, -ch / 2, cw, ch, 4);
+        } else {
+          ctx.rect(-cw / 2, -ch / 2, cw, ch);
+        }
+        ctx.fill();
+        ctx.stroke();
+
+        // Inner cosmic emblem glint
+        ctx.fillStyle = g.color;
+        ctx.globalAlpha = Math.max(0, Math.min(1, alpha * 0.85));
+        drawFourStar(ctx, 0, 0, 4.5);
+        ctx.restore();
+
+        // Trailing ember / starlight motes
+        if (Math.random() < (g.dissolve ? 0.95 : 0.65)) {
+          sparksRef.current.push({
+            x: pt.x + (Math.random() - 0.5) * (g.dissolve ? 18 : 8),
+            y: pt.y + (Math.random() - 0.5) * (g.dissolve ? 18 : 8),
+            vx: (Math.random() - 0.5) * (g.dissolve ? 70 : 34),
+            vy: (g.dissolve ? -45 : 0) + (Math.random() - 0.5) * 40,
+            life: 0,
+            max: g.dissolve ? 0.42 + Math.random() * 0.25 : 0.22 + Math.random() * 0.14,
+            size: g.dissolve ? 2.4 + Math.random() * 2.8 : 1.6 + Math.random() * 1.8,
+            color: g.color,
+            gravity: g.dissolve ? -40 : 18,
+            star: g.dissolve || Math.random() < 0.4,
+          });
+        }
+
+        if (t >= 1) {
+          if (!g.arrived && g.onArriveBurst) {
+            g.arrived = true;
+            spawnBurstInternal(g.to, g.color, g.dissolve ? 22 : 12, g.dissolve ? 42 : 28, true);
+          }
+        } else {
+          nextGhosts.push(g);
+        }
+      }
+      ghostsRef.current = nextGhosts;
+
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
 
-      if (boltsRef.current.length > 0 || ringsRef.current.length > 0 || sparksRef.current.length > 0) {
+      if (
+        boltsRef.current.length > 0 ||
+        ringsRef.current.length > 0 ||
+        sparksRef.current.length > 0 ||
+        ghostsRef.current.length > 0
+      ) {
         rafRef.current = requestAnimationFrame(tick);
       } else {
         ctx.clearRect(0, 0, w, h);
@@ -382,6 +475,78 @@ export const CombatVfxCanvas = forwardRef<CombatVfxHandle>(function CombatVfxCan
           impacted: false,
         });
       }
+      ensureLoop();
+    },
+    deckReshuffle(from, to, count = 6) {
+      if (reducedMotion()) return;
+      const n = Math.max(3, Math.min(8, count));
+      for (let i = 0; i < n; i++) {
+        const arcLift = 48 + (i % 3) * 22 + Math.random() * 14;
+        ghostsRef.current.push({
+          from: { x: from.x + (Math.random() - 0.5) * 10, y: from.y + (Math.random() - 0.5) * 8 },
+          to,
+          ctrl: {
+            x: (from.x + to.x) / 2 + (Math.random() - 0.5) * 32,
+            y: Math.min(from.y, to.y) - arcLift,
+          },
+          life: -i * 0.048,
+          max: 0.34,
+          color: i % 2 === 0 ? '#818CF8' : '#FBBF24',
+          spinStart: 0.35 - i * 0.08,
+          spinEnd: -0.25,
+          scaleStart: 0.72,
+          scaleEnd: 0.58,
+          dissolve: false,
+          onArriveBurst: i === n - 1,
+          arrived: false,
+        });
+      }
+      ensureLoop();
+    },
+    exhaustTrail(from, to, color = '#C084FC') {
+      if (reducedMotion()) return;
+      // Dissolving ember burst at card origin + spiraling wisp into Exhaust pile
+      spawnBurstInternal(from, color, 16, 40, true);
+      ghostsRef.current.push({
+        from,
+        to,
+        ctrl: {
+          x: (from.x + to.x) / 2 + 45,
+          y: Math.min(from.y, to.y) - 65,
+        },
+        life: 0,
+        max: 0.48,
+        color,
+        spinStart: -0.15,
+        spinEnd: 1.4,
+        scaleStart: 1.05,
+        scaleEnd: 0.36,
+        dissolve: true,
+        onArriveBurst: true,
+        arrived: false,
+      });
+      ensureLoop();
+    },
+    cardZip(from, to, color = '#FBBF24') {
+      if (reducedMotion()) return;
+      ghostsRef.current.push({
+        from,
+        to,
+        ctrl: {
+          x: (from.x + to.x) / 2 + 30,
+          y: Math.min(from.y, to.y) - 38,
+        },
+        life: 0,
+        max: 0.28,
+        color,
+        spinStart: -0.12,
+        spinEnd: 0.42,
+        scaleStart: 0.9,
+        scaleEnd: 0.5,
+        dissolve: false,
+        onArriveBurst: false,
+        arrived: false,
+      });
       ensureLoop();
     },
   }));
