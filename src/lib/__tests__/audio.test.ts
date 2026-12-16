@@ -1,5 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { getAudioContext, play, registerMusicDuckHandler, setSoundEnabled, unlockAudio, type Cue } from '../audio';
+import {
+  getAudioContext,
+  getSfxVolume,
+  play,
+  registerMusicDuckHandler,
+  setSfxVolume,
+  setSoundEnabled,
+  unlockAudio,
+  type Cue,
+} from '../audio';
 import { spireMusic, type SpireMusicMood } from '../spireMusic';
 
 const ALL_CUES: Cue[] = [
@@ -138,10 +147,25 @@ describe('Synthesised Web Audio cues & Starspire adaptive soundtrack', () => {
       play('victory_fanfare');
       expect(startSpy.mock.calls.length).toBe(callsBeforeMute);
 
-      // Adaptive soundtrack scheduling across all moods
+      // Independent SFX volume clamping & 0% gating
       setSoundEnabled(true);
+      setSfxVolume(0);
+      expect(getSfxVolume()).toBe(0);
+      play('plasma_hit');
+      expect(startSpy.mock.calls.length).toBe(callsBeforeMute);
+      setSfxVolume(1.5);
+      expect(getSfxVolume()).toBe(1);
+      setSfxVolume(0.85);
+      expect(getSfxVolume()).toBe(0.85);
+
+      // Adaptive soundtrack scheduling across all moods
       unlockAudio();
       const ctx = getAudioContext() as unknown as { currentTime: number };
+      const musicSub = vi.fn();
+      const unsub = spireMusic.subscribe(musicSub);
+      spireMusic.setMusicVolume(0.6);
+      expect(spireMusic.getMusicVolume()).toBe(0.6);
+      expect(musicSub).toHaveBeenCalled();
       spireMusic.setMusicEnabled(true);
       spireMusic.setActive(true);
 
@@ -157,7 +181,16 @@ describe('Synthesised Web Audio cues & Starspire adaptive soundtrack', () => {
       }
       expect(startSpy.mock.calls.length - callsBeforeMusic).toBeGreaterThan(25);
 
-      // Toggling Starspire music off halts note scheduling
+      // Setting Music volume to 0% halts scheduling cleanly
+      spireMusic.setMusicVolume(0);
+      expect(spireMusic.getMusicVolume()).toBe(0);
+      const countAtZeroVol = startSpy.mock.calls.length;
+      ctx.currentTime += 1.0;
+      vi.advanceTimersByTime(250);
+      expect(startSpy.mock.calls.length).toBe(countAtZeroVol);
+
+      // Restore volume, then test toggling Starspire music off
+      spireMusic.setMusicVolume(0.75);
       spireMusic.setMusicEnabled(false);
       expect(spireMusic.isMusicEnabled()).toBe(false);
       const countAfterStop = startSpy.mock.calls.length;
@@ -165,6 +198,7 @@ describe('Synthesised Web Audio cues & Starspire adaptive soundtrack', () => {
       vi.advanceTimersByTime(250);
       expect(startSpy.mock.calls.length).toBe(countAfterStop);
 
+      unsub();
       spireMusic.setMusicEnabled(true);
       spireMusic.setMood('silent');
       spireMusic.setActive(false);
