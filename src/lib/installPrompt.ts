@@ -5,6 +5,8 @@ interface InstallEvent extends Event {
 }
 
 export type InstallPlatform = 'android' | 'ios' | null;
+/** 'android-menu' means Chrome hasn't offered its prompt, so the player has to use the browser's menu. */
+export type InstallMethod = InstallPlatform | 'android-menu';
 
 // A choice about this device, not progress, so it stays out of the online save.
 const DISMISSED_KEY = 'addysky.installDismissed.v1';
@@ -42,18 +44,25 @@ export function subscribeInstall(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** Which install card to show right now, if any. */
-export function installOffer(): InstallPlatform {
+/** How this device can install AddySky, or null inside the installed app and on computers. */
+export function installMethod(): InstallMethod {
   const installed =
     window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
-  if (installed || dismissed) return null;
+  if (installed) return null;
+  const platform = installPlatform(navigator.userAgent, navigator.maxTouchPoints);
+  return platform === 'android' && !installEvent ? 'android-menu' : platform;
+}
+
+/** Which install card to offer after a case, if any. The Field Kit uses installMethod, so it still works after a dismissal. */
+export function installOffer(): InstallPlatform {
+  if (dismissed) return null;
   try {
     if (window.localStorage.getItem(DISMISSED_KEY)) return null;
   } catch {
     // Storage is blocked, so only this visit's choice counts.
   }
-  const platform = installPlatform(navigator.userAgent, navigator.maxTouchPoints);
-  return platform === 'android' && !installEvent ? null : platform;
+  const method = installMethod();
+  return method === 'android-menu' ? null : method;
 }
 
 export function dismissInstall(): void {

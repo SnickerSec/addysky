@@ -5,6 +5,7 @@ import { Cloud, CloudOff, Copy, Download, Gem, Music, RotateCcw, Shield, Upload,
 import { BottomSheet } from './BottomSheet';
 import { formatCountdown, useNow, useStore } from './StoreProvider';
 import { MathDial } from './HUD';
+import { InstallSettings } from './InstallCard';
 import { PasskeyControls } from './PasskeyControls';
 import { ProfileCard } from './ProfileCard';
 import { QuestList } from './QuestList';
@@ -233,6 +234,7 @@ export function FieldKit() {
         </div>
 
         <OnlineSave now={now} />
+        <InstallSettings />
 
         {/* Backup & Restore */}
         <div className="rounded-2xl border border-card-line p-3">

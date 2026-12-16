@@ -71,8 +71,22 @@ describe('install offer', () => {
     expect((await load(IPHONE)).installOffer()).toBeNull();
   });
 
+  it('stays available in the Field Kit after a no', async () => {
+    const ios = await load(IPHONE);
+    ios.dismissInstall();
+    expect(ios.installMethod()).toBe('ios');
+    const android = await load(ANDROID);
+    expect(android.installMethod()).toBe('android-menu');
+    chromeOffers('dismissed');
+    expect(android.installMethod()).toBe('android');
+    await android.promptInstall();
+    expect(android.installMethod()).toBe('android-menu');
+  });
+
   it('never shows inside the installed app', async () => {
     standalone = true;
-    expect((await load(IPHONE)).installOffer()).toBeNull();
+    const m = await load(IPHONE);
+    expect(m.installOffer()).toBeNull();
+    expect(m.installMethod()).toBeNull();
   });
 });
