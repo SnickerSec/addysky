@@ -386,7 +386,7 @@ function OnlineSave({ now }: { now: number }) {
           </p>
           {failed && (
             <p role="alert" className="mb-2 text-xs text-white">
-              Couldn&apos;t reach the server, so nothing was deleted. Try again later.
+              Couldn&apos;t confirm that your data was deleted. Check your connection and try again.
             </p>
           )}
           <div className="flex gap-2">

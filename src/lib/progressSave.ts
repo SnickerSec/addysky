@@ -9,7 +9,7 @@ import {
   type MathMode,
   type RetentionState,
 } from '@/lib/retentionStore';
-import type { SpireBackupData, SpireCareer } from '@/lib/spire/types';
+import type { SpireBackupData, SpireCareer, SpireRun } from '@/lib/spire/types';
 
 /** Everything that is saved online: game progress only. Shared by the browser and the server. */
 export interface ProgressSave {
@@ -62,6 +62,17 @@ function mergeQuests(base: DailyQuest[], other: DailyQuest[]): DailyQuest[] {
 
 const union = (a: string[] = [], b: string[] = []) => Array.from(new Set([...a, ...b]));
 
+function mergeRuns(local: SpireBackupData, remote: SpireBackupData): SpireRun | null {
+  const a = local.activeRun;
+  const b = remote.activeRun;
+  // No run here: either it was finished here, or the other device started one.
+  if (!a) return local.career.runsPlayed > remote.career.runsPlayed ? null : b;
+  if (!b || a.seed !== b.seed) return a;
+  // The same run on both: keep the one that got further.
+  const ahead = b.floor - a.floor || b.combatsWon - a.combatsWon || b.cardsPlayed - a.cardsPlayed;
+  return ahead > 0 ? b : a;
+}
+
 /** `Required` makes a newly added career field a type error here until it is merged too. */
 function mergeCareers(a: SpireCareer, b: SpireCareer): Required<SpireCareer> {
   return {
@@ -91,8 +102,14 @@ export function mergeSaves(local: ProgressSave, remote: ProgressSave, now: Date 
   let base = rollover(localAhead ? local.state : remote.state, now);
   const other = rollover(localAhead ? remote.state : local.state, now);
 
-  // Practising today on either side keeps the longer streak alive.
-  if (other.lastActiveDate === dateKey(now)) base = recordActivity(base, now).state;
+  // Keep the longer streak that is still alive, then count today if either side practised.
+  if (other.streakCount > base.streakCount) {
+    const { streakCount, lastActiveDate, brokenStreak } = other;
+    if (base.lastActiveDate === dateKey(now)) base = recordActivity({ ...base, streakCount, lastActiveDate, brokenStreak }, now).state;
+    else base = { ...base, streakCount, lastActiveDate, brokenStreak };
+  } else if (other.lastActiveDate === dateKey(now)) {
+    base = recordActivity(base, now).state;
+  }
 
   const completedModes: Record<string, MathMode[]> = { ...other.completedModes };
   for (const [id, modes] of Object.entries(base.completedModes)) {
@@ -112,8 +129,7 @@ export function mergeSaves(local: ProgressSave, remote: ProgressSave, now: Date 
     state,
     spire: {
       career: mergeCareers(local.spire.career, remote.spire.career),
-      // Never swap out a run being played here, or bring back one that was finished here.
-      activeRun: local.spire.activeRun ?? (localAhead ? null : remote.spire.activeRun),
+      activeRun: mergeRuns(local.spire, remote.spire),
     },
   };
 }
