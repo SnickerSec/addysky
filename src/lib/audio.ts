@@ -48,11 +48,29 @@ export interface PlayOptions {
 type AudioStateListener = () => void;
 type DuckHandler = (depth: number, holdSec: number) => void;
 
+export const SFX_VOLUME_KEY = 'addysky.sfx.volume.v1';
+const DEFAULT_SFX_VOLUME = 0.85;
+const MAX_SFX_BUS_GAIN = 0.4;
+
+function loadStoredVolume(key: string, fallback: number): number {
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const raw = window.localStorage?.getItem(key);
+    if (raw === null || raw === undefined) return fallback;
+    const n = Number(raw);
+    if (Number.isFinite(n)) return Math.max(0, Math.min(1, n));
+  } catch {
+    // ignore storage errors
+  }
+  return fallback;
+}
+
 let ctx: AudioContext | null = null;
 let sfxBus: GainNode | null = null;
 let masterOut: AudioNode | null = null;
 let noiseBuf: AudioBuffer | null = null;
 let enabled = true;
+let sfxVolume = loadStoredVolume(SFX_VOLUME_KEY, DEFAULT_SFX_VOLUME);
 let unlocked = false;
 let lastHoverAt = 0;
 
@@ -84,6 +102,27 @@ export function isSoundEnabled(): boolean {
   return enabled;
 }
 
+export function getSfxVolume(): number {
+  return sfxVolume;
+}
+
+export function setSfxVolume(v: number): void {
+  const clamped = Math.max(0, Math.min(1, Number.isFinite(v) ? v : DEFAULT_SFX_VOLUME));
+  sfxVolume = clamped;
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage?.setItem(SFX_VOLUME_KEY, String(clamped));
+    } catch {
+      // ignore storage errors
+    }
+  }
+  if (ctx && sfxBus) {
+    sfxBus.gain.setTargetAtTime?.(Math.max(0.0001, MAX_SFX_BUS_GAIN * clamped), ctx.currentTime, 0.03);
+    sfxBus.gain.value = Math.max(0.0001, MAX_SFX_BUS_GAIN * clamped);
+  }
+  notifyStateListeners();
+}
+
 export function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   if (!ctx) {
@@ -107,7 +146,7 @@ export function getAudioContext(): AudioContext | null {
     masterOut = outputNode;
 
     sfxBus = ctx.createGain();
-    sfxBus.gain.value = 0.34;
+    sfxBus.gain.value = Math.max(0.0001, MAX_SFX_BUS_GAIN * sfxVolume);
     sfxBus.connect(outputNode);
   }
   return ctx;
@@ -249,7 +288,7 @@ function jitter(amount = 0.025): number {
 }
 
 export function play(cue: Cue, opts: PlayOptions = {}): void {
-  if (!enabled) return;
+  if (!enabled || sfxVolume <= 0) return;
   const c = getAudioContext();
   if (!c || !sfxBus) return;
   if (c.state === 'suspended') void c.resume();
