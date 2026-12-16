@@ -1,6 +1,6 @@
 'use client';
 
-import type { CSSProperties } from 'react';
+import type { CSSProperties, PointerEventHandler } from 'react';
 import {
   Atom,
   Flame,
@@ -52,6 +52,7 @@ interface Props {
   playerBlock?: number;
   targetStatuses?: Statuses;
   onClick?: () => void;
+  onPointerDown?: PointerEventHandler<HTMLButtonElement>;
   priceTag?: number;
   disabledReason?: string;
   /** Entrance animation style. */
@@ -112,6 +113,7 @@ export function SpireCard({
   playerBlock,
   targetStatuses,
   onClick,
+  onPointerDown,
   priceTag,
   disabledReason,
   entrance = 'none',
@@ -172,11 +174,12 @@ export function SpireCard({
     <button
       type="button"
       onClick={onClick}
+      onPointerDown={onPointerDown}
       disabled={!onClick || !playable || motionState !== 'idle'}
       aria-label={`${def.name}${card.upgraded ? ' upgraded' : ''}, ${cost} energy, ${def.type}. ${desc}`}
       title={disabledReason ?? def.flavor}
       style={cardStyle}
-      className={`group spire-card-sheen relative flex flex-col justify-between overflow-hidden rounded-2xl border bg-gradient-to-b text-left transition-[transform,box-shadow,border-color,opacity,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${style.border} ${style.bg} ${
+      className={`group spire-card-sheen relative flex select-none flex-col justify-between overflow-hidden rounded-2xl border bg-gradient-to-b text-left transition-[transform,box-shadow,border-color,opacity,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${style.border} ${style.bg} ${
         row
           ? 'min-h-[158px] w-full p-2.5 max-sm:min-h-[72px] max-sm:flex-row max-sm:items-center max-sm:gap-3'
           : compact
@@ -184,9 +187,9 @@ export function SpireCard({
             : 'h-full min-h-[192px] w-[162px] shrink-0 p-3 max-md:min-h-[128px] max-md:w-[104px] max-md:rounded-xl max-md:p-1.5'
       } ${motionState === 'idle' ? 'spire-card-rest' : ''} ${motionClass} ${
         selected
-          ? 'spire-card-selected z-20 ring-2 ring-gold shadow-[0_14px_34px_rgba(251,191,36,0.34)]'
+          ? 'spire-card-selected z-30 ring-2 ring-gold shadow-[0_14px_34px_rgba(251,191,36,0.38)]'
           : interactive
-            ? `spire-card-interactive cursor-pointer hover:z-20 focus-visible:z-20 ${style.hoverBorder} ${style.hoverGlow}`
+            ? `spire-card-interactive cursor-grab hover:z-20 focus-visible:z-20 active:cursor-grabbing ${style.hoverBorder} ${style.hoverGlow}`
             : motionState === 'idle'
               ? 'opacity-55 saturate-75'
               : ''

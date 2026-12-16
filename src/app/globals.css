@@ -582,6 +582,11 @@ html {
     bottom: calc(var(--nav-h) + var(--safe-bottom));
     z-index: 20;
   }
+  /* Sideways swipes scroll the hand; upward swipes drag a card instead of scrolling the page. */
+  .spire-hand,
+  .spire-hand button {
+    touch-action: pan-x;
+  }
 }
 .spire-slash {
   animation: spire-slash 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;

@@ -1,13 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import {
   Flame,
   Heart,
   HelpCircle,
   Layers,
   Shield,
+  Skull,
   Sparkles,
   Swords,
   Target,
@@ -28,6 +29,7 @@ import { haptic, play } from '@/lib/audio';
 import { EnemyArt } from './CosmicArt';
 import { SpireCard } from './SpireCard';
 import { CombatVfxCanvas, type CombatVfxHandle, type Point } from './CombatVfx';
+import { TargetingArc } from './TargetingArc';
 import { BottomSheet } from '@/components/BottomSheet';
 
 type FloatTone = 'damage' | 'burn' | 'block' | 'blocked' | 'heal' | 'buff' | 'debuff';
@@ -42,6 +44,35 @@ interface FloatText {
 }
 
 type EnemyMotion = 'idle' | 'hit' | 'lunge' | 'buff' | 'collapse';
+
+interface DragState {
+  cardUid: string;
+  card: CardInstance;
+  def: CardDef;
+  origin: Point;
+  pointer: Point;
+  deltaX: number;
+  deltaY: number;
+  hoveredEnemyUid: string | null;
+  inPlayZone: boolean;
+}
+
+interface PendingDrag {
+  cardUid: string;
+  card: CardInstance;
+  def: CardDef;
+  startClientX: number;
+  startClientY: number;
+  pointerType: string;
+  active: boolean;
+  lastHoveredEnemyUid: string | null;
+}
+
+interface EnemyPreview {
+  damageText: string | null;
+  lethal: boolean;
+  tags: string[];
+}
 
 const FLOAT_TONE_CLASS: Record<FloatTone, string> = {
   damage: 'text-lg sm:text-xl font-black text-white drop-shadow-[0_2px_10px_rgba(251,113,133,0.95)] [text-shadow:0_0_12px_rgba(251,113,133,0.8)]',
@@ -252,9 +283,60 @@ interface Props {
   run: SpireRun;
   combat: CombatState;
   onSelectTarget: (enemyUid: string) => void;
-  onPlayCard: (cardUid: string) => void;
+  onPlayCard: (cardUid: string, targetUid?: string) => void;
   onEndTurn: () => void;
   onInspectPile: (title: string, cards: CardInstance[]) => void;
+}
+
+function previewCardOnEnemy(
+  card: CardInstance,
+  enemy: EnemyInstance,
+  combat: CombatState,
+  relicIds: string[],
+): EnemyPreview {
+  const def = CARDS[card.defId];
+  const eff = card.upgraded ? def.upgraded : def.base;
+  let damageText: string | null = null;
+  let lethal = false;
+
+  if (eff.damageEqualsBlock || eff.damage !== undefined) {
+    const hits = eff.hits ?? 1;
+    const blockNow =
+      combat.block + (eff.block !== undefined ? computeCardBlock(eff.block, combat.statuses) : 0);
+    const baseDmg = eff.damageEqualsBlock
+      ? blockNow
+      : (eff.damage ?? 0) + (eff.bonusIfBurn && enemy.statuses.burn > 0 ? eff.bonusIfBurn : 0);
+    const perHit = computeCardDamage(baseDmg, combat.statuses, enemy.statuses);
+    const total = perHit * hits;
+    damageText = hits > 1 ? `−${perHit}×${hits}` : `−${perHit}`;
+    lethal = total >= enemy.hp + enemy.block;
+  }
+
+  const tags: string[] = [];
+  if (eff.applyVulnerable) tags.push(`+${eff.applyVulnerable} Grav Well`);
+  if (eff.applyWeak) tags.push(`+${eff.applyWeak} Redshift`);
+  if (eff.applyBurn) {
+    const bonus = relicIds.includes('wien_thermometer') ? 2 : 0;
+    tags.push(`+${eff.applyBurn + bonus} Burn`);
+  }
+  if (eff.doubleBurn && enemy.statuses.burn > 0) tags.push(`Burn ×2`);
+
+  return { damageText, lethal, tags };
+}
+
+function previewSelfCastLabel(card: CardInstance, combat: CombatState): string {
+  const def = CARDS[card.defId];
+  const eff = card.upgraded ? def.upgraded : def.base;
+  const parts: string[] = [];
+  if (eff.block !== undefined) parts.push(`+${computeCardBlock(eff.block, combat.statuses)} Block`);
+  if (eff.draw) parts.push(`Draw ${eff.draw}`);
+  if (eff.energy) parts.push(`+${eff.energy} Energy`);
+  if (eff.heal) parts.push(`+${eff.heal} Hull`);
+  if (eff.gainStrength) parts.push(`+${eff.gainStrength} Radiance`);
+  if (eff.gainDexterity) parts.push(`+${eff.gainDexterity} Magnetics`);
+  if (eff.gainOrbitShield) parts.push(`+${eff.gainOrbitShield} Belt`);
+  if (eff.gainAccretion) parts.push(`+${eff.gainAccretion} Accretion`);
+  return parts.length > 0 ? `Release to cast · ${parts.join(' · ')}` : `Release to cast ${def.name}`;
 }
 
 export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn, onInspectPile }: Props) {
@@ -271,18 +353,22 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
   const [shieldRippleSeq, setShieldRippleSeq] = useState(0);
   const [powerWaveSeq, setPowerWaveSeq] = useState(0);
   const [finishingEnemies, setFinishingEnemies] = useState<EnemyInstance[] | null>(null);
+  const [drag, setDrag] = useState<DragState | null>(null);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const vfxRef = useRef<CombatVfxHandle>(null);
   const enemyRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const playerBarRef = useRef<HTMLElement>(null);
+  const handSectionRef = useRef<HTMLElement>(null);
   const blockBadgeRef = useRef<HTMLDivElement>(null);
   const energyOrbRef = useRef<HTMLDivElement>(null);
   const timersRef = useRef<number[]>([]);
   const floatIdRef = useRef(0);
   const seenHandRef = useRef<Set<string>>(new Set());
   const prevTurnRef = useRef<number>(combat.turn);
+  const pendingDragRef = useRef<PendingDrag | null>(null);
+  const suppressClickRef = useRef(false);
 
   const schedule = useCallback((fn: () => void, ms: number) => {
     const id = window.setTimeout(() => {
@@ -374,7 +460,7 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
   const hasPlayableCard = combat.hand.some((c) => combat.energy >= cardCost(CARDS[c.defId], c.upgraded));
   const hpPct = Math.round((run.hp / run.maxHp) * 100);
 
-  const handlePlayCard = (cardUid: string) => {
+  const handlePlayCard = useCallback((cardUid: string, explicitTargetUid?: string, customOrigin?: Point) => {
     if (busy) return;
     const card = combat.hand.find((c) => c.uid === cardUid);
     if (!card) return;
@@ -382,21 +468,22 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
     const cost = cardCost(def, card.upgraded);
     if (combat.energy < cost) return;
 
-    const next = computePlayCard(run, cardUid);
+    const next = computePlayCard(run, cardUid, explicitTargetUid);
     if (next === run) return;
 
     if (prefersReducedMotion()) {
-      onPlayCard(cardUid);
+      onPlayCard(cardUid, explicitTargetUid);
       return;
     }
 
     const eff = card.upgraded ? def.upgraded : def.base;
     const palette = cardVfxPalette(def);
     const livingBefore = combat.enemies.filter((e) => e.hp > 0);
+    const requestedUid = explicitTargetUid ?? combat.selectedTargetUid;
     const targetUid =
       def.target === 'enemy'
-        ? livingBefore.some((e) => e.uid === combat.selectedTargetUid)
-          ? combat.selectedTargetUid!
+        ? livingBefore.some((e) => e.uid === requestedUid)
+          ? requestedUid!
           : livingBefore[0]?.uid
         : null;
     const targetsBefore =
@@ -408,6 +495,7 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
 
     const winsCombat = next.phase === 'reward' || next.phase === 'victory';
     const cardOrigin =
+      customOrigin ??
       relativeCenter(cardRefs.current[cardUid]) ??
       relativeCenter(playerBarRef.current) ?? { x: 240, y: 420 };
     const playerCenter = relativeCenter(playerBarRef.current) ?? { x: 240, y: 310 };
@@ -537,15 +625,199 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
         schedule(() => {
           setFinishingEnemies(null);
           setBusy(false);
-          onPlayCard(cardUid);
+          onPlayCard(cardUid, explicitTargetUid);
         }, 540);
       } else {
         setPlayingCardUid(null);
         setBusy(false);
-        onPlayCard(cardUid);
+        onPlayCard(cardUid, explicitTargetUid);
       }
     }, 140);
+  }, [busy, combat, onPlayCard, relativeCenter, run, schedule, spawnFloat, triggerEnemyMotion]);
+
+  const hitTestEnemy = useCallback(
+    (clientX: number, clientY: number): string | null => {
+      const pad = 18;
+      let bestUid: string | null = null;
+      let bestDist = Infinity;
+      for (const enemy of combat.enemies) {
+        if (enemy.hp <= 0) continue;
+        const el = enemyRefs.current[enemy.uid];
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (
+          clientX >= rect.left - pad &&
+          clientX <= rect.right + pad &&
+          clientY >= rect.top - pad &&
+          clientY <= rect.bottom + pad
+        ) {
+          const d = Math.hypot(clientX - (rect.left + rect.width / 2), clientY - (rect.top + rect.height / 2));
+          if (d < bestDist) {
+            bestDist = d;
+            bestUid = enemy.uid;
+          }
+        }
+      }
+      return bestUid;
+    },
+    [combat.enemies],
+  );
+
+  const cardTopOrigin = useCallback((cardUid: string): Point => {
+    const root = rootRef.current;
+    const el = cardRefs.current[cardUid];
+    if (!root || !el) return { x: 240, y: 420 };
+    const r = root.getBoundingClientRect();
+    const b = el.getBoundingClientRect();
+    return {
+      x: b.left - r.left + b.width / 2,
+      y: b.top - r.top + 14,
   };
+  }, []);
+
+  const cancelDrag = useCallback(() => {
+    pendingDragRef.current = null;
+    setDrag(null);
+  }, []);
+
+  useEffect(() => {
+    const onPointerMove = (e: PointerEvent) => {
+      const p = pendingDragRef.current;
+      if (!p) return;
+
+      const dx = e.clientX - p.startClientX;
+      const dy = e.clientY - p.startClientY;
+
+      if (!p.active) {
+        if (p.pointerType === 'touch') {
+          // Preserve horizontal scrolling in the hand on touch devices
+          if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy)) {
+            pendingDragRef.current = null;
+            return;
+          }
+          if (!(dy < -12 && Math.abs(dy) > Math.abs(dx) * 1.15)) return;
+        } else if (Math.hypot(dx, dy) < 9) {
+          return;
+        }
+        p.active = true;
+        suppressClickRef.current = true;
+        play('tap');
+      }
+
+      if (e.cancelable) e.preventDefault();
+      const root = rootRef.current;
+      if (!root) return;
+      const r = root.getBoundingClientRect();
+      const pointer: Point = { x: e.clientX - r.left, y: e.clientY - r.top };
+      const hoveredEnemyUid = p.def.target === 'enemy' ? hitTestEnemy(e.clientX, e.clientY) : null;
+
+      if (hoveredEnemyUid && hoveredEnemyUid !== p.lastHoveredEnemyUid) {
+        play('tap');
+      }
+      p.lastHoveredEnemyUid = hoveredEnemyUid;
+
+      const handRect = handSectionRef.current?.getBoundingClientRect();
+      const inPlayZone = handRect ? e.clientY < handRect.top + 20 : dy < -72;
+
+      setDrag({
+        cardUid: p.cardUid,
+        card: p.card,
+        def: p.def,
+        origin: cardTopOrigin(p.cardUid),
+        pointer,
+        deltaX: dx,
+        deltaY: dy,
+        hoveredEnemyUid,
+        inPlayZone,
+      });
+    };
+
+    const onPointerUp = (e: PointerEvent) => {
+      const p = pendingDragRef.current;
+      if (!p) return;
+      pendingDragRef.current = null;
+
+      if (p.active) {
+        const root = rootRef.current;
+        const r = root?.getBoundingClientRect();
+        const dropPt = r ? { x: e.clientX - r.left, y: e.clientY - r.top } : undefined;
+        const handRect = handSectionRef.current?.getBoundingClientRect();
+        const inPlayZone = handRect ? e.clientY < handRect.top + 20 : e.clientY - p.startClientY < -72;
+
+        if (p.def.target === 'enemy') {
+          const targetUid = hitTestEnemy(e.clientX, e.clientY);
+          if (targetUid) {
+            handlePlayCard(p.cardUid, targetUid, cardTopOrigin(p.cardUid));
+          }
+        } else if (inPlayZone) {
+          handlePlayCard(p.cardUid, undefined, dropPt);
+        }
+
+        setDrag(null);
+        schedule(() => {
+          suppressClickRef.current = false;
+        }, 60);
+      } else {
+        setDrag(null);
+      }
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && pendingDragRef.current) {
+        cancelDrag();
+      }
+    };
+
+    const onContextMenu = (e: MouseEvent) => {
+      if (pendingDragRef.current?.active) {
+        e.preventDefault();
+        cancelDrag();
+      }
+    };
+
+    window.addEventListener('pointermove', onPointerMove, { passive: false });
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', cancelDrag);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('contextmenu', onContextMenu);
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', cancelDrag);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('contextmenu', onContextMenu);
+    };
+  }, [cancelDrag, cardTopOrigin, handlePlayCard, hitTestEnemy, schedule]);
+
+  const startCardPointerDown = (card: CardInstance, canPlay: boolean) => (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!canPlay || busy) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    pendingDragRef.current = {
+      cardUid: card.uid,
+      card,
+      def: CARDS[card.defId],
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      pointerType: e.pointerType,
+      active: false,
+      lastHoveredEnemyUid: null,
+    };
+  };
+
+  // Compute snapped target point for curved aiming arc
+  const arcTargetPoint = useMemo(() => {
+    if (!drag || drag.def.target !== 'enemy') return null;
+    if (drag.hoveredEnemyUid) {
+      const snapped = relativeCenter(enemyRefs.current[drag.hoveredEnemyUid]);
+      if (snapped) return snapped;
+    }
+    return drag.pointer;
+  }, [drag, relativeCenter]);
+
+  const hoveredEnemy = useMemo(
+    () => (drag?.hoveredEnemyUid ? displayedEnemies.find((e) => e.uid === drag.hoveredEnemyUid && e.hp > 0) : undefined),
+    [drag?.hoveredEnemyUid, displayedEnemies],
+  );
 
   const handleEndTurn = () => {
     if (busy) return;
@@ -648,6 +920,37 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
       {/* 60fps Combat VFX Canvas Overlay */}
       <CombatVfxCanvas ref={vfxRef} />
 
+      {/* Curved Aiming Arc when dragging single-target cards */}
+      {drag && drag.def.target === 'enemy' && arcTargetPoint && (
+        <TargetingArc
+          from={drag.origin}
+          to={arcTargetPoint}
+          locked={Boolean(drag.hoveredEnemyUid)}
+          tone={drag.def.type}
+        />
+      )}
+
+      {/* Floating Drag Ghost for AoE / Self cards (never clipped by mobile hand scroll) */}
+      {drag && drag.def.target !== 'enemy' && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute z-50"
+          style={{
+            left: `${drag.pointer.x}px`,
+            top: `${drag.pointer.y}px`,
+            transform: `translate(-50%, -55%) rotate(${Math.max(-12, Math.min(12, drag.deltaX * 0.04)).toFixed(1)}deg) scale(${drag.inPlayZone ? 1.08 : 1.03})`,
+          }}
+        >
+          <SpireCard
+            card={drag.card}
+            playable
+            selected={drag.inPlayZone}
+            playerStatuses={combat.statuses}
+            playerBlock={combat.block}
+          />
+        </div>
+      )}
+
       {/* ---------- Enemy Arena ---------- */}
       <section
         aria-label="Enemies"
@@ -709,6 +1012,15 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
           {displayedEnemies.map((enemy) => {
             const dead = enemy.hp <= 0;
             const targeted = !dead && selectedEnemy?.uid === enemy.uid;
+            const isAimed =
+              !dead &&
+              Boolean(
+                drag &&
+                  ((drag.def.target === 'enemy' && drag.hoveredEnemyUid === enemy.uid) ||
+                    (drag.def.target === 'all_enemies' && drag.inPlayZone)),
+              );
+            const aimPreview =
+              isAimed && drag ? previewCardOnEnemy(drag.card, enemy, combat, run.relicIds) : null;
             const enemyPct = Math.round((enemy.hp / enemy.maxHp) * 100);
             const motion = enemyMotion[enemy.uid];
             const motionCls =
@@ -739,11 +1051,36 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
                 className={`relative flex w-full max-w-[230px] flex-1 flex-col items-center rounded-2xl border p-3 text-center max-md:p-2 transition-[border-color,background-color,box-shadow,transform] duration-200 ${motionCls} ${
                   dead && motion?.state !== 'collapse'
                     ? 'border-white/5 bg-black/20 opacity-30 grayscale'
+                    : isAimed
+                      ? 'scale-[1.03] border-coral bg-coral/[0.12] ring-2 ring-gold/80 shadow-[0_0_34px_rgba(251,113,133,0.38)]'
+                      : drag && drag.def.target === 'enemy'
+                        ? 'border-coral/40 bg-ink-700/80'
                     : targeted
                       ? 'border-gold/75 bg-gold/[0.07] shadow-[0_0_28px_rgba(251,191,36,0.2)]'
                       : 'border-card-line bg-ink-700/70 hover:-translate-y-0.5 hover:border-nebula/55'
                 }`}
               >
+                {/* Live Drag Damage / Lethal Preview Pill */}
+                {aimPreview && (aimPreview.damageText || aimPreview.tags.length > 0) && (
+                  <div
+                    aria-hidden
+                    className="animate-pop pointer-events-none absolute -top-3.5 left-1/2 max-md:top-0.5 z-30 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-gold/80 bg-ink-900/95 px-2.5 py-0.5 font-mono text-xs font-extrabold shadow-[0_4px_18px_rgba(0,0,0,0.65)]"
+                  >
+                    {aimPreview.damageText && (
+                      <span className={aimPreview.lethal ? 'text-gold' : 'text-coral-soft'}>
+                        {aimPreview.damageText}
+                      </span>
+                    )}
+                    {aimPreview.lethal && (
+                      <span className="inline-flex items-center gap-0.5 rounded bg-coral/25 px-1 py-0.2 text-[10px] font-black uppercase tracking-wider text-coral-soft">
+                        <Skull className="h-3 w-3" /> Lethal
+                      </span>
+                    )}
+                    {!aimPreview.lethal && aimPreview.tags.length > 0 && (
+                      <span className="text-[10px] font-semibold text-amber-200">{aimPreview.tags[0]}</span>
+                    )}
+                  </div>
+                )}
                 {/* Floating combat text anchored over enemy */}
                 {enemyFloats.length > 0 && (
                   <div aria-hidden className="pointer-events-none absolute inset-x-0 top-1/3 z-30">
@@ -832,10 +1169,27 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
         {/* ---------- Player Bar & Controls ---------- */}
         <section
           ref={playerBarRef}
-          className={`relative overflow-hidden rounded-3xl border border-card-line bg-card p-3.5 transition-colors max-md:rounded-2xl max-md:p-2 ${
+          className={`relative overflow-hidden rounded-3xl border bg-card p-3.5 transition-[border-color,box-shadow] duration-200 max-md:rounded-2xl max-md:p-2 ${
+            drag && drag.def.target === 'self' && drag.inPlayZone
+              ? drag.def.type === 'power'
+                ? 'border-gold ring-2 ring-gold/70 shadow-[0_0_32px_rgba(251,191,36,0.3)]'
+                : 'border-sky-400 ring-2 ring-sky-400/70 shadow-[0_0_32px_rgba(56,189,248,0.28)]'
+              : 'border-card-line'
+          } ${
             playerShakeSeq > 0 ? (playerShakeSeq % 2 === 0 ? 'animate-shake' : 'animate-shakeAlt') : ''
           }`}
         >
+        {/* Self-cast release preview banner */}
+        {drag && drag.def.target === 'self' && drag.inPlayZone && (
+          <div
+            aria-hidden
+            className="animate-fade pointer-events-none absolute inset-x-0 top-1.5 z-30 flex justify-center"
+          >
+            <span className="rounded-full border border-gold/60 bg-ink-900/95 px-3 py-0.5 font-mono text-[11px] font-bold text-gold-soft shadow-lg">
+              {previewSelfCastLabel(drag.card, combat)}
+            </span>
+          </div>
+        )}
           {/* Damage vignette flash on player hit */}
           {playerDamageFlashSeq > 0 && (
             <span
@@ -986,7 +1340,7 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
         </section>
 
         {/* ---------- Hand ---------- */}
-        <section aria-label="Your hand">
+        <section ref={handSectionRef} aria-label="Your hand">
           {/* Phones: piles sit beside the hand so the control bar stays on one line */}
           <div className="flex items-center justify-between gap-1 font-mono text-xs font-semibold md:hidden">
             <button
@@ -1019,10 +1373,18 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
           </div>
           <div className="mb-1 flex items-center justify-between px-1 max-md:hidden">
             <p className="text-xs font-bold uppercase tracking-widest text-haze">
-              Hand ({combat.hand.length}) — tap a card to play
+            {drag
+              ? drag.def.target === 'enemy'
+                ? drag.hoveredEnemyUid
+                  ? `Release to cast ${drag.def.name} on ${hoveredEnemy?.name ?? 'target'}`
+                  : `Aim ${drag.def.name} at an enemy (Esc to cancel)`
+                : drag.inPlayZone
+                  ? `Release to play ${drag.def.name}`
+                  : `Drag upward to play ${drag.def.name}`
+              : `Hand (${combat.hand.length}) — tap or drag a card to play`}
             </p>
-            {combat.enemies.filter((e) => e.hp > 0).length > 1 && (
-              <p className="text-xs text-gold-soft">Tap an enemy above to switch target</p>
+          {!drag && combat.enemies.filter((e) => e.hp > 0).length > 1 && (
+            <p className="text-xs text-gold-soft">Drag onto any enemy or tap to target</p>
             )}
           </div>
           {combat.hand.length === 0 ? (
@@ -1044,6 +1406,14 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
                 const fanY = total >= 2 && total <= 7 ? Math.round(Math.abs(offset) * Math.abs(offset) * 1.5) : 0;
                 const motionState =
                   playingCardUid === card.uid ? 'playing' : discardingHand ? 'discarding' : 'idle';
+              const isThisDragged = drag?.cardUid === card.uid;
+              const isGhostInHand = isThisDragged && def.target !== 'enemy';
+              const activeTargetStatuses =
+                def.target === 'enemy'
+                  ? isThisDragged && hoveredEnemy
+                    ? hoveredEnemy.statuses
+                    : selectedEnemy?.statuses
+                  : undefined;
 
                 return (
                   <div
@@ -1051,21 +1421,26 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
                     ref={(el) => {
                       cardRefs.current[card.uid] = el;
                     }}
-                    className="shrink-0"
+                  className={`shrink-0 transition-opacity duration-150 ${isGhostInHand ? 'opacity-25' : ''}`}
                   >
                     <SpireCard
                       card={card}
                       playable={canPlay}
+                    selected={isThisDragged && def.target === 'enemy'}
                       playerStatuses={combat.statuses}
                       playerBlock={combat.block}
-                      targetStatuses={def.target === 'enemy' ? selectedEnemy?.statuses : undefined}
+                    targetStatuses={activeTargetStatuses}
                       disabledReason={!canPlay && !busy ? `Requires ${cost} Starlight Energy` : undefined}
                       entrance={isFresh ? 'draw' : 'none'}
                       entranceDelayMs={isFresh ? Math.min(index, 6) * 48 : 0}
                       motionState={motionState}
                       fanDeg={fanDeg}
                       fanY={fanY}
-                      onClick={() => handlePlayCard(card.uid)}
+                    onPointerDown={startCardPointerDown(card, canPlay)}
+                    onClick={() => {
+                      if (suppressClickRef.current) return;
+                      handlePlayCard(card.uid);
+                    }}
                     />
                   </div>
                 );
