@@ -35,6 +35,8 @@ export interface CardDef {
   cost: number;
   upgradedCost?: number;
   exhaust?: boolean;
+  /** Optional Atlas Case (1 | 2 | 3) that unlocks this card for Starspire drafts & shops. */
+  unlockedByCase?: 1 | 2 | 3;
   icon: string;
   flavor: string;
   base: CardEffect;
@@ -170,8 +172,32 @@ export interface CombatState {
 
 export type RunPhase = 'map' | 'combat' | 'reward' | 'rest' | 'event' | 'shop' | 'victory' | 'defeat';
 
+export type LoadoutId = 'standard' | 'orbital' | 'spectra' | 'transit';
+
+export interface LoadoutDef {
+  id: LoadoutId;
+  name: string;
+  title: string;
+  /** Curriculum Case number required to unlock (null = always unlocked). */
+  caseNumber: 1 | 2 | 3 | null;
+  /** Node IDs required to unlock this expedition (empty = always unlocked). */
+  requiredNodes: string[];
+  summary: string;
+  maxHp: number;
+  starterRelicId: string;
+  deckIds: string[];
+  /** Signature card that starts Upgraded (+) when this loadout's Atlas case is mastered. */
+  signatureCardId: string;
+  /** Rare card unlocked into the Starspire draft & shop pool alongside this expedition. */
+  unlockedCardId: string | null;
+  accent: 'gold' | 'nebula' | 'coral' | 'mint';
+}
+
 export interface SpireRun {
   seed: number;
+  loadoutId?: LoadoutId;
+  /** Atlas-unlocked card IDs active in this run's draft & shop pools. */
+  unlockedCardIds?: string[];
   phase: RunPhase;
   floor: number; // 0 before first node, 1..8
   hp: number;
@@ -197,4 +223,9 @@ export interface SpireCareer {
   runsPlayed: number;
   wins: number;
   bestFloor: number;
+}
+
+export interface SpireBackupData {
+  career: SpireCareer;
+  activeRun: SpireRun | null;
 }
