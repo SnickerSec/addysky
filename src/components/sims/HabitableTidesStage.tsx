@@ -67,18 +67,20 @@ export function HabitableTidesStage({ params }: { params: HabitableTidesParams }
     drawStarfield(ctx, STARS, w, h, t, reducedMotion);
 
     const compact = w < 520;
-    const topPad = compact ? 52 : 56;
-    const bottomPad = 24;
+    const stacked = h > w * 0.92 || w < 560;
+    const topPad = compact ? 66 : 56;
+    const bottomPad = 14;
     const usableH = h - topPad - bottomPad;
 
     // =========================================================================
-    // LEFT / MAIN: HABITABLE ZONE & PLANETARY ORBIT
+    // HABITABLE ZONE & PLANETARY ORBIT (TOP when stacked, LEFT when landscape)
     // =========================================================================
-    const leftW = compact ? w * 0.54 : w * 0.58;
-    const cx = leftW * 0.5;
-    const cy = topPad + usableH * 0.52;
-    const maxMapR = Math.min(leftW * 0.44, usableH * 0.44);
-    const minMapR = Math.max(16, maxMapR * 0.16);
+    const orbitAreaW = stacked ? w : w * 0.58;
+    const orbitAreaH = stacked ? usableH * 0.54 : usableH;
+    const cx = orbitAreaW * 0.5;
+    const cy = topPad + orbitAreaH * 0.48;
+    const maxMapR = Math.min(orbitAreaW * 0.42, orbitAreaH * 0.41);
+    const minMapR = Math.max(14, maxMapR * 0.16);
 
     // Subtle distance reference rings (0.2 AU, 1 AU, 3 AU)
     ctx.strokeStyle = 'rgba(148,163,184,0.14)';
@@ -171,15 +173,19 @@ export function HabitableTidesStage({ params }: { params: HabitableTidesParams }
     ctx.fillStyle = 'rgba(203,213,225,0.85)';
     ctx.font = '600 10px ui-sans-serif, system-ui';
     ctx.textAlign = 'center';
-    ctx.fillText(`HABITABLE ZONE (${rIn.toFixed(2)}–${rOut.toFixed(2)} AU)`, cx, h - 10);
+    ctx.fillText(
+      `HABITABLE ZONE (${rIn.toFixed(2)}–${rOut.toFixed(2)} AU)`,
+      cx,
+      stacked ? topPad + orbitAreaH - 6 : h - 10,
+    );
 
     // =========================================================================
-    // RIGHT PANEL: PLANET SURFACE, TIDAL BULGE & ROCHE LIMIT
+    // PLANET SURFACE, TIDAL BULGE & ROCHE LIMIT (BOTTOM when stacked, RIGHT when landscape)
     // =========================================================================
-    const panelX = leftW + 4;
-    const panelW = w - panelX - 10;
-    const panelY = topPad + 6;
-    const panelH = h - panelY - 12;
+    const panelX = stacked ? 10 : orbitAreaW + 4;
+    const panelW = stacked ? w - 20 : w - panelX - 10;
+    const panelY = stacked ? topPad + orbitAreaH + 4 : topPad + 6;
+    const panelH = h - panelY - 10;
 
     ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
     ctx.strokeStyle = shattered ? 'rgba(251, 113, 133, 0.55)' : 'rgba(129, 140, 248, 0.32)';
