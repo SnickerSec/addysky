@@ -8,6 +8,8 @@ import { QuizCard } from '@/components/QuizCard';
 import { Celebration } from '@/components/Celebration';
 import { MoonDisk } from '@/components/MoonDisk';
 import { ObservatoryPanel } from '@/components/ObservatoryPanel';
+import { ShareButton } from '@/components/ShareButton';
+import { dailySkyCard, formatElapsed } from '@/lib/shareCard';
 import { dailySkyQuestions } from '@/lib/review';
 import { dateKey, msUntilMidnight } from '@/lib/retentionStore';
 import { activeMeteorShower, moonPhaseInfo, skySeasonInfo, tonightHighlights } from '@/lib/physics/ephemeris';
@@ -33,6 +35,7 @@ export default function DailySkyPage() {
   const [reward, setReward] = useState<{ xpGained: number; gemsGained: number; streakExtended: boolean } | null>(null);
   const [burst, setBurst] = useState(0);
   const [startedAt, setStartedAt] = useState(0);
+  const [finalSeconds, setFinalSeconds] = useState(0);
 
   useEffect(() => {
     const sync = () => setSpireCareer(loadSpireCareer());
@@ -292,6 +295,7 @@ export default function DailySkyPage() {
                         setReward(finishDailySky(correctCount, missed, cleared));
                         play('chime');
                         setBurst((b) => b + 1);
+                        setFinalSeconds(Math.floor((Date.now() - startedAt) / 1000));
                         setPhase('done');
                       }}
                     />
@@ -305,7 +309,7 @@ export default function DailySkyPage() {
                     <p className="font-display text-4xl text-white">
                       {correctCount}/{questions.length}
                     </p>
-                    <p className="text-sm text-haze">answered in {Math.floor(elapsed / 60)}m {elapsed % 60}s</p>
+                    <p className="text-sm text-haze">answered in {formatElapsed(finalSeconds)}</p>
                     <div className="mt-4 grid grid-cols-3 gap-2">
                       <div className="rounded-2xl bg-gold/10 p-3">
                         <p className="font-display text-xl text-gold">+{reward.xpGained}</p>
@@ -320,6 +324,17 @@ export default function DailySkyPage() {
                         <p className="text-xs uppercase text-haze">{reward.streakExtended ? 'Streak +1' : 'Streak safe'}</p>
                       </div>
                     </div>
+                    <ShareButton
+                      card={dailySkyCard({
+                        dateKey: today,
+                        dateLabel,
+                        marks: results.map((r) => r.correct),
+                        seconds: finalSeconds,
+                        streak: state.streakCount,
+                        moonName: moon.name,
+                      })}
+                      className="mt-4 w-full"
+                    />
                   </div>
                   <ul className="space-y-2">
                     {questions.map((q, i) => {

@@ -24,6 +24,8 @@ import type { CardInstance, MapNode, NodeKind, SpireRun } from '@/lib/spire/type
 import { SpireCard } from './SpireCard';
 import { BottomSheet } from '@/components/BottomSheet';
 import { RollingNumber } from '@/components/RollingNumber';
+import { ShareButton } from '@/components/ShareButton';
+import { spireRunCard } from '@/lib/shareCard';
 
 const MAP_STARS = [
   { left: '9%', top: '8%', size: 2, dur: '3.2s', delay: '0.1s' },
@@ -611,6 +613,7 @@ export function RunEndView({ run, onNewRun }: { run: SpireRun; onNewRun: () => v
       >
         <RotateCcw className="h-5 w-5" /> Launch New Expedition
       </button>
+      <ShareButton card={spireRunCard(run)} className="mt-2.5 w-full" />
     </section>
   );
 }
