@@ -146,7 +146,7 @@ function TrailingHealthBar({
   }, [clamped, ghostPct]);
 
   return (
-    <div className={`relative h-2.5 overflow-hidden rounded-full ${trackClass}`}>
+    <div className={`relative h-2.5 flex-1 overflow-hidden rounded-full ${trackClass}`}>
       <div
         className="absolute inset-y-0 left-0 rounded-full bg-gold-soft/70 transition-[width] duration-500 ease-out"
         style={{ width: `${ghostPct}%` }}
@@ -159,7 +159,8 @@ function TrailingHealthBar({
   );
 }
 
-function StatusPills({ statuses }: { statuses: Statuses }) {
+/** `oneLine` keeps the pills on a single sideways-scrolling row on phones. */
+function StatusPills({ statuses, oneLine = false }: { statuses: Statuses; oneLine?: boolean }) {
   const pills: Array<{ label: string; value: number; cls: string; title: string }> = [];
   if (statuses.strength !== 0) {
     pills.push({
@@ -219,12 +220,16 @@ function StatusPills({ statuses }: { statuses: Statuses }) {
   }
   if (pills.length === 0) return null;
   return (
-    <div className="flex flex-wrap justify-center gap-1">
+    <div
+      className={`flex flex-wrap justify-center gap-1 ${
+        oneLine ? 'no-scrollbar max-md:flex-nowrap max-md:justify-start max-md:overflow-x-auto' : ''
+      }`}
+    >
       {pills.map((p) => (
         <span
           key={`${p.label}-${p.value}`}
           title={p.title}
-          className={`animate-pop inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${p.cls}`}
+          className={`animate-pop inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${p.cls}`}
         >
           {p.label} {p.value > 0 && (p.label === 'Radiance' || p.label === 'Magnetics') ? `+${p.value}` : p.value}
         </span>
@@ -667,7 +672,7 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
     return {
       x: b.left - r.left + b.width / 2,
       y: b.top - r.top + 14,
-    };
+  };
   }, []);
 
   const cancelDrag = useCallback(() => {
@@ -911,7 +916,7 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
   };
 
   return (
-    <div ref={rootRef} className="relative space-y-4">
+    <div ref={rootRef} className="relative space-y-4 max-md:space-y-2">
       {/* 60fps Combat VFX Canvas Overlay */}
       <CombatVfxCanvas ref={vfxRef} />
 
@@ -949,7 +954,7 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
       {/* ---------- Enemy Arena ---------- */}
       <section
         aria-label="Enemies"
-        className="relative overflow-hidden rounded-3xl border border-card-line bg-gradient-to-b from-[#0E1326] via-[#0B0F1E] to-card p-4"
+        className="relative overflow-hidden rounded-3xl border border-card-line bg-gradient-to-b from-[#0E1326] via-[#0B0F1E] to-card p-4 max-md:rounded-2xl max-md:p-2"
       >
         {/* Ambient twinkling starfield */}
         <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -990,20 +995,20 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
           </div>
         )}
 
-        <div className="relative z-10 mb-3 flex items-center justify-between gap-2 text-xs text-haze">
+        <div className="spire-arena-head relative z-10 mb-3 flex items-center justify-between gap-2 text-xs text-haze max-md:mb-1 max-md:justify-center">
           <span className="font-mono uppercase tracking-widest text-gold">
             Turn {combat.turn} · {combat.tier === 'boss' ? 'Cosmic Boss' : combat.tier === 'elite' ? 'Elite Anomaly' : 'Skirmish'}
           </span>
           <button
             type="button"
             onClick={() => setGlossaryOpen(true)}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-haze transition hover:bg-white/5 hover:text-white"
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-haze transition hover:bg-white/5 hover:text-white max-md:hidden"
           >
             <HelpCircle className="h-3.5 w-3.5" /> Keywords
           </button>
         </div>
 
-        <div className="relative z-10 flex flex-wrap items-stretch justify-center gap-3 sm:gap-5">
+        <div className="relative z-10 flex flex-wrap items-stretch justify-center gap-3 max-md:gap-2 sm:gap-5">
           {displayedEnemies.map((enemy) => {
             const dead = enemy.hp <= 0;
             const targeted = !dead && selectedEnemy?.uid === enemy.uid;
@@ -1043,23 +1048,23 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
                 disabled={dead || busy}
                 onClick={() => onSelectTarget(enemy.uid)}
                 aria-label={`${enemy.name}, ${enemy.hp} of ${enemy.maxHp} HP${targeted ? ', currently targeted' : ''}`}
-                className={`relative flex w-full max-w-[230px] flex-1 flex-col items-center rounded-2xl border p-3 text-center transition-[border-color,background-color,box-shadow,transform] duration-200 ${motionCls} ${
+                className={`relative flex w-full max-w-[230px] flex-1 flex-col items-center rounded-2xl border p-3 text-center max-md:p-2 transition-[border-color,background-color,box-shadow,transform] duration-200 ${motionCls} ${
                   dead && motion?.state !== 'collapse'
                     ? 'border-white/5 bg-black/20 opacity-30 grayscale'
                     : isAimed
                       ? 'scale-[1.03] border-coral bg-coral/[0.12] ring-2 ring-gold/80 shadow-[0_0_34px_rgba(251,113,133,0.38)]'
                       : drag && drag.def.target === 'enemy'
                         ? 'border-coral/40 bg-ink-700/80'
-                        : targeted
-                          ? 'border-gold/75 bg-gold/[0.07] shadow-[0_0_28px_rgba(251,191,36,0.2)]'
-                          : 'border-card-line bg-ink-700/70 hover:-translate-y-0.5 hover:border-nebula/55'
+                    : targeted
+                      ? 'border-gold/75 bg-gold/[0.07] shadow-[0_0_28px_rgba(251,191,36,0.2)]'
+                      : 'border-card-line bg-ink-700/70 hover:-translate-y-0.5 hover:border-nebula/55'
                 }`}
               >
                 {/* Live Drag Damage / Lethal Preview Pill */}
                 {aimPreview && (aimPreview.damageText || aimPreview.tags.length > 0) && (
                   <div
                     aria-hidden
-                    className="animate-pop pointer-events-none absolute -top-3.5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-gold/80 bg-ink-900/95 px-2.5 py-0.5 font-mono text-xs font-extrabold shadow-[0_4px_18px_rgba(0,0,0,0.65)]"
+                    className="animate-pop pointer-events-none absolute -top-3.5 left-1/2 max-md:top-0.5 z-30 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-gold/80 bg-ink-900/95 px-2.5 py-0.5 font-mono text-xs font-extrabold shadow-[0_4px_18px_rgba(0,0,0,0.65)]"
                   >
                     {aimPreview.damageText && (
                       <span className={aimPreview.lethal ? 'text-gold' : 'text-coral-soft'}>
@@ -1097,18 +1102,18 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
                 )}
 
                 {targeted && !dead && (
-                  <span className="absolute right-2 top-2 inline-flex items-center gap-0.5 rounded-full bg-gold/20 px-1.5 py-0.5 text-[10px] font-bold text-gold">
-                    <Target className="h-3 w-3" /> Target
+                  <span className="absolute right-2 top-2 inline-flex items-center gap-0.5 rounded-full bg-gold/20 px-1.5 py-0.5 text-[10px] font-bold text-gold spire-target-tag max-md:right-1 max-md:top-10 max-md:px-1 max-md:py-1">
+                    <Target className="h-3 w-3" /> <span className="max-md:hidden">Target</span>
                   </span>
                 )}
 
                 {!dead && (
-                  <div className="mb-2">
+                  <div className="spire-enemy-intent mb-2 max-md:mb-0.5">
                     <IntentBadge enemy={enemy} playerStatuses={combat.statuses} />
                   </div>
                 )}
 
-                <div className="relative my-1">
+                <div className="spire-enemy-art relative my-1">
                   <EnemyArt art={enemy.art} size={enemy.tier === 'boss' ? 112 : 88} dead={dead} />
                   {slash > 0 && (
                     <span
@@ -1119,12 +1124,12 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
                   )}
                 </div>
 
-                <p className="font-display text-base font-semibold text-white">{enemy.name}</p>
-                <p className="text-[11px] text-haze">{enemy.subtitle}</p>
+                <p className="font-display text-base font-semibold text-white max-md:text-sm max-md:leading-tight">{enemy.name}</p>
+                <p className="text-[11px] text-haze max-md:hidden">{enemy.subtitle}</p>
 
                 {/* HP + Block bar */}
-                <div className="mt-2.5 w-full">
-                  <div className="mb-1 flex items-center justify-between font-mono text-xs">
+                <div className="mt-2.5 w-full max-md:mt-1 max-md:flex max-md:items-center max-md:gap-1.5">
+                  <div className="mb-1 flex items-center justify-between font-mono text-xs max-md:mb-0 max-md:gap-1">
                     <span className="tabular-nums text-coral-soft">
                       {enemy.hp}/{enemy.maxHp}
                     </span>
@@ -1140,7 +1145,7 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
                   <TrailingHealthBar pct={enemyPct} fillClass="bg-gradient-to-r from-coral to-rose-400" />
                 </div>
 
-                <div className="mt-2 min-h-[20px]">
+                <div className="mt-2 min-h-[20px] max-md:mt-1 max-md:min-h-0">
                   <StatusPills statuses={enemy.statuses} />
                 </div>
               </button>
@@ -1153,26 +1158,27 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
           <p
             key={`${combat.log.length}-${combat.log[combat.log.length - 1]}`}
             aria-live="polite"
-            className="animate-fade relative z-10 mt-3 text-center font-mono text-[11px] text-haze"
+            className="spire-arena-log animate-fade relative z-10 mt-3 text-center font-mono text-[11px] text-haze max-md:mt-1 max-md:truncate"
           >
             {combat.log[combat.log.length - 1]}
           </p>
         )}
       </section>
 
-      {/* ---------- Player Bar & Controls ---------- */}
-      <section
-        ref={playerBarRef}
-        className={`relative overflow-hidden rounded-3xl border bg-card p-3.5 transition-[border-color,box-shadow] duration-200 ${
-          drag && drag.def.target === 'self' && drag.inPlayZone
-            ? drag.def.type === 'power'
-              ? 'border-gold ring-2 ring-gold/70 shadow-[0_0_32px_rgba(251,191,36,0.3)]'
-              : 'border-sky-400 ring-2 ring-sky-400/70 shadow-[0_0_32px_rgba(56,189,248,0.28)]'
-            : 'border-card-line'
-        } ${
-          playerShakeSeq > 0 ? (playerShakeSeq % 2 === 0 ? 'animate-shake' : 'animate-shakeAlt') : ''
-        }`}
-      >
+      <div className="spire-dock space-y-4 max-md:-mx-3 max-md:space-y-0 max-md:border-t max-md:border-white/10 max-md:bg-ink/95 max-md:px-3 max-md:pt-2">
+        {/* ---------- Player Bar & Controls ---------- */}
+        <section
+          ref={playerBarRef}
+          className={`relative overflow-hidden rounded-3xl border bg-card p-3.5 transition-[border-color,box-shadow] duration-200 max-md:rounded-2xl max-md:p-2 ${
+            drag && drag.def.target === 'self' && drag.inPlayZone
+              ? drag.def.type === 'power'
+                ? 'border-gold ring-2 ring-gold/70 shadow-[0_0_32px_rgba(251,191,36,0.3)]'
+                : 'border-sky-400 ring-2 ring-sky-400/70 shadow-[0_0_32px_rgba(56,189,248,0.28)]'
+              : 'border-card-line'
+          } ${
+            playerShakeSeq > 0 ? (playerShakeSeq % 2 === 0 ? 'animate-shake' : 'animate-shakeAlt') : ''
+          }`}
+        >
         {/* Self-cast release preview banner */}
         {drag && drag.def.target === 'self' && drag.inPlayZone && (
           <div
@@ -1184,159 +1190,189 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
             </span>
           </div>
         )}
-        {/* Damage vignette flash on player hit */}
-        {playerDamageFlashSeq > 0 && (
-          <span
-            key={playerDamageFlashSeq}
-            aria-hidden
-            className="spire-damage-flash pointer-events-none absolute inset-0 z-20 rounded-3xl border-2 border-coral bg-coral/20"
-          />
-        )}
+          {/* Damage vignette flash on player hit */}
+          {playerDamageFlashSeq > 0 && (
+            <span
+              key={playerDamageFlashSeq}
+              aria-hidden
+              className="spire-damage-flash pointer-events-none absolute inset-0 z-20 rounded-3xl border-2 border-coral bg-coral/20"
+            />
+          )}
 
-        {/* Power surge wave */}
-        {powerWaveSeq > 0 && (
-          <span
-            key={powerWaveSeq}
-            aria-hidden
-            className="spire-power-wave pointer-events-none absolute left-1/2 top-1/2 z-10 h-24 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-gold/80 bg-gold/10"
-          />
-        )}
+          {/* Power surge wave */}
+          {powerWaveSeq > 0 && (
+            <span
+              key={powerWaveSeq}
+              aria-hidden
+              className="spire-power-wave pointer-events-none absolute left-1/2 top-1/2 z-10 h-24 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-gold/80 bg-gold/10"
+            />
+          )}
 
-        {/* Player floating combat text */}
-        {floats.some((f) => f.anchor === 'player') && (
-          <div aria-hidden className="pointer-events-none absolute inset-x-0 top-1/2 z-30">
-            {floats
-              .filter((f) => f.anchor === 'player')
-              .map((f) => (
-                <span
-                  key={f.id}
-                  className={`spire-float-text absolute left-1/3 whitespace-nowrap font-mono ${FLOAT_TONE_CLASS[f.tone]}`}
-                  style={
-                    {
-                      top: `${f.offsetY}px`,
-                      '--drift-x': `${f.driftX}px`,
-                    } as CSSProperties
-                  }
-                >
-                  {f.text}
-                </span>
-              ))}
-          </div>
-        )}
-
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
-          {/* Energy Orb + Hull + Block */}
-          <div className="flex flex-wrap items-center gap-3">
-            <div
-              ref={energyOrbRef}
-              key={`energy-${combat.energy}`}
-              aria-label={`${combat.energy} of ${combat.maxEnergy} Starlight Energy`}
-              className={`animate-pop flex h-12 min-w-12 items-center justify-center gap-1 rounded-2xl border px-3 transition-shadow ${
-                combat.energy > 0
-                  ? 'border-gold/70 bg-gradient-to-br from-gold/30 to-amber-600/15 shadow-[0_0_22px_rgba(251,191,36,0.28)]'
-                  : 'border-card-line bg-ink-700/80 opacity-75'
-              }`}
-            >
-              <Zap className={`h-5 w-5 ${combat.energy > 0 ? 'fill-gold text-gold' : 'text-haze'}`} />
-              <span className="font-mono text-lg font-bold tabular-nums text-white">
-                {combat.energy}
-                <span className="text-xs text-gold-soft">/{combat.maxEnergy}</span>
-              </span>
+          {/* Player floating combat text */}
+          {floats.some((f) => f.anchor === 'player') && (
+            <div aria-hidden className="pointer-events-none absolute inset-x-0 top-1/2 z-30">
+              {floats
+                .filter((f) => f.anchor === 'player')
+                .map((f) => (
+                  <span
+                    key={f.id}
+                    className={`spire-float-text absolute left-1/3 whitespace-nowrap font-mono ${FLOAT_TONE_CLASS[f.tone]}`}
+                    style={
+                      {
+                        top: `${f.offsetY}px`,
+                        '--drift-x': `${f.driftX}px`,
+                      } as CSSProperties
+                    }
+                  >
+                    {f.text}
+                  </span>
+                ))}
             </div>
+          )}
 
-            <div className="min-w-[130px]">
-              <div className="mb-1 flex items-center justify-between text-xs font-semibold">
-                <span className="inline-flex items-center gap-1 text-coral-soft">
-                  <Heart className="h-3.5 w-3.5 fill-coral text-coral" /> Hull
-                </span>
-                <span className="font-mono tabular-nums text-white">
-                  {run.hp}/{run.maxHp}
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 max-md:flex-nowrap max-md:gap-2">
+            {/* Energy Orb + Hull + Block */}
+            <div className="flex flex-wrap items-center gap-3 max-md:min-w-0 max-md:flex-1 max-md:flex-nowrap max-md:gap-2">
+              <div
+                ref={energyOrbRef}
+                key={`energy-${combat.energy}`}
+                aria-label={`${combat.energy} of ${combat.maxEnergy} Starlight Energy`}
+                className={`animate-pop flex h-12 min-w-12 items-center justify-center gap-1 rounded-2xl border px-3 transition-shadow max-md:h-11 max-md:rounded-xl max-md:px-2 ${
+                  combat.energy > 0
+                    ? 'border-gold/70 bg-gradient-to-br from-gold/30 to-amber-600/15 shadow-[0_0_22px_rgba(251,191,36,0.28)]'
+                    : 'border-card-line bg-ink-700/80 opacity-75'
+                }`}
+              >
+                <Zap className={`h-5 w-5 shrink-0 ${combat.energy > 0 ? 'fill-gold text-gold' : 'text-haze'}`} />
+                <span className="font-mono text-lg font-bold tabular-nums text-white">
+                  {combat.energy}
+                  <span className="text-xs text-gold-soft">/{combat.maxEnergy}</span>
                 </span>
               </div>
-              <TrailingHealthBar
-                pct={hpPct}
-                fillClass="bg-gradient-to-r from-coral to-gold"
-                trackClass="bg-ink-700"
-              />
-            </div>
 
-            <div
-              ref={blockBadgeRef}
-              key={`block-${combat.block}`}
-              aria-label={`${combat.block} Magnetosphere Block`}
-              className={`relative flex h-11 items-center gap-1.5 rounded-xl border px-3 font-mono text-sm font-bold tabular-nums transition-colors ${
-                combat.block > 0
-                  ? 'animate-pop border-sky-400/60 bg-sky-400/15 text-sky-200 shadow-[0_0_16px_rgba(56,189,248,0.22)]'
-                  : 'border-card-line bg-ink-700 text-haze'
-              }`}
-            >
-              {shieldRippleSeq > 0 && (
-                <span
-                  key={shieldRippleSeq}
-                  aria-hidden
-                  className="spire-shield-ripple pointer-events-none absolute inset-0 rounded-xl border-2 border-sky-300"
+              <div className="min-w-[130px] max-md:min-w-0 max-md:flex-1">
+                <div className="mb-1 flex items-center justify-between text-xs font-semibold">
+                  <span className="inline-flex items-center gap-1 text-coral-soft">
+                    <Heart className="h-3.5 w-3.5 fill-coral text-coral" /> <span className="max-md:sr-only">Hull</span>
+                  </span>
+                  <span className="font-mono tabular-nums text-white">
+                    {run.hp}/{run.maxHp}
+                  </span>
+                </div>
+                <TrailingHealthBar
+                  pct={hpPct}
+                  fillClass="bg-gradient-to-r from-coral to-gold"
+                  trackClass="bg-ink-700"
                 />
-              )}
-              <Shield className="h-4 w-4 text-sky-300" />
-              {combat.block}
-            </div>
-          </div>
+              </div>
 
-          {/* Piles + End Turn */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onInspectPile('Draw Pile', combat.drawPile)}
-              className="flex h-11 items-center gap-1.5 rounded-xl border border-card-line bg-ink-700 px-3 font-mono text-xs font-semibold text-slate-200 transition hover:border-nebula/50 active:scale-95"
-            >
-              <Layers className="h-4 w-4 text-nebula-soft" /> Draw{' '}
-              <span key={combat.drawPile.length} className="animate-pop inline-block tabular-nums">
-                {combat.drawPile.length}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onInspectPile('Discard Pile', combat.discardPile)}
-              className="flex h-11 items-center gap-1.5 rounded-xl border border-card-line bg-ink-700 px-3 font-mono text-xs font-semibold text-slate-200 transition hover:border-gold/50 active:scale-95"
-            >
-              Discard{' '}
-              <span key={combat.discardPile.length} className="animate-pop inline-block tabular-nums">
-                {combat.discardPile.length}
-              </span>
-            </button>
-            {combat.exhaustPile.length > 0 && (
+              <div
+                ref={blockBadgeRef}
+                key={`block-${combat.block}`}
+                aria-label={`${combat.block} Magnetosphere Block`}
+                className={`relative flex h-11 items-center gap-1.5 rounded-xl border px-3 font-mono text-sm font-bold tabular-nums transition-colors max-md:gap-1 max-md:px-2 ${
+                  combat.block > 0
+                    ? 'animate-pop border-sky-400/60 bg-sky-400/15 text-sky-200 shadow-[0_0_16px_rgba(56,189,248,0.22)]'
+                    : 'border-card-line bg-ink-700 text-haze'
+                }`}
+              >
+                {shieldRippleSeq > 0 && (
+                  <span
+                    key={shieldRippleSeq}
+                    aria-hidden
+                    className="spire-shield-ripple pointer-events-none absolute inset-0 rounded-xl border-2 border-sky-300"
+                  />
+                )}
+                <Shield className="h-4 w-4 shrink-0 text-sky-300" />
+                {combat.block}
+              </div>
+            </div>
+
+            {/* Piles + End Turn */}
+            <div className="flex flex-wrap items-center gap-2 max-md:shrink-0">
               <button
                 type="button"
-                onClick={() => onInspectPile('Exhausted', combat.exhaustPile)}
-                className="flex h-11 items-center gap-1 rounded-xl border border-card-line bg-ink-700 px-2.5 font-mono text-xs text-haze transition hover:text-white active:scale-95"
+                onClick={() => onInspectPile('Draw Pile', combat.drawPile)}
+                className="flex h-11 items-center gap-1.5 rounded-xl border border-card-line bg-ink-700 px-3 font-mono text-xs font-semibold text-slate-200 transition hover:border-nebula/50 active:scale-95 max-md:hidden"
               >
-                <Trash2 className="h-3.5 w-3.5" /> {combat.exhaustPile.length}
+                <Layers className="h-4 w-4 text-nebula-soft" /> Draw{' '}
+                <span key={combat.drawPile.length} className="animate-pop inline-block tabular-nums">
+                  {combat.drawPile.length}
+                </span>
               </button>
-            )}
+              <button
+                type="button"
+                onClick={() => onInspectPile('Discard Pile', combat.discardPile)}
+                className="flex h-11 items-center gap-1.5 rounded-xl border border-card-line bg-ink-700 px-3 font-mono text-xs font-semibold text-slate-200 transition hover:border-gold/50 active:scale-95 max-md:hidden"
+              >
+                Discard{' '}
+                <span key={combat.discardPile.length} className="animate-pop inline-block tabular-nums">
+                  {combat.discardPile.length}
+                </span>
+              </button>
+              {combat.exhaustPile.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onInspectPile('Exhausted', combat.exhaustPile)}
+                  className="flex h-11 items-center gap-1 rounded-xl border border-card-line bg-ink-700 px-2.5 font-mono text-xs text-haze transition hover:text-white active:scale-95 max-md:hidden"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> {combat.exhaustPile.length}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleEndTurn}
+                className={`relative h-11 whitespace-nowrap rounded-xl bg-gold px-4 text-sm font-bold max-md:px-3 text-ink transition hover:brightness-105 active:scale-[0.97] disabled:opacity-60 ${
+                  !hasPlayableCard && !busy
+                    ? 'shadow-[0_0_28px_rgba(251,191,36,0.65)] ring-2 ring-gold-soft/75'
+                    : 'shadow-[0_6px_22px_rgba(251,191,36,0.3)]'
+                }`}
+              >
+                End Turn
+              </button>
+            </div>
+          </div>
+
+          <div className="relative z-10 mt-2.5 empty:hidden max-md:mt-1.5">
+            <StatusPills statuses={combat.statuses} oneLine />
+          </div>
+        </section>
+
+        {/* ---------- Hand ---------- */}
+        <section ref={handSectionRef} aria-label="Your hand">
+          {/* Phones: piles sit beside the hand so the control bar stays on one line */}
+          <div className="flex items-center justify-between gap-1 font-mono text-xs font-semibold md:hidden">
             <button
               type="button"
-              disabled={busy}
-              onClick={handleEndTurn}
-              className={`relative h-11 rounded-xl bg-gold px-4 text-sm font-bold text-ink transition hover:brightness-105 active:scale-[0.97] disabled:opacity-60 ${
-                !hasPlayableCard && !busy
-                  ? 'shadow-[0_0_28px_rgba(251,191,36,0.65)] ring-2 ring-gold-soft/75'
-                  : 'shadow-[0_6px_22px_rgba(251,191,36,0.3)]'
-              }`}
+              onClick={() => setGlossaryOpen(true)}
+              className="inline-flex h-10 items-center gap-1 px-1 text-haze active:text-white"
             >
-              End Turn
+              <HelpCircle className="h-4 w-4" /> Keywords
             </button>
+            <div className="flex items-center">
+              {(
+                [
+                  ['Draw', 'Draw Pile', combat.drawPile],
+                  ['Discard', 'Discard Pile', combat.discardPile],
+                  ['Exhaust', 'Exhausted', combat.exhaustPile],
+                ] as const
+              ).map(([label, title, pile]) =>
+                label === 'Exhaust' && pile.length === 0 ? null : (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => onInspectPile(title, pile)}
+                    className="h-10 px-2 text-slate-300 active:text-white"
+                  >
+                    {label} <span className="tabular-nums text-white">{pile.length}</span>
+                  </button>
+                ),
+              )}
+            </div>
           </div>
-        </div>
-
-        <div className="relative z-10 mt-2.5">
-          <StatusPills statuses={combat.statuses} />
-        </div>
-      </section>
-
-      {/* ---------- Hand ---------- */}
-      <section ref={handSectionRef} aria-label="Your hand">
-        <div className="mb-1 flex items-center justify-between px-1">
-          <p className="text-xs font-bold uppercase tracking-widest text-haze">
+          <div className="mb-1 flex items-center justify-between px-1 max-md:hidden">
+            <p className="text-xs font-bold uppercase tracking-widest text-haze">
             {drag
               ? drag.def.target === 'enemy'
                 ? drag.hoveredEnemyUid
@@ -1346,30 +1382,30 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
                   ? `Release to play ${drag.def.name}`
                   : `Drag upward to play ${drag.def.name}`
               : `Hand (${combat.hand.length}) — tap or drag a card to play`}
-          </p>
+            </p>
           {!drag && combat.enemies.filter((e) => e.hp > 0).length > 1 && (
             <p className="text-xs text-gold-soft">Drag onto any enemy or tap to target</p>
-          )}
-        </div>
-        {combat.hand.length === 0 ? (
-          <div className="animate-fade rounded-2xl border border-dashed border-card-line py-8 text-center text-sm text-haze">
-            Hand empty — press <b className="text-gold">End Turn</b> to draw 5 fresh cards.
+            )}
           </div>
-        ) : (
-          <div className="no-scrollbar -mx-4 flex gap-2.5 overflow-x-auto px-4 pb-5 pt-4 md:mx-0 md:flex-wrap md:justify-center md:overflow-visible md:px-0">
-            {combat.hand.map((card, index) => {
-              const def = CARDS[card.defId];
-              const cost = cardCost(def, card.upgraded);
-              const canPlay = !busy && combat.energy >= cost;
-              const isFresh = newCardUids.has(card.uid);
-              const total = combat.hand.length;
-              const mid = (total - 1) / 2;
-              const offset = index - mid;
-              // Gentle cosmic fan arc when hand has 2..7 cards
-              const fanDeg = total >= 2 && total <= 7 ? Number((offset * 1.65).toFixed(2)) : 0;
-              const fanY = total >= 2 && total <= 7 ? Math.round(Math.abs(offset) * Math.abs(offset) * 1.5) : 0;
-              const motionState =
-                playingCardUid === card.uid ? 'playing' : discardingHand ? 'discarding' : 'idle';
+          {combat.hand.length === 0 ? (
+            <div className="animate-fade rounded-2xl border border-dashed border-card-line py-8 text-center text-sm text-haze">
+              Hand empty — press <b className="text-gold">End Turn</b> to draw 5 fresh cards.
+            </div>
+          ) : (
+            <div className="spire-hand no-scrollbar -mx-3 flex gap-2 overflow-x-auto overscroll-x-contain px-3 pb-2 pt-1 md:mx-0 md:gap-2.5 md:pb-5 md:pt-4 md:flex-wrap md:justify-center md:overflow-visible md:px-0">
+              {combat.hand.map((card, index) => {
+                const def = CARDS[card.defId];
+                const cost = cardCost(def, card.upgraded);
+                const canPlay = !busy && combat.energy >= cost;
+                const isFresh = newCardUids.has(card.uid);
+                const total = combat.hand.length;
+                const mid = (total - 1) / 2;
+                const offset = index - mid;
+                // Gentle cosmic fan arc when hand has 2..7 cards
+                const fanDeg = total >= 2 && total <= 7 ? Number((offset * 1.65).toFixed(2)) : 0;
+                const fanY = total >= 2 && total <= 7 ? Math.round(Math.abs(offset) * Math.abs(offset) * 1.5) : 0;
+                const motionState =
+                  playingCardUid === card.uid ? 'playing' : discardingHand ? 'discarding' : 'idle';
               const isThisDragged = drag?.cardUid === card.uid;
               const isGhostInHand = isThisDragged && def.target !== 'enemy';
               const activeTargetStatuses =
@@ -1379,39 +1415,40 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
                     : selectedEnemy?.statuses
                   : undefined;
 
-              return (
-                <div
-                  key={`${combat.turn}-${card.uid}`}
-                  ref={(el) => {
-                    cardRefs.current[card.uid] = el;
-                  }}
+                return (
+                  <div
+                    key={`${combat.turn}-${card.uid}`}
+                    ref={(el) => {
+                      cardRefs.current[card.uid] = el;
+                    }}
                   className={`shrink-0 transition-opacity duration-150 ${isGhostInHand ? 'opacity-25' : ''}`}
-                >
-                  <SpireCard
-                    card={card}
-                    playable={canPlay}
+                  >
+                    <SpireCard
+                      card={card}
+                      playable={canPlay}
                     selected={isThisDragged && def.target === 'enemy'}
-                    playerStatuses={combat.statuses}
-                    playerBlock={combat.block}
+                      playerStatuses={combat.statuses}
+                      playerBlock={combat.block}
                     targetStatuses={activeTargetStatuses}
-                    disabledReason={!canPlay && !busy ? `Requires ${cost} Starlight Energy` : undefined}
-                    entrance={isFresh ? 'draw' : 'none'}
-                    entranceDelayMs={isFresh ? Math.min(index, 6) * 48 : 0}
-                    motionState={motionState}
-                    fanDeg={fanDeg}
-                    fanY={fanY}
+                      disabledReason={!canPlay && !busy ? `Requires ${cost} Starlight Energy` : undefined}
+                      entrance={isFresh ? 'draw' : 'none'}
+                      entranceDelayMs={isFresh ? Math.min(index, 6) * 48 : 0}
+                      motionState={motionState}
+                      fanDeg={fanDeg}
+                      fanY={fanY}
                     onPointerDown={startCardPointerDown(card, canPlay)}
                     onClick={() => {
                       if (suppressClickRef.current) return;
                       handlePlayCard(card.uid);
                     }}
-                  />
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
 
       <BottomSheet open={glossaryOpen} onClose={() => setGlossaryOpen(false)} title="Cosmic Keywords">
         <dl className="space-y-3 text-sm">

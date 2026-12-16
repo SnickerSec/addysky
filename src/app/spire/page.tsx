@@ -94,6 +94,13 @@ export default function SpirePage() {
     }
   }, [unlocks.unlockedLoadoutIds, selectedLoadout]);
 
+  // On phones each new room starts at the top; the map scrolls itself to the current floor.
+  const phase = run?.phase;
+  useEffect(() => {
+    if (!phase || phase === 'map' || !window.matchMedia('(max-width: 767px)').matches) return;
+    window.scrollTo(0, 0);
+  }, [phase]);
+
   const commitRun = (next: SpireRun | null, prev?: SpireRun | null) => {
     setRun(next);
     saveSpireRun(next);
@@ -322,13 +329,13 @@ export default function SpirePage() {
   const runLoadout = EXPEDITION_LOADOUTS[run.loadoutId ?? 'standard'];
 
   return (
-    <div className="mx-auto max-w-5xl px-4 pb-8 pt-4">
+    <div className="mx-auto max-w-5xl px-4 pb-8 pt-4 max-md:px-3 max-md:pb-2 max-md:pt-2">
       <Celebration trigger={burst} />
 
       {/* ---------- Persistent Run Bar ---------- */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-card-line bg-card/90 px-3.5 py-2.5">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1.5">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-card-line bg-card/90 px-3.5 py-2.5 max-md:mb-2 max-md:flex-nowrap max-md:gap-1 max-md:py-0.5 max-md:pl-2 max-md:pr-1">
+        <div className="flex flex-wrap items-center gap-3 max-md:flex-nowrap max-md:gap-2">
+          <div className="flex items-center gap-1.5 max-md:sr-only">
             <Swords className="h-4 w-4 text-gold" />
             <h1 className="font-display text-lg font-semibold text-white">Starspire</h1>
           </div>
@@ -336,7 +343,9 @@ export default function SpirePage() {
             {runLoadout.name}
           </span>
           <span className="rounded-lg bg-white/5 px-2 py-1 font-mono text-xs font-semibold text-slate-200">
-            Floor {run.floor}/{TOTAL_FLOORS}
+            <span className="max-md:hidden">Floor </span>
+            <span aria-hidden className="md:hidden">F</span>
+            {run.floor}/{TOTAL_FLOORS}
           </span>
           <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold tabular-nums text-coral-soft">
             <Heart className="h-3.5 w-3.5 fill-coral text-coral" /> {run.hp}/{run.maxHp}
@@ -346,27 +355,33 @@ export default function SpirePage() {
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 max-md:shrink-0 max-md:flex-nowrap max-md:gap-1">
           <button
             type="button"
             onClick={() => setRelicSheetOpen(true)}
-            className="flex min-h-9 items-center gap-1 rounded-xl border border-nebula/35 bg-nebula/10 px-2.5 text-xs font-semibold text-nebula-soft hover:bg-nebula/15"
+            aria-label={`Relics (${run.relicIds.length})`}
+            className="flex min-h-9 max-md:min-h-10 items-center gap-1 rounded-xl border border-nebula/35 bg-nebula/10 px-2.5 text-xs font-semibold text-nebula-soft hover:bg-nebula/15"
           >
-            <Sparkles className="h-3.5 w-3.5" /> Relics ({run.relicIds.length})
+            <Sparkles className="h-3.5 w-3.5" /> <span className="max-md:hidden">Relics</span>
+            <span className="md:hidden">{run.relicIds.length}</span>
+            <span className="max-md:hidden">({run.relicIds.length})</span>
           </button>
           <button
             type="button"
             onClick={() => setPileView({ title: 'Your Full Deck', cards: run.deck })}
-            className="flex min-h-9 items-center gap-1 rounded-xl border border-card-line bg-ink-700 px-2.5 text-xs font-semibold text-slate-200 hover:border-gold/50"
+            aria-label={`Deck (${run.deck.length})`}
+            className="flex min-h-9 max-md:min-h-10 items-center gap-1 rounded-xl border border-card-line bg-ink-700 px-2.5 text-xs font-semibold text-slate-200 hover:border-gold/50"
           >
-            <Layers className="h-3.5 w-3.5 text-gold" /> Deck ({run.deck.length})
+            <Layers className="h-3.5 w-3.5 text-gold" /> <span className="max-md:hidden">Deck</span>
+            <span className="md:hidden">{run.deck.length}</span>
+            <span className="max-md:hidden">({run.deck.length})</span>
           </button>
           {run.phase !== 'victory' && run.phase !== 'defeat' && (
             <button
               type="button"
               onClick={() => setConfirmAbandon(true)}
               aria-label="Abandon run"
-              className="flex min-h-9 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-haze hover:bg-white/5 hover:text-coral"
+              className="flex min-h-9 max-md:min-h-10 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-haze hover:bg-white/5 hover:text-coral"
             >
               <Flag className="h-3.5 w-3.5" />
             </button>
