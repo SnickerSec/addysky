@@ -1,6 +1,8 @@
 'use client';
 
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
+import { Sparkles } from 'lucide-react';
+import { REAL_STARS } from '@/data/realStars';
 import { useAnimatedCanvas } from '@/lib/useCanvas';
 import { SUN_TEMP, kelvinToRgb, rgbString, spectralClass } from '@/lib/physics/blackbody';
 import { describeStar, formatWide, luminosity, mainSequenceLuminosity, mainSequenceTemp, starGroup } from '@/lib/physics/stars';
@@ -34,11 +36,16 @@ const MS_POINTS = Array.from({ length: 50 }, (_, i) => {
   return { T: mainSequenceTemp(m), L: mainSequenceLuminosity(m) };
 });
 
+const REAL_POINTS = REAL_STARS.map(([T, R]) => ({ T, L: luminosity(R, T), color: rgbString(kelvinToRgb(T), 0.75) }));
+
 const CLASS_EDGES: Array<[string, number, number]> = [
   ['O', T_HOT, 30000], ['B', 30000, 10000], ['A', 10000, 7500], ['F', 7500, 6000], ['G', 6000, 5200], ['K', 5200, 3700], ['M', 3700, T_COOL],
 ];
 
-export function HrStage({ params }: { params: HrParams }) {
+/** `realStars` offers the measured stars, switched on to begin with. Cases leave them out. */
+export function HrStage({ params, realStars = false }: { params: HrParams; realStars?: boolean }) {
+  const [starsOn, setStarsOn] = useState(true);
+  const showStars = realStars && starsOn;
   const shown = useRef({ t: Math.log10(params.temperature), r: Math.log10(params.radius) });
 
   const canvasRef = useAnimatedCanvas((ctx, w, h, dt, t, reduced) => {
@@ -97,6 +104,15 @@ export function HrStage({ params }: { params: HrParams }) {
     ctx.beginPath();
     MS_POINTS.forEach((p, i) => (i ? ctx.lineTo(X(p.T), Y(p.L)) : ctx.moveTo(X(p.T), Y(p.L))));
     ctx.stroke();
+
+    if (showStars) {
+      for (const p of REAL_POINTS) {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(X(p.T), Y(p.L), 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
     ctx.restore();
 
     ctx.font = '600 12px ui-sans-serif, system-ui';
@@ -140,6 +156,13 @@ export function HrStage({ params }: { params: HrParams }) {
       ctx.fill();
       ctx.fillStyle = 'rgba(226,232,240,0.95)';
       ctx.textAlign = r.side > 0 ? 'left' : 'right';
+      if (showStars) {
+        // Outlined, so names stay readable over the dots.
+        ctx.strokeStyle = 'rgba(10,13,24,0.9)';
+        ctx.lineWidth = 4;
+        ctx.lineJoin = 'round';
+        ctx.strokeText(r.name, x + r.side * 9, y + 4);
+      }
       ctx.fillText(r.name, x + r.side * 9, y + 4);
     }
 
@@ -193,6 +216,18 @@ export function HrStage({ params }: { params: HrParams }) {
         <Badge label="R" value={`${formatWide(R)} R☉`} />
         <Badge label="type" value={spectralClass(T)} tone="violet" />
         <Badge label="group" value={starGroup(R, T)} tone="violet" />
+        {realStars && (
+          <button
+            type="button"
+            onClick={() => setStarsOn((on) => !on)}
+            aria-pressed={starsOn}
+            className={`pointer-events-auto relative flex items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition before:absolute before:-inset-2.5 before:content-[''] ${
+              starsOn ? 'border-gold/50 bg-gold/15 text-gold-soft' : 'border-white/15 bg-black/55 text-slate-300'
+            }`}
+          >
+            <Sparkles className="h-3 w-3" aria-hidden /> Real stars
+          </button>
+        )}
       </div>
     </div>
   );
