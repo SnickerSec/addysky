@@ -15,6 +15,8 @@ import {
 export type SpireMusicMood = 'map' | 'combat' | 'elite' | 'boss' | 'reward' | 'silent';
 
 export const SPIRE_MUSIC_KEY = 'addysky.spire.music.v1';
+export const SPIRE_MUSIC_VOLUME_KEY = 'addysky.spire.music.volume.v1';
+const DEFAULT_MUSIC_VOLUME = 0.75;
 
 interface MoodConfig {
   bpm: number;
@@ -117,12 +119,14 @@ class SpireMusicEngine {
   private active = false;
   private mood: SpireMusicMood = 'silent';
   private musicEnabled = true;
+  private musicVolume = DEFAULT_MUSIC_VOLUME;
   private running = false;
   private step = 0;
   private nextNoteTime = 0;
   private timerId: number | null = null;
   private unsubAudio: (() => void) | null = null;
   private visListenerInstalled = false;
+  private listeners = new Set<() => void>();
 
   // Audio graph nodes (created lazily on the shared AudioContext)
   private graphCtx: AudioContext | null = null;
@@ -135,32 +139,80 @@ class SpireMusicEngine {
   constructor() {
     if (typeof window !== 'undefined') {
       try {
-        const saved = window.localStorage.getItem(SPIRE_MUSIC_KEY);
+        const saved = window.localStorage?.getItem(SPIRE_MUSIC_KEY);
         if (saved === '0' || saved === 'false') this.musicEnabled = false;
+        const rawVol = window.localStorage?.getItem(SPIRE_MUSIC_VOLUME_KEY);
+        if (rawVol !== null && rawVol !== undefined) {
+          const parsed = Number(rawVol);
+          if (Number.isFinite(parsed)) this.musicVolume = Math.max(0, Math.min(1, parsed));
+        }
       } catch {
         // ignore storage restrictions
       }
     }
+  }
+
+  private notify(): void {
+    for (const fn of this.listeners) {
+      try {
+        fn();
+      } catch {
+        // keep engine resilient
+      }
+    }
+  }
+
+  public subscribe(fn: () => void): () => void {
+    this.listeners.add(fn);
+    return () => {
+      this.listeners.delete(fn);
+    };
   }
 
   public isMusicEnabled(): boolean {
     return this.musicEnabled;
   }
 
+  public getMusicVolume(): number {
+    return this.musicVolume;
+  }
+
   public getMood(): SpireMusicMood {
     return this.mood;
+  }
+
+  private effectiveGain(cfg: MoodConfig): number {
+    return Math.max(0.0001, cfg.gain * (this.musicVolume / DEFAULT_MUSIC_VOLUME));
   }
 
   public setMusicEnabled(v: boolean): void {
     this.musicEnabled = v;
     if (typeof window !== 'undefined') {
       try {
-        window.localStorage.setItem(SPIRE_MUSIC_KEY, v ? '1' : '0');
+        window.localStorage?.setItem(SPIRE_MUSIC_KEY, v ? '1' : '0');
       } catch {
         // ignore storage restrictions
       }
     }
     this.syncPlayback();
+    this.notify();
+  }
+
+  public setMusicVolume(v: number): void {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(v) ? v : DEFAULT_MUSIC_VOLUME));
+    this.musicVolume = clamped;
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage?.setItem(SPIRE_MUSIC_VOLUME_KEY, String(clamped));
+      } catch {
+        // ignore storage restrictions
+      }
+    }
+    if (this.graphCtx && this.musicGain && this.mood !== 'silent' && this.shouldPlay()) {
+      this.musicGain.gain.setTargetAtTime(this.effectiveGain(MOODS[this.mood]), this.graphCtx.currentTime, 0.08);
+    }
+    this.syncPlayback();
+    this.notify();
   }
 
   public setActive(active: boolean): void {
@@ -181,7 +233,7 @@ class SpireMusicEngine {
       const now = this.graphCtx.currentTime;
       this.warmFilter.frequency.setTargetAtTime(cfg.filterHz, now, 0.35);
       if (this.shouldPlay()) {
-        this.musicGain.gain.setTargetAtTime(cfg.gain, now, 0.35);
+        this.musicGain.gain.setTargetAtTime(this.effectiveGain(cfg), now, 0.35);
       }
     }
     this.syncPlayback();
@@ -208,7 +260,7 @@ class SpireMusicEngine {
   }
 
   private shouldPlay(): boolean {
-    if (!this.active || !this.musicEnabled || this.mood === 'silent') return false;
+    if (!this.active || !this.musicEnabled || this.musicVolume <= 0 || this.mood === 'silent') return false;
     if (!isSoundEnabled() || !isAudioUnlocked()) return false;
     if (typeof document !== 'undefined' && document.hidden) return false;
     return true;
@@ -282,7 +334,7 @@ class SpireMusicEngine {
     const cfg = MOODS[this.mood];
     const now = c.currentTime;
     this.warmFilter.frequency.setTargetAtTime(cfg.filterHz, now, 0.3);
-    this.musicGain.gain.setTargetAtTime(cfg.gain, now, 0.45);
+    this.musicGain.gain.setTargetAtTime(this.effectiveGain(cfg), now, 0.45);
 
     if (this.running) return;
     this.running = true;

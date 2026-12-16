@@ -1,15 +1,17 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { Cloud, CloudOff, Copy, Download, Gem, RotateCcw, Shield, Upload, Volume2, VolumeX, Zap } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Cloud, CloudOff, Copy, Download, Gem, Music, RotateCcw, Shield, Upload, Volume2, VolumeX, Zap } from 'lucide-react';
 import { BottomSheet } from './BottomSheet';
 import { formatCountdown, useNow, useStore } from './StoreProvider';
 import { MathDial } from './HUD';
 import { ProfileCard } from './ProfileCard';
 import { QuestList } from './QuestList';
+import { RangeSlider } from './RangeSlider';
 import { BOOST_COST, MAX_SHIELDS, SHIELD_COST, exportStateJson, isBoostActive } from '@/lib/retentionStore';
 import { loadSpireCareer, loadSpireRun } from '@/lib/spire/engine';
-import { haptic, play } from '@/lib/audio';
+import { getSfxVolume, haptic, play, setSfxVolume, unlockAudio } from '@/lib/audio';
+import { spireMusic } from '@/lib/spireMusic';
 
 export function FieldKit() {
   const { state, ui, setUi, buyShield, buyBoost, claimQuest, toggleSound, importBackup, resetAll, onlineSave } = useStore();
@@ -18,8 +20,22 @@ export function FieldKit() {
   const [confirmReset, setConfirmReset] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [importText, setImportText] = useState('');
+  const [sfxPct, setSfxPct] = useState(85);
+  const [musicPct, setMusicPct] = useState(75);
+  const [musicEnabled, setMusicEnabled] = useState(true);
   const fileRef = useRef<HTMLInputElement>(null);
+  const lastPreviewAtRef = useRef(0);
   const boost = isBoostActive(state, now);
+
+  useEffect(() => {
+    const syncAudio = () => {
+      setSfxPct(Math.round(getSfxVolume() * 100));
+      setMusicPct(Math.round(spireMusic.getMusicVolume() * 100));
+      setMusicEnabled(spireMusic.isMusicEnabled());
+    };
+    syncAudio();
+    return spireMusic.subscribe(syncAudio);
+  }, [ui.fieldKitOpen]);
   const close = () => {
     setUi({ fieldKitOpen: false });
     setMsg(null);
@@ -133,16 +149,87 @@ export function FieldKit() {
           </div>
           <MathDial />
         </div>
-        <button
-          onClick={toggleSound}
-          className="flex min-h-12 w-full items-center justify-between rounded-2xl border border-card-line p-3 text-left"
-        >
-          <span className="text-sm font-medium text-white">Sound effects</span>
-          <span className="flex items-center gap-2 text-sm text-haze">
-            {state.soundEnabled ? <Volume2 className="h-5 w-5 text-gold" /> : <VolumeX className="h-5 w-5" />}
-            {state.soundEnabled ? 'On' : 'Muted'}
-          </span>
-        </button>
+        <div className="space-y-3.5 rounded-2xl border border-card-line p-3">
+          <button
+            type="button"
+            onClick={toggleSound}
+            className="flex min-h-10 w-full items-center justify-between text-left"
+          >
+            <div>
+              <p className="text-sm font-medium text-white">Sound &amp; Music</p>
+              <p className="text-xs text-haze">Master toggle and independent volume mix.</p>
+            </div>
+            <span className="flex items-center gap-2 text-sm text-haze">
+              {state.soundEnabled ? <Volume2 className="h-5 w-5 text-gold" /> : <VolumeX className="h-5 w-5" />}
+              {state.soundEnabled ? 'On' : 'Muted'}
+            </span>
+          </button>
+
+          <div className={`space-y-3 border-t border-card-line pt-3 transition-opacity ${state.soundEnabled ? '' : 'opacity-45'}`}>
+            <RangeSlider
+              label="SFX volume"
+              value={sfxPct}
+              min={0}
+              max={100}
+              step={5}
+              unit="%"
+              accent="#FBBF24"
+              locked={!state.soundEnabled}
+              onChange={(v) => {
+                unlockAudio();
+                setSfxPct(v);
+                setSfxVolume(v / 100);
+                const nowMs = Date.now();
+                if (v > 0 && nowMs - lastPreviewAtRef.current > 140) {
+                  lastPreviewAtRef.current = nowMs;
+                  play('card_draw');
+                }
+              }}
+            />
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-nebula-soft">
+                  <Music className="h-3.5 w-3.5" /> Starspire soundtrack
+                </span>
+                <button
+                  type="button"
+                  disabled={!state.soundEnabled}
+                  aria-pressed={musicEnabled && state.soundEnabled}
+                  onClick={() => {
+                    unlockAudio();
+                    const next = !musicEnabled;
+                    setMusicEnabled(next);
+                    spireMusic.setMusicEnabled(next);
+                    play('toggle');
+                  }}
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition disabled:opacity-50 ${
+                    musicEnabled && state.soundEnabled
+                      ? 'border-nebula/50 bg-nebula/15 text-nebula-soft'
+                      : 'border-card-line bg-ink-700 text-haze'
+                  }`}
+                >
+                  {musicEnabled ? 'On' : 'Off'}
+                </button>
+              </div>
+              <RangeSlider
+                label="Music volume"
+                value={musicPct}
+                min={0}
+                max={100}
+                step={5}
+                unit="%"
+                accent="#818CF8"
+                locked={!state.soundEnabled || !musicEnabled}
+                onChange={(v) => {
+                  unlockAudio();
+                  setMusicPct(v);
+                  spireMusic.setMusicVolume(v / 100);
+                }}
+              />
+            </div>
+          </div>
+        </div>
 
         <OnlineSave now={now} />
 
