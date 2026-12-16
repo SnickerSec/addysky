@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
-import { Backpack, BatteryCharging, Compass, Flame, Gem, Lightbulb, Map, Shield, Sigma, Sparkles, Telescope, Trophy, Volume2, VolumeX, Zap } from 'lucide-react';
+import { Backpack, BatteryCharging, Compass, Flame, Gem, Lightbulb, Map, Shield, Sigma, Sparkles, Swords, Telescope, Trophy, Volume2, VolumeX, Zap } from 'lucide-react';
 import { formatCountdown, useNow, useStore } from './StoreProvider';
 import { RollingNumber } from './RollingNumber';
 import { BottomSheet } from './BottomSheet';
@@ -95,14 +95,16 @@ function ChargeStat({ onOpen }: { onOpen: () => void }) {
 
 function GemStat() {
   const { state, setUi } = useStore();
+  const claimable = state.dailyQuests.some((q) => q.progress >= q.target && !q.claimed);
   return (
     <button
       onClick={() => setUi({ fieldKitOpen: true })}
-      aria-label={`${state.gems} Starlight Gems — open Field Kit`}
-      className="flex h-11 min-w-11 items-center gap-1 rounded-xl px-1.5 hover:bg-white/5"
+      aria-label={`${state.gems} Starlight Gems — open Field Kit${claimable ? ', quest reward claimable' : ''}`}
+      className="relative flex h-11 min-w-11 items-center gap-1 rounded-xl px-1.5 hover:bg-white/5"
     >
       <Gem className="h-5 w-5 text-sky-300" />
       <RollingNumber value={state.gems} className="text-sm font-bold text-sky-200" />
+      {claimable && <span className="absolute right-0.5 top-1.5 h-2 w-2 rounded-full bg-gold ring-2 ring-ink md:hidden" />}
     </button>
   );
 }
@@ -131,6 +133,7 @@ function XpStat() {
 
 const NAV = [
   { href: '/atlas', label: 'Atlas', Icon: Map },
+  { href: '/spire', label: 'Starspire', Icon: Swords },
   { href: '/daily', label: 'Daily Sky', Icon: Telescope },
   { href: '/sandbox', label: 'Lab', Icon: Compass },
   { href: '/league', label: 'League', Icon: Trophy },

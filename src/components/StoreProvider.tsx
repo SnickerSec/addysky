@@ -35,6 +35,7 @@ interface StoreApi {
     missed: string[],
     cleared: string[],
   ) => { xpGained: number; gemsGained: number; streakExtended: boolean };
+  awardSpireReward: (baseXp: number, gemsGained: number) => { xpGained: number; gemsGained: number; streakExtended: boolean };
   repairStreak: () => void;
   dismissNotice: (id: string) => void;
   importBackup: (raw: string) => { ok: true } | { ok: false; error: string };
@@ -134,6 +135,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       },
       finishDailySky: (correct, missed, cleared) => {
         const r = S.finishDailySky(ref.current, correct, missed, cleared);
+        commit(r.state);
+        return { xpGained: r.xpGained, gemsGained: r.gemsGained, streakExtended: r.streakExtended };
+      },
+      awardSpireReward: (baseXp, gemsGained) => {
+        const r = S.awardSpireReward(ref.current, baseXp, gemsGained);
         commit(r.state);
         return { xpGained: r.xpGained, gemsGained: r.gemsGained, streakExtended: r.streakExtended };
       },
