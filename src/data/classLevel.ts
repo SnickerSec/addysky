@@ -400,4 +400,92 @@ export const CLASS_CONTENT: Record<string, ClassContent> = {
       },
     ],
   },
+  '5.1': {
+    briefing:
+      'When a star or galaxy moves along our line of sight, every spectral line shifts by the same fraction. That fractional shift Δλ / λ₀ equals the radial speed divided by the speed of light, turning a simple wavelength measurement into a speedometer.',
+    missionGoal: 'A galaxy’s Hα line (rest 656.3 nm) is measured at 689.1 nm (Δλ = +32.8 nm). Calculate its speed in km/s, then set the slider to check it.',
+    formulaReveal:
+      'Doppler shift formula (v ≪ c)\nΔλ / λ₀ = v / c\nv = c × (Δλ / λ₀)\n\nc ≈ 300,000 km/s (exact: 299,792 km/s)\nΔλ = λ_obs − λ₀',
+    setup: { defaults: { velocity: 0 }, locked: [] },
+    question: {
+      prompt: 'What recession speed (km/s) shifts Hα from 656.3 nm to 689.1 nm?',
+      numericTarget: { unit: 'km/s', expectedValue: 15000, tolerancePercent: 3, simParam: 'velocity' },
+      consequenceFeedback: {
+        too_low: 'Check that your observed Hα badge reaches 689.1 nm. Δλ / λ₀ = 32.8 / 656.3 = 0.05, so multiply 0.05 by 300,000 km/s.',
+        too_high: 'Too fast — your observed Hα line has moved past 689.1 nm. 5% of 300,000 km/s is 15,000 km/s.',
+        correct: 'Δλ / λ₀ = 32.8 / 656.3 = 0.05 (5% shift), and 0.05 × 300,000 = 15,000 km/s!',
+      },
+    },
+    example: {
+      problem: 'A galaxy’s Hα line (656.3 nm) is observed at 669.4 nm (Δλ = 13.1 nm). How fast is it receding?',
+      steps: ['Find the fractional shift: z = Δλ / λ₀ = 13.1 / 656.3 ≈ 0.020.', 'Multiply by c = 300,000 km/s.', 'v = 0.020 × 300,000 = 6,000 km/s.'],
+      answer: 'v ≈ 6,000 km/s moving away from us.',
+    },
+    hints: [
+      'First find the shift Δλ = 689.1 − 656.3 = 32.8 nm.',
+      'Divide Δλ by the rest wavelength: 32.8 ÷ 656.3 = 0.05.',
+      'Multiply 0.05 by the speed of light (300,000 km/s).',
+    ],
+    practice: [
+      {
+        prompt: 'A galaxy has redshift z = 0.04. What is its recession speed in km/s (use c = 300,000 km/s)?',
+        numeric: { value: 12000, unit: 'km/s', tolerancePercent: 2 },
+        solution: 'v = z × c = 0.04 × 300,000 = 12,000 km/s.',
+      },
+      {
+        prompt: 'A star’s Hβ line (rest 486.1 nm) is shifted by +4.86 nm. What is its radial speed in km/s?',
+        numeric: { value: 3000, unit: 'km/s', tolerancePercent: 2 },
+        solution: 'z = 4.86 / 486.1 = 0.01, so v = 0.01 × 300,000 = 3,000 km/s.',
+      },
+      {
+        prompt: 'If a star moves purely sideways across our sky (neither toward nor away from Earth), what Doppler shift do we see?',
+        choices: { options: ['A large redshift', 'A large blueshift', 'Zero (no shift along the line of sight)', 'Lines disappear'], correct: 2 },
+        solution: 'The classical Doppler shift only measures radial velocity — motion toward or away from the observer.',
+      },
+    ],
+  },
+  '5.2': {
+    briefing:
+      'Beyond our Local Group, expanding space carries galaxies apart at a steady rate: H₀ ≈ 70 km/s for every megaparsec of distance. Once a spectrum gives you a galaxy’s speed, Hubble’s law turns that speed straight into a distance.',
+    missionGoal: 'The simulator is tuned to a galaxy receding at 21,000 km/s. Use Hubble’s law (H₀ = 70 km/s/Mpc) to calculate its distance in Mpc.',
+    formulaReveal:
+      'Hubble’s law\nv = H₀ × d\nd = v ÷ H₀\n\nH₀ = 70 km/s/Mpc\nv in km/s, d in megaparsecs (Mpc)',
+    setup: { defaults: { velocity: 21000 }, locked: ['velocity'] },
+    question: {
+      prompt: 'Using H₀ = 70 km/s/Mpc, how far away (in Mpc) is a galaxy receding at 21,000 km/s?',
+      numericTarget: { unit: 'Mpc', expectedValue: 300, tolerancePercent: 3 },
+      consequenceFeedback: {
+        too_low: 'Check your division: 21,000 ÷ 70 = 2,100 ÷ 7.',
+        too_high: 'Make sure you divided 21,000 by 70 instead of multiplying.',
+        correct: 'd = 21,000 ÷ 70 = 300 Mpc — nearly one billion light-years away!',
+      },
+    },
+    example: {
+      problem: 'A galaxy in the Coma Cluster recedes at 7,000 km/s. How far away is it using H₀ = 70 km/s/Mpc?',
+      steps: ['Start with d = v ÷ H₀.', 'Plug in v = 7,000 km/s and H₀ = 70 km/s/Mpc.', '7,000 ÷ 70 = 100.'],
+      answer: 'd = 100 Mpc (about 326 million light-years).',
+    },
+    hints: [
+      'Hubble’s law is v = H₀ × d, so divide speed by H₀ to solve for distance.',
+      'Plug in v = 21,000 km/s and H₀ = 70 km/s/Mpc.',
+      '21 ÷ 7 = 3, so 21,000 ÷ 70 = 300 Mpc.',
+    ],
+    practice: [
+      {
+        prompt: 'A galaxy sits 50 Mpc away. According to Hubble’s law (H₀ = 70 km/s/Mpc), how fast is it receding in km/s?',
+        numeric: { value: 3500, unit: 'km/s', tolerancePercent: 2 },
+        solution: 'v = H₀ × d = 70 × 50 = 3,500 km/s.',
+      },
+      {
+        prompt: 'A galaxy is measured receding at 14,000 km/s. What is its distance in Mpc (H₀ = 70 km/s/Mpc)?',
+        numeric: { value: 200, unit: 'Mpc', tolerancePercent: 2 },
+        solution: 'd = 14,000 ÷ 70 = 200 Mpc.',
+      },
+      {
+        prompt: 'Galaxy B is four times farther away than Galaxy A. According to Hubble’s law, how do their recession speeds compare?',
+        choices: { options: ['They recede at the same speed', 'B recedes twice as fast', 'B recedes four times as fast', 'A recedes four times as fast'], correct: 2 },
+        solution: 'Because v = H₀ × d is linear, four times the distance means four times the recession speed.',
+      },
+    ],
+  },
 };

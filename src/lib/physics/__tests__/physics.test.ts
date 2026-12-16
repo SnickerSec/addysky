@@ -24,6 +24,14 @@ import {
   relativeFluxLimbDarkened,
   transitGeometry,
 } from '../transit';
+import {
+  H_ALPHA_NM,
+  dopplerZ,
+  hubbleDistanceMpc,
+  hubbleVelocityKms,
+  observedWavelengthNm,
+  velocityFromWavelengthKms,
+} from '../doppler';
 
 describe('orbital mechanics physics', () => {
   it('computes Earth circular and escape velocities at 1 AU around 1 M☉', () => {
@@ -134,5 +142,26 @@ describe('exoplanet transit physics', () => {
     // Center of limb-darkened star is brighter than average, so blocking center gives a deeper dip than uniform or near-edge
     expect(ldCenter).toBeLessThan(uniformCenter);
     expect(ldCenter).toBeLessThan(ldEdge);
+  });
+});
+
+describe('Doppler shift and Hubble expansion physics', () => {
+  it('computes redshift, blueshift, and inverse radial velocity accurately', () => {
+    expect(dopplerZ(0)).toBe(0);
+    expect(observedWavelengthNm(H_ALPHA_NM, 0)).toBeCloseTo(H_ALPHA_NM, 4);
+
+    const v15k = velocityFromWavelengthKms(689.1, H_ALPHA_NM);
+    expect(v15k).toBeCloseTo(15000, -2);
+    expect(observedWavelengthNm(H_ALPHA_NM, 15000)).toBeCloseTo(689.1, 0);
+
+    const blue = velocityFromWavelengthKms(649.7, H_ALPHA_NM);
+    expect(blue).toBeLessThan(-2900);
+    expect(blue).toBeGreaterThan(-3100);
+  });
+
+  it('links recession speed and cosmic distance via Hubble’s law', () => {
+    expect(hubbleDistanceMpc(21000)).toBeCloseTo(300, 5);
+    expect(hubbleDistanceMpc(-3000)).toBe(0);
+    expect(hubbleVelocityKms(100)).toBeCloseTo(7000, 5);
   });
 });

@@ -12,7 +12,9 @@ import { SpectraStage } from './SpectraStage';
 import { TransitStage } from './TransitStage';
 import { HrStage } from './HrStage';
 import { LifeStageView } from './LifeStage';
+import { DopplerStage } from './DopplerStage';
 import { describeLife, describeStar, formatWide, stageAt } from '@/lib/physics/stars';
+import { describeDoppler } from '@/lib/physics/doppler';
 import { play } from '@/lib/audio';
 
 export type SimParams = Record<string, number>;
@@ -78,6 +80,18 @@ export const SLIDERS: Record<SimulatorType, SliderDef[]> = {
     { key: 'mass', label: 'Starting Mass', min: 0.1, max: 100, step: 0.005, unit: 'M☉', format: formatWide, log: true },
     { key: 'life', label: 'Life Stage', min: 0, max: 100, step: 1, unit: '', format: (v, p) => stageAt(p.mass, v).name },
   ],
+  doppler_redshift: [
+    {
+      key: 'velocity',
+      label: 'Radial Velocity',
+      min: -15000,
+      max: 45000,
+      step: 100,
+      unit: 'km/s',
+      format: (v) => `${v > 0 ? '+' : ''}${Math.round(v).toLocaleString()}`,
+      hint: 'Negative = approaching (blueshift) · Positive = receding (redshift)',
+    },
+  ],
 };
 
 export function enabledElements(p: SimParams): ElementId[] {
@@ -110,8 +124,10 @@ export function SimStage({ type, params }: { type: SimulatorType; params: SimPar
     [params.temperature, params.radius, params.targetTemp, params.targetRadius],
   );
   const life = useMemo(() => ({ mass: params.mass, life: params.life }), [params.mass, params.life]);
+  const doppler = useMemo(() => ({ velocity: params.velocity ?? 0 }), [params.velocity]);
   if (type === 'hr_diagram') return <HrStage params={hr} />;
   if (type === 'stellar_life') return <LifeStageView params={life} />;
+  if (type === 'doppler_redshift') return <DopplerStage params={doppler} />;
   if (type === 'orbital_sandbox') return <OrbitalStage params={orbital} />;
   if (type === 'stellar_spectra') return <SpectraStage params={spectra} />;
   return <TransitStage params={transit} />;
@@ -122,6 +138,7 @@ export function describeOutcome(type: SimulatorType, p: SimParams): string {
   if (type === 'stellar_spectra') return describeSpectrum(p.temperature);
   if (type === 'hr_diagram') return describeStar(p.radius, p.temperature);
   if (type === 'stellar_life') return describeLife(p.mass, p.life);
+  if (type === 'doppler_redshift') return describeDoppler({ velocity: p.velocity ?? 0 });
   return describeTransit({
     planetRadius: p.planetRadius,
     starRadius: p.starRadius,

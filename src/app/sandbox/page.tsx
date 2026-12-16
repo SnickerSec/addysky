@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ChartScatter, Compass, Hourglass, Orbit, RotateCcw, Sparkles, SunDim } from 'lucide-react';
+import { ChartScatter, Compass, Hourglass, Orbit, Radio, RotateCcw, Sparkles, SunDim } from 'lucide-react';
 import type { SimulatorType } from '@/data/curriculum';
 import { SimControls, SimStage, describeOutcome, type SimParams } from '@/components/sims/Simulator';
 import { useStore } from '@/components/StoreProvider';
@@ -19,6 +19,7 @@ const TABS: Array<{ id: SimulatorType; label: string; Icon: typeof Orbit; subtit
   { id: 'exoplanet_transit', label: 'Transits', Icon: SunDim, subtitle: 'Exact disk overlap + Kepler III timing' },
   { id: 'hr_diagram', label: 'H-R', Icon: ChartScatter, subtitle: 'Brightness from size and temperature (L = R² × T⁴)' },
   { id: 'stellar_life', label: 'Lives', Icon: Hourglass, subtitle: 'Approximate lifetimes and endings by starting mass' },
+  { id: 'doppler_redshift', label: 'Doppler', Icon: Radio, subtitle: 'Balmer spectral shifts & Hubble’s expanding universe' },
 ];
 
 const PRESETS: Record<SimulatorType, Preset[]> = {
@@ -118,6 +119,33 @@ const PRESETS: Record<SimulatorType, Preset[]> = {
     { name: 'Supernova', note: 'A star of 20 solar masses explodes and leaves a neutron star.', params: { mass: 20, life: 82 } },
     { name: 'Black hole', note: 'What’s left of a star that started with 60 solar masses.', params: { mass: 60, life: 95 } },
   ],
+  doppler_redshift: [
+    {
+      name: 'Lab Rest Frame',
+      note: 'v = 0 km/s — observed Hydrogen Balmer lines align with lab wavelengths.',
+      params: { velocity: 0 },
+    },
+    {
+      name: 'Andromeda (Blueshift)',
+      note: 'Approaching galaxy — local gravity pulls M31 toward the Milky Way.',
+      params: { velocity: -3000 },
+    },
+    {
+      name: 'Virgo Cluster (M87)',
+      note: 'Receding at ~1,300 km/s — nearby cosmic expansion (~19 Mpc).',
+      params: { velocity: 1300 },
+    },
+    {
+      name: 'Coma Cluster',
+      note: 'v ≈ 7,000 km/s (z ≈ 0.023) — ~100 Mpc away.',
+      params: { velocity: 7000 },
+    },
+    {
+      name: 'Distant Galaxy (z = 0.10)',
+      note: '30,000 km/s pushes Hα past 720 nm — ~429 Mpc (~1.4 billion ly) out.',
+      params: { velocity: 30000 },
+    },
+  ],
 };
 
 export default function SandboxPage() {
@@ -129,6 +157,7 @@ export default function SandboxPage() {
     exoplanet_transit: 0,
     hr_diagram: 0,
     stellar_life: 0,
+    doppler_redshift: 0,
   });
   const [allParams, setAllParams] = useState<Record<SimulatorType, SimParams>>({
     orbital_sandbox: { ...PRESETS.orbital_sandbox[0].params },
@@ -136,6 +165,7 @@ export default function SandboxPage() {
     exoplanet_transit: { ...PRESETS.exoplanet_transit[0].params },
     hr_diagram: { ...PRESETS.hr_diagram[0].params },
     stellar_life: { ...PRESETS.stellar_life[0].params },
+    doppler_redshift: { ...PRESETS.doppler_redshift[0].params },
   });
 
   const params = allParams[sim];

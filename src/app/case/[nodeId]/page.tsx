@@ -125,7 +125,7 @@ function Workspace({ node }: { node: InvestigationNode }) {
         return;
       }
     }
-    const err = t.expectedValue !== 0 ? (value - t.expectedValue) / t.expectedValue : value;
+    const err = t.expectedValue !== 0 ? (value - t.expectedValue) / Math.abs(t.expectedValue) : value;
     if (Math.abs(err) * 100 > t.tolerancePercent) {
       fail(err < 0 ? 'too_low' : 'too_high', !!t.simParam);
       return;
@@ -133,7 +133,7 @@ function Workspace({ node }: { node: InvestigationNode }) {
     if (q.simChecks?.secondaryParam) {
       const sec = q.simChecks.secondaryParam;
       const secVal = params[sec.simParam];
-      const secErr = sec.expectedValue !== 0 ? (secVal - sec.expectedValue) / sec.expectedValue : secVal;
+      const secErr = sec.expectedValue !== 0 ? (secVal - sec.expectedValue) / Math.abs(sec.expectedValue) : secVal;
       if (Math.abs(secErr) * 100 > sec.tolerancePercent) {
         fail('secondary', true, secErr < 0 ? sec.failLow : sec.failHigh);
         return;

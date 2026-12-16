@@ -1,7 +1,7 @@
 import { CLASS_CONTENT, type ClassContent } from './classLevel';
 
 export type MathMode = 'intuition' | 'class' | 'deep_dive';
-export type SimulatorType = 'orbital_sandbox' | 'stellar_spectra' | 'exoplanet_transit' | 'hr_diagram' | 'stellar_life';
+export type SimulatorType = 'orbital_sandbox' | 'stellar_spectra' | 'exoplanet_transit' | 'hr_diagram' | 'stellar_life' | 'doppler_redshift';
 
 /**
  * Consequence-feedback keys:
@@ -41,7 +41,7 @@ export interface ModeContent {
   };
 }
 
-export type CaseNumber = 1 | 2 | 3 | 4;
+export type CaseNumber = 1 | 2 | 3 | 4 | 5;
 
 export interface InvestigationNode {
   id: string;
@@ -90,6 +90,11 @@ export const CASE_META: Record<CaseNumber, { title: string; constellation: strin
     constellation: 'Taurus',
     blurb: 'How a star’s mass decides its whole life.',
   },
+  5: {
+    title: 'The Expanding Sky',
+    constellation: 'Virgo',
+    blurb: 'Reading motion and cosmic distance from shifted starlight.',
+  },
 };
 
 export const CURRICULUM: InvestigationNode[] = [
@@ -104,7 +109,7 @@ export const CURRICULUM: InvestigationNode[] = [
     skyTip:
       'Look almost straight overhead on summer evenings (northern hemisphere) for Vega, the brilliant blue-white star of Lyra. It is the 5th-brightest star in the night sky and anchors the Summer Triangle with Deneb and Altair.',
     title: 'Threading the Needle',
-    coordinates: { x: 30, y: 5 },
+    coordinates: { x: 30, y: 4 },
     prerequisites: [],
     xpReward: 40,
     simulator: 'orbital_sandbox',
@@ -162,7 +167,7 @@ export const CURRICULUM: InvestigationNode[] = [
     skyTip:
       'Between Lyra’s two lower parallelogram stars (Sheliak and Sulafat) hides M57, the Ring Nebula — the gas a dying star escaped with. A small telescope at 100× shows a tiny smoke ring.',
     title: 'Breaking Free',
-    coordinates: { x: 68, y: 16 },
+    coordinates: { x: 68, y: 13 },
     prerequisites: ['1.1'],
     xpReward: 45,
     simulator: 'orbital_sandbox',
@@ -225,7 +230,7 @@ export const CURRICULUM: InvestigationNode[] = [
     skyTip:
       'On winter evenings face south: Orion’s shoulder Betelgeuse glows orange-red (~3,500 K) while his foot Rigel blazes blue-white (~12,000 K). Compare them side by side — you are seeing temperature with your own eyes.',
     title: 'Color as a Thermometer',
-    coordinates: { x: 32, y: 27 },
+    coordinates: { x: 32, y: 22 },
     prerequisites: ['1.1'],
     xpReward: 45,
     simulator: 'stellar_spectra',
@@ -282,7 +287,7 @@ export const CURRICULUM: InvestigationNode[] = [
     skyTip:
       'Below Orion’s Belt hangs a fuzzy “star” in the Sword — the Orion Nebula, a stellar nursery 1,340 light-years away. Binoculars reveal its glowing hydrogen cloud; its red Hα light is the same Balmer line you just decoded.',
     title: 'Cosmic Barcodes',
-    coordinates: { x: 70, y: 38 },
+    coordinates: { x: 70, y: 31 },
     prerequisites: ['2.1'],
     xpReward: 50,
     simulator: 'stellar_spectra',
@@ -344,7 +349,7 @@ export const CURRICULUM: InvestigationNode[] = [
     skyTip:
       'Cygnus the Swan flies along the summer Milky Way as the “Northern Cross”. Its tail star Deneb is a white supergiant ~2,600 light-years away. NASA’s Kepler telescope stared at this patch of sky for 4 years hunting transits.',
     title: 'The Blinking Star',
-    coordinates: { x: 30, y: 49 },
+    coordinates: { x: 30, y: 40 },
     prerequisites: ['2.1'],
     xpReward: 50,
     simulator: 'exoplanet_transit',
@@ -408,7 +413,7 @@ export const CURRICULUM: InvestigationNode[] = [
     skyTip:
       'Cygnus’s beak, Albireo, looks like one star — but any small telescope splits it into a gold and a sapphire-blue pair, a stunning colour-temperature contrast. Kepler-186f, the first Earth-sized planet in a habitable zone, orbits a dim star in Cygnus.',
     title: 'Measuring an Unseen Planet',
-    coordinates: { x: 66, y: 60 },
+    coordinates: { x: 66, y: 49 },
     prerequisites: ['3.1', '1.2'],
     xpReward: 60,
     simulator: 'exoplanet_transit',
@@ -483,7 +488,7 @@ export const CURRICULUM: InvestigationNode[] = [
     skyTip:
       'Follow Orion’s Belt up and to the right (from the northern hemisphere) to a bright orange star. That’s Aldebaran, the eye of Taurus the Bull, a giant about 44 times as wide as the Sun and 65 light-years away.',
     title: 'The Star Chart',
-    coordinates: { x: 32, y: 71 },
+    coordinates: { x: 32, y: 58 },
     prerequisites: ['3.2'],
     xpReward: 50,
     simulator: 'hr_diagram',
@@ -544,7 +549,7 @@ export const CURRICULUM: InvestigationNode[] = [
     skyTip:
       'The Pleiades look like a tiny misty dipper to the right of Aldebaran (from the northern hemisphere). Binoculars show dozens of blue stars. The cluster is only about 100 million years old, so its hot, short-lived stars are still shining.',
     title: 'Live Fast, Die Young',
-    coordinates: { x: 68, y: 82 },
+    coordinates: { x: 68, y: 67 },
     prerequisites: ['4.1'],
     xpReward: 50,
     simulator: 'stellar_life',
@@ -595,7 +600,7 @@ export const CURRICULUM: InvestigationNode[] = [
     skyTip:
       'Near ζ Tauri, the tip of the Bull’s southern horn, a small telescope under dark skies shows a faint smudge. It’s the wreck of a star that people saw explode in the year 1054. A neutron star spins at its center 30 times a second.',
     title: 'How Stars End',
-    coordinates: { x: 34, y: 93 },
+    coordinates: { x: 34, y: 76 },
     prerequisites: ['4.2'],
     xpReward: 60,
     simulator: 'stellar_life',
@@ -633,6 +638,124 @@ export const CURRICULUM: InvestigationNode[] = [
             too_low: 'Too small. Check your powers of ten: 2.95 km × 6.5×10⁹ = 1.92×10¹⁰ km. Then divide by 1.496×10⁸ km.',
             too_high: 'Too big. If you got about 257, that’s the diameter. Otherwise, check the conversion from km to AU.',
             correct: 'About 128 AU, more than four times Neptune’s distance from the Sun. In 2019 it became the first black hole ever imaged.',
+          },
+        },
+      },
+    },
+  },
+  {
+    id: '5.1',
+    caseNumber: 5,
+    caseTitle: CASE_META[5].title,
+    constellationName: 'Virgo',
+    featuredStar: 'Spica',
+    viewingSeason: 'Spring evenings',
+    viewingGear: 'Naked eye',
+    skyTip:
+      'Follow the arc of the Big Dipper’s handle (“arc to Arcturus, speed on to Spica”) to reach Spica, the luminous blue binary anchoring Virgo. Spica’s two stars orbit each other every 4 days, making their spectral lines swing back and forth via the Doppler effect.',
+    title: 'Chasing the Shifting Lines',
+    coordinates: { x: 68, y: 85 },
+    prerequisites: ['4.3'],
+    xpReward: 55,
+    simulator: 'doppler_redshift',
+    simulatorDefaults: { velocity: 0 },
+    content: {
+      intuition: {
+        briefing:
+          'Hydrogen always absorbs the same set of signature colours in a lab — including its vivid crimson Hα line at 656.3 nm. But if a star or galaxy is moving away from Earth, the light waves stretch out as they travel, sliding every absorption line toward the red end of the spectrum.',
+        missionGoal: 'Slide Radial Velocity until the observed Hα line shifts from 656.3 nm to 700 nm, then lock it in.',
+        formulaReveal:
+          'Doppler shift formula (for v ≪ c):\nz = Δλ / λ₀ = (λ_obs − λ₀) / λ₀ ≈ v / c\n\nWith λ₀ = 656.3 nm and λ_obs = 700 nm:\nz ≈ 43.7 / 656.3 ≈ 0.0666  ⟹  v ≈ 20,000 km/s',
+        question: {
+          prompt: 'Lock in the recession speed that shifts Hydrogen-alpha from 656.3 nm to 700 nm.',
+          numericTarget: { unit: 'km/s', expectedValue: 20000, tolerancePercent: 6, simParam: 'velocity' },
+          consequenceFeedback: {
+            too_low:
+              'Your observed Hα line hasn’t reached 700 nm yet — pull Radial Velocity further to the right to stretch the waves more.',
+            too_high:
+              'You overshot past 700 nm into the deep near-infrared — ease Radial Velocity back until the Hα obs badge reads ~700 nm.',
+            correct:
+              'Locked! At ~20,000 km/s (nearly 7% the speed of light), the entire Hydrogen barcode slides 44 nm redward — a textbook cosmic redshift.',
+          },
+        },
+      },
+      deep_dive: {
+        briefing:
+          'Doppler shifts work in both directions: receding objects stretch light to longer wavelengths (z > 0, redshift), while approaching objects compress light to shorter wavelengths (z < 0, blueshift). Nearby galaxies bound by local gravity can even be blueshifted!',
+        missionGoal: 'Use Δλ / λ₀ = v / c (c = 299,792 km/s) to determine the signed radial velocity of an approaching galaxy.',
+        formulaReveal:
+          'v = c × (λ_obs − λ₀) / λ₀\n\nWith λ₀ = 656.28 nm and λ_obs = 649.7 nm:\nΔλ = −6.58 nm  ⟹  v ≈ 299,792 × (−6.58 / 656.28) ≈ −3,006 km/s',
+        question: {
+          prompt: 'A galaxy’s Hα line (rest 656.28 nm) is measured at 649.7 nm. What is its radial velocity in km/s (include the minus sign)?',
+          numericTarget: { unit: 'km/s', expectedValue: -3000, tolerancePercent: 4 },
+          consequenceFeedback: {
+            too_low: 'Magnitude is a bit too large (too negative). Check Δλ = 649.7 − 656.28 = −6.58 nm, roughly −1% of λ₀.',
+            too_high: 'Did you forget the minus sign, or divide instead of multiply by c? A shorter observed wavelength means negative velocity (approaching).',
+            correct: '−3,000 km/s! A 1% shift toward the blue equals 1% of the speed of light moving straight toward us.',
+          },
+        },
+      },
+    },
+  },
+  {
+    id: '5.2',
+    caseNumber: 5,
+    caseTitle: CASE_META[5].title,
+    constellationName: 'Virgo',
+    featuredStar: 'Virgo Cluster (M87)',
+    viewingSeason: 'Spring evenings',
+    viewingGear: 'Small telescope',
+    skyTip:
+      'Sweeping a small telescope across the northern bowl of Virgo reveals a treasure chest of over a thousand galaxies — the Virgo Cluster, ~54 million light-years away. Its giant elliptical heart, M87, is receding from us at ~1,300 km/s.',
+    title: 'Measuring the Expanding Universe',
+    coordinates: { x: 32, y: 94 },
+    prerequisites: ['5.1'],
+    xpReward: 60,
+    simulator: 'doppler_redshift',
+    simulatorDefaults: { velocity: 30000 },
+    content: {
+      intuition: {
+        briefing:
+          'In 1929, Edwin Hubble compared galaxy redshifts against their distances and uncovered one of science’s greatest surprises: almost every distant galaxy is racing away, and the farther away a galaxy is, the faster it recedes.',
+        missionGoal: 'Watch how the Hubble Distance badge grows alongside Redshift as you sweep Radial Velocity across receding galaxies.',
+        formulaReveal:
+          'Hubble’s Law:\nv = H₀ × d   ⟹   d = v / H₀\n\nWith H₀ ≈ 70 km/s per megaparsec (Mpc):\nA galaxy receding at 30,000 km/s lies roughly 429 Mpc (~1.4 billion light-years) away.',
+        question: {
+          prompt: 'Why do more distant galaxies have larger redshifts and faster recession speeds?',
+          options: [
+            'Earth sits at the exact center of an explosion pushing galaxies outward.',
+            'Space itself is expanding everywhere, so more space between us and a galaxy stretches faster.',
+            'Light grows tired and turns red purely from colliding with intergalactic dust.',
+            'Distant galaxies are heavier, so their gravity speeds them up.',
+          ],
+          correctOption: 1,
+          consequenceFeedback: {
+            'Earth sits at the exact center of an explosion pushing galaxies outward.':
+              'Every observer in an expanding universe sees the exact same Hubble law around them — like raisins in rising bread dough, there is no special center.',
+            'Light grows tired and turns red purely from colliding with intergalactic dust.':
+              'Dust dims and reddens the overall continuum, whereas cosmological expansion shifts every spectral line by the exact same factor (1 + z).',
+            'Distant galaxies are heavier, so their gravity speeds them up.':
+              'Gravity pulls galaxies together rather than pushing distant galaxies away proportionally to distance.',
+            'Space itself is expanding everywhere, so more space between us and a galaxy stretches faster.':
+              'Exactly right! Every megaparsec of space stretches by ~70 km/s, so twice the distance means twice the stretching — turning redshift into a cosmic tape measure.',
+            correct:
+              'Exactly right! Every megaparsec of space stretches by ~70 km/s, so twice the distance means twice the stretching — turning redshift into a cosmic tape measure.',
+          },
+        },
+      },
+      deep_dive: {
+        briefing:
+          'Combining spectroscopy with Hubble’s law lets astronomers map the 3D universe from a single spectrum: measure a line’s shift Δλ/λ₀ to obtain v = c·z, then divide by H₀ = 70 km/s/Mpc to find distance d.',
+        missionGoal: 'Chain the Doppler formula and Hubble’s law to measure the distance to a galaxy whose Hα line sits at 715.4 nm.',
+        formulaReveal:
+          '1) z = (715.4 − 656.3) / 656.3 = 59.1 / 656.3 ≈ 0.0900\n2) v = c × z ≈ 299,792 × 0.0900 ≈ 27,000 km/s\n3) d = v / H₀ = 27,000 / 70 ≈ 386 Mpc',
+        question: {
+          prompt: 'A galaxy’s Hα line (656.3 nm) is observed at 715.4 nm. Using H₀ = 70 km/s/Mpc, how far away is it in Mpc?',
+          numericTarget: { unit: 'Mpc', expectedValue: 386, tolerancePercent: 3 },
+          consequenceFeedback: {
+            too_low: 'Check both steps: z = (715.4 − 656.3) / 656.3 ≈ 0.09, then v = c·z ≈ 27,000 km/s, then divide by 70.',
+            too_high: 'Make sure you subtracted rest λ₀ = 656.3 nm before dividing to get z ≈ 0.09, then divided v ≈ 27,000 km/s by 70.',
+            correct: '386 Mpc — over 1.25 billion light-years away! From a single dark line in a spectrum, you just measured across the cosmos.',
           },
         },
       },
@@ -949,6 +1072,57 @@ export const REVIEW_BANK: ReviewQuestion[] = [
     correct: 1,
     explanation: 'Farther orbits have lower circular speed and a much longer path — P² ∝ a³.',
   },
+  // Case 5: Doppler Shift & Expanding Universe
+  {
+    id: 'r-5.1-a',
+    nodeId: '5.1',
+    prompt: 'If a star’s Hydrogen-alpha line is measured at 650 nm instead of its 656.3 nm lab wavelength, the star is…',
+    options: ['Moving toward us (blueshifted)', 'Moving away from us (redshifted)', 'Completely stationary', 'Cooling rapidly'],
+    correct: 0,
+    explanation: 'A shorter observed wavelength means the light waves are compressed — the source is approaching (blueshift).',
+  },
+  {
+    id: 'r-5.1-b',
+    nodeId: '5.1',
+    prompt: 'Doubling a receding galaxy’s radial speed (for v ≪ c) makes its wavelength shift Δλ…',
+    options: ['Half as large', 'Unchanged', 'Twice as large', 'Four times as large'],
+    correct: 2,
+    explanation: 'In the Doppler formula Δλ / λ₀ = v / c, wavelength shift scales directly with radial speed.',
+  },
+  {
+    id: 'r-5.2-a',
+    nodeId: '5.2',
+    prompt: 'According to Hubble’s law (v = H₀·d), a galaxy three times farther away recedes…',
+    options: ['Three times slower', 'At the same speed', 'Three times faster', 'Nine times faster'],
+    correct: 2,
+    explanation: 'Recession velocity is directly proportional to distance — every megaparsec of space stretches at the same rate H₀.',
+  },
+  {
+    id: 'r-5.2-b',
+    nodeId: '5.2',
+    prompt: 'With H₀ = 70 km/s/Mpc, a galaxy receding at 7,000 km/s is roughly how far away?',
+    options: ['10 Mpc', '100 Mpc', '490 Mpc', '700 Mpc'],
+    correct: 1,
+    explanation: 'd = v / H₀ = 7,000 / 70 = 100 Mpc (about 326 million light-years).',
+  },
+  {
+    id: 's-andromeda',
+    nodeId: '5.1',
+    sky: true,
+    prompt: 'Tonight’s Sky: Unlike most distant galaxies, our neighbor Andromeda (M31) shows a slight blueshift. Why?',
+    options: ['Local gravity is pulling Andromeda and the Milky Way toward each other', 'Space is shrinking everywhere', 'Andromeda has no hydrogen', 'Its stars are cooler than the Sun'],
+    correct: 0,
+    explanation: 'At just 2.5 million light-years away, mutual gravity overcomes cosmic expansion — Andromeda approaches at ~110 km/s.',
+  },
+  {
+    id: 's-virgo-cluster',
+    nodeId: '5.2',
+    sky: true,
+    prompt: 'Tonight’s Sky: Spectra of galaxies in the Virgo Cluster show consistent redshifts (~1,200 km/s). What does that reveal?',
+    options: ['Virgo galaxies are rotating backward', 'Cosmic expansion is carrying the cluster away from us', 'Virgo is approaching the Milky Way', 'Their stars are all red dwarfs'],
+    correct: 1,
+    explanation: 'Beyond our Local Group, Hubble expansion dominates — every distant galaxy cluster recedes with redshift proportional to distance.',
+  },
 ];
 
 export interface ChartStar {
@@ -961,7 +1135,7 @@ export interface ChartStar {
 }
 
 export const STAR_CHART: Record<
-  'Lyra' | 'Orion' | 'Cygnus' | 'Taurus',
+  'Lyra' | 'Orion' | 'Cygnus' | 'Taurus' | 'Virgo',
   { season: string; summary: string; stars: ChartStar[]; lines: Array<[number, number]> }
 > = {
   Lyra: {
@@ -1049,6 +1223,28 @@ export const STAR_CHART: Record<
       [3, 4],
       [0, 4],
       [4, 5],
+    ],
+  },
+  Virgo: {
+    season: 'Best seen April – July',
+    summary: 'Spring’s vast zodiac constellation, anchored by blazing Spica and cradling the thousand-galaxy Virgo Cluster.',
+    stars: [
+      { name: 'Spica', x: 34, y: 84, mag: 1.0, spectral: 'B1V · ~22,400 K', note: 'Close blue-white binary whose orbital Doppler shifts split its spectral lines.' },
+      { name: 'Porrima', x: 52, y: 56, mag: 2.7, spectral: 'F0V + F0V', note: 'Twin yellow-white stars orbiting each other every 169 years.' },
+      { name: 'Vindemiatrix', x: 40, y: 20, mag: 2.8, spectral: 'G8III · ~5,000 K', note: 'Yellow giant bordering the giant Virgo Galaxy Cluster (including M87).' },
+      { name: 'Auva', x: 58, y: 38, mag: 3.4, spectral: 'M3III · ~3,700 K', note: 'Cool red giant lying near the celestial equator.' },
+      { name: 'Zavijava', x: 84, y: 40, mag: 3.6, spectral: 'F9V · ~6,100 K', note: 'Sun-like star just slightly hotter and brighter than our Sun.' },
+      { name: 'Heze', x: 26, y: 54, mag: 3.4, spectral: 'A3V · ~8,400 K', note: 'Fast-spinning white Main-Sequence star on Virgo’s eastern flank.' },
+      { name: 'Syrma', x: 16, y: 70, mag: 4.1, spectral: 'F7IV · ~6,200 K', note: 'Subgiant star just beginning its climb off the Main Sequence.' },
+    ],
+    lines: [
+      [0, 1],
+      [1, 3],
+      [3, 2],
+      [3, 4],
+      [1, 5],
+      [5, 0],
+      [5, 6],
     ],
   },
 };

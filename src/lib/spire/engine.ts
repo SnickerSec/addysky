@@ -761,11 +761,18 @@ export function endTurn(run: SpireRun): SpireRun {
   }
 
   // Start of player's next turn
+  const nextTurn = c.turn + 1;
   if (playerStatuses.vulnerable > 0) playerStatuses.vulnerable -= 1;
   if (playerStatuses.weak > 0) playerStatuses.weak -= 1;
   if (playerStatuses.accretion > 0) {
     playerStatuses.strength += playerStatuses.accretion;
     log.push(`Accretion Disk: +${playerStatuses.accretion} Radiance.`);
+  }
+  let extraDraw = 0;
+  if (nextTurn === 3 && run.relicIds.includes('helium_flash')) {
+    playerStatuses.strength += 2;
+    extraDraw += 2;
+    log.push('Helium Flash ignited: +2 Radiance & draw 2 extra cards!');
   }
 
   const nextSelected = enemies.some((e) => e.uid === c.selectedTargetUid && e.hp > 0)
@@ -774,7 +781,7 @@ export function endTurn(run: SpireRun): SpireRun {
 
   const preDraw: CombatState = {
     ...c,
-    turn: c.turn + 1,
+    turn: nextTurn,
     energy: c.maxEnergy,
     block: 0,
     statuses: playerStatuses,
@@ -786,7 +793,7 @@ export function endTurn(run: SpireRun): SpireRun {
     lastPlayerHit: totalPlayerDamage,
     log: log.slice(-8),
   };
-  const drawn = drawCards(preDraw, BASE_HAND_DRAW, rng);
+  const drawn = drawCards(preDraw, BASE_HAND_DRAW + extraDraw, rng);
 
   return {
     ...run,
