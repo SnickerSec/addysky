@@ -9,7 +9,8 @@ export type SimulatorType =
   | 'stellar_life'
   | 'doppler_redshift'
   | 'seasons_tilt'
-  | 'moon_eclipses';
+  | 'moon_eclipses'
+  | 'habitable_tides';
 
 /**
  * Consequence-feedback keys:
@@ -49,7 +50,7 @@ export interface ModeContent {
   };
 }
 
-export type CaseNumber = 1 | 2 | 3 | 4 | 5 | 6;
+export type CaseNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 export interface InvestigationNode {
   id: string;
@@ -107,6 +108,11 @@ export const CASE_META: Record<CaseNumber, { title: string; constellation: strin
     title: 'Earth, Sun & Moon',
     constellation: 'Ursa Major',
     blurb: 'How axial tilt, lunar phases, and orbital alignment shape our sky.',
+  },
+  7: {
+    title: 'Gravity, Tides & Habitable Zones',
+    constellation: 'Cassiopeia',
+    blurb: 'Where liquid water survives, how reflectivity cools worlds, and why moons stretch oceans into rings.',
   },
 };
 
@@ -950,6 +956,176 @@ export const CURRICULUM: InvestigationNode[] = [
       },
     },
   },
+  {
+    id: '7.1',
+    caseNumber: 7,
+    caseTitle: CASE_META[7].title,
+    constellationName: 'Cassiopeia',
+    featuredStar: 'Schedar (α Cas)',
+    viewingSeason: 'Autumn & winter high in north',
+    viewingGear: 'Naked eye',
+    skyTip:
+      'Spot Cassiopeia’s unmistakable W-shape across the North Star from the Big Dipper. Its brightest star, orange giant Schedar (~670 L☉), pushes its habitable zone out past 25 AU — farther than Uranus orbits our Sun!',
+    title: 'The Goldilocks Zone',
+    coordinates: { x: 34, y: 97 },
+    prerequisites: ['6.3'],
+    xpReward: 50,
+    simulator: 'habitable_tides',
+    simulatorDefaults: { starLuminosity: 0.04, planetDistance: 1.0, albedo: 0.3, moonDistance: 6.0 },
+    lockedParams: ['starLuminosity', 'albedo', 'moonDistance'],
+    deepSetup: { defaults: { starLuminosity: 4.0, planetDistance: 1.0, albedo: 0.3, moonDistance: 6.0 }, locked: ['starLuminosity', 'albedo', 'moonDistance'] },
+    content: {
+      intuition: {
+        briefing:
+          'This world orbits a dim red dwarf shining at just 4% of the Sun’s brightness (0.04 L☉). At 1 AU it is a frozen snowball! Drag Planet Orbit Distance inward until the world sits squarely inside the emerald Habitable Zone.',
+        missionGoal: 'Move the planet into the red dwarf’s Earth-equivalent Habitable Zone (~0.20 AU), then lock in your orbit.',
+        formulaReveal:
+          'Because starlight spreads out as 1 / a², a dimmer star warms a much smaller ring:\n\nr_HZ = √(L / L☉) AU\n\nFor L = 0.04 L☉ → r_HZ = √0.04 = 0.20 AU!',
+        question: {
+          prompt: 'Lock in the Planet Orbit Distance where this 0.04 L☉ red dwarf delivers Earth-like warmth:',
+          numericTarget: { unit: 'AU', expectedValue: 0.2, tolerancePercent: 18, simParam: 'planetDistance' },
+          consequenceFeedback: {
+            too_low: 'Too close — the planet is inside the inner edge and boiling into runaway steam!',
+            too_high: 'Still too far out — pull Planet Orbit Distance closer into the glowing green Habitable Zone band (~0.20 AU).',
+            correct: 'Splashdown! Around a faint red dwarf, the Goldilocks Zone hugs close at ~0.20 AU — just like TRAPPIST-1 and Proxima Centauri b.',
+          },
+        },
+      },
+      deep_dive: {
+        briefing:
+          'A bright F-type star radiates 4 times the Sun’s luminosity (4.0 L☉). To receive the exact same stellar flux as Earth (S = L / a² = 1 S⊕), how far out must a rocky planet orbit?',
+        missionGoal: 'Use inverse-square flux scaling (S = L / a²) to place the planet at the Earth-equivalent orbit around a 4 L☉ star.',
+        formulaReveal:
+          'Stellar flux S / S⊕ = (L / L☉) / a²\nSet S / S⊕ = 1:\n\na = √(L / L☉) = √4 = 2.0 AU',
+        question: {
+          prompt: 'At what orbital distance (in AU) around a 4.0 L☉ star does a planet receive 1.0 S⊕ of sunlight?',
+          numericTarget: { unit: 'AU', expectedValue: 2.0, tolerancePercent: 4 },
+          consequenceFeedback: {
+            too_low: 'At 1 AU around a 4 L☉ star, flux is 4× Earth’s! Take the square root of 4 to drop flux back to 1 S⊕.',
+            too_high: 'Flux falls off with distance squared (1/a²), so 4× luminosity only requires √4 = 2× the distance.',
+            correct: '2.0 AU! Because light dilutes over a sphere of area 4πa², quadrupling star luminosity doubles the Habitable Zone radius.',
+          },
+        },
+      },
+    },
+  },
+  {
+    id: '7.2',
+    caseNumber: 7,
+    caseTitle: CASE_META[7].title,
+    constellationName: 'Cassiopeia',
+    featuredStar: 'Caph (β Cas)',
+    viewingSeason: 'Autumn & winter evenings',
+    viewingGear: 'Naked eye',
+    skyTip:
+      'Caph sits at the western tip of Cassiopeia’s W and spins so rapidly it bulges 24% wider at its equator. Just as spin and surface brightness reshape stars, a planet’s surface reflectivity (Bond albedo) decides whether sunlight warms or bounces away.',
+    title: 'Albedo & Frozen Worlds',
+    coordinates: { x: 66, y: 98.5 },
+    prerequisites: ['7.1'],
+    xpReward: 50,
+    simulator: 'habitable_tides',
+    simulatorDefaults: { starLuminosity: 1.0, planetDistance: 1.0, albedo: 0.3, moonDistance: 6.0 },
+    lockedParams: ['starLuminosity', 'planetDistance', 'moonDistance'],
+    content: {
+      intuition: {
+        briefing:
+          'Even at 1 AU around our Sun, a planet’s temperature depends on how much sunlight its clouds and ice reflect back to space — its Bond albedo (A). Slide Surface Reflectivity up from 30% toward 75% and watch what happens to the ocean!',
+        missionGoal: 'Test raising Surface Reflectivity (Albedo) in the simulator, then explain ice-albedo cooling.',
+        formulaReveal:
+          'Absorbed sunlight ∝ (1 − A)\n\nHigher albedo (bright ice & clouds) reflects more starlight, lowering equilibrium temperature T_eq — which grows even more ice (ice-albedo feedback)!',
+        question: {
+          prompt: 'If an Earth-like planet at 1 AU becomes covered in bright white ice (raising its albedo from 0.30 to 0.70), what happens to its temperature?',
+          options: [
+            'It cools dramatically because bright ice reflects most incoming sunlight back into space.',
+            'It warms up because white ice traps more sunlight.',
+            'Its temperature stays identical because distance from the Sun did not change.',
+            'Its star becomes dimmer to match the ice.',
+          ],
+          correctOption: 0,
+          consequenceFeedback: {
+            'It cools dramatically because bright ice reflects most incoming sunlight back into space.':
+              'Spot on! Absorbed energy scales with (1 − A), so jumping from A = 0.30 to 0.70 cuts absorbed sunlight more than in half — locking in a Snowball Earth!',
+            'It warms up because white ice traps more sunlight.':
+              'Watch the Climate badge as you slide Albedo up to 70% — bright surfaces reflect light rather than absorbing it!',
+            'Its temperature stays identical because distance from the Sun did not change.':
+              'Distance sets incoming sunlight, but albedo sets what fraction is actually absorbed. Watch T_eq drop from 255 K down below 210 K!',
+            'Its star becomes dimmer to match the ice.':
+              'The star shines steadily — it’s the planet’s own reflectivity that changes how much light it keeps.',
+            correct:
+              'Spot on! Absorbed energy scales with (1 − A), so jumping from A = 0.30 to 0.70 cuts absorbed sunlight more than in half — locking in a Snowball Earth!',
+          },
+        },
+      },
+      deep_dive: {
+        briefing:
+          'A planet’s radiative equilibrium temperature balances absorbed starlight against thermal emission: T_eq = 278.5 K × (1 − A)^(1/4) / √a. Notice the gentle 1/4 power — cutting absorbed light to 1/16 cuts T_eq in half.',
+        missionGoal: 'Calculate the equilibrium temperature (in Kelvin) of a dark basalt world (A = 0.10) orbiting a 1 L☉ star at 1.0 AU.',
+        formulaReveal:
+          'T_eq = 278.5 × (1 − A)^(1/4) / √a\n\nFor A = 0.10, a = 1.0 AU:\nT_eq = 278.5 × (0.90)^0.25 ≈ 271.3 K',
+        question: {
+          prompt: 'Using T_eq = 278.5 × (1 − A)^(1/4) / √a, what is T_eq (in K) for a planet with A = 0.10 at 1.0 AU from a 1 L☉ star?',
+          numericTarget: { unit: 'K', expectedValue: 271.3, tolerancePercent: 2 },
+          consequenceFeedback: {
+            too_low: 'Check the exponent: take (1 − 0.10) = 0.90 to the 0.25 power (≈ 0.974), then multiply by 278.5 K.',
+            too_high: 'At A = 0.00 the maximum is 278.5 K; with 10% reflected (A = 0.10), T_eq is slightly lower (~271 K).',
+            correct: '271.3 K! Only ~17 K warmer than Earth’s 255 K despite absorbing ~29% more sunlight — thanks to the T⁴ Stefan–Boltzmann radiation law.',
+          },
+        },
+      },
+    },
+  },
+  {
+    id: '7.3',
+    caseNumber: 7,
+    caseTitle: CASE_META[7].title,
+    constellationName: 'Cassiopeia',
+    featuredStar: 'Gamma Cassiopeiae',
+    viewingSeason: 'Circumpolar (all year)',
+    viewingGear: 'Naked eye',
+    skyTip:
+      'Gamma Cas sits at the center peak of Cassiopeia’s W — a fierce, rapidly spinning Be star that flings off glowing equatorial gas disks. Closer to home, differential tidal gravity can also build rings when a moon ventures inside a planet’s Roche limit!',
+    title: 'Tidal Bulges & the Roche Limit',
+    coordinates: { x: 42, y: 100 },
+    prerequisites: ['7.2'],
+    xpReward: 55,
+    simulator: 'habitable_tides',
+    simulatorDefaults: { starLuminosity: 1.0, planetDistance: 1.0, albedo: 0.3, moonDistance: 8.0 },
+    lockedParams: ['starLuminosity', 'planetDistance', 'albedo'],
+    content: {
+      intuition: {
+        briefing:
+          'Tides happen because gravity pulls harder on a world’s near side than its far side — stretching oceans into twin bulges! Slowly drag Moon Distance inward from 8.0 R⊕ toward 2.0 R⊕ and watch what happens when the moon crosses the dashed red Roche Limit.',
+        missionGoal: 'Pull Moon Distance inside the Roche Limit (< 2.88 R⊕) to create a planetary ring system, then lock it in.',
+        formulaReveal:
+          'Tidal stretching follows an inverse-cube law: F_tidal ∝ 1 / d³\n\nInside the fluid Roche limit (d_R ≈ 2.44 × R_p × (ρ_p / ρ_m)^(1/3) ≈ 2.88 R⊕), tidal pull overcomes the moon’s own gravity and tears it into rings!',
+        question: {
+          prompt: 'Lock in a Moon Distance inside the Roche Limit where differential gravity shreds the moon into planetary rings:',
+          numericTarget: { unit: 'R⊕', expectedValue: 2.3, tolerancePercent: 25, simParam: 'moonDistance' },
+          consequenceFeedback: {
+            too_low: 'Keep the moon inside the ring zone (between 1.8 and 2.85 R⊕)!',
+            too_high: 'Still intact! Drag Moon Distance below the dashed red 2.88 R⊕ Roche Limit ring to watch it break apart.',
+            correct: 'Ring system formed! Inside 2.88 R⊕, the planet’s near-side vs. far-side gravity tug overpowers the moon’s self-gravity — just like the icy moons that sculpted Saturn’s rings.',
+          },
+        },
+      },
+      deep_dive: {
+        briefing:
+          'Unlike ordinary gravity (which falls as 1/d²), tidal stretching depends on the gradient of gravity — giving an inverse-cube law: F_tidal ∝ 1/d³. Even small shifts in lunar orbit cause huge tidal swings.',
+        missionGoal: 'Calculate how many times stronger tides become if a moon’s orbital distance shrinks from 9 R⊕ to 3 R⊕.',
+        formulaReveal:
+          'Tidal force ratio = (d₁ / d₂)³\n\nCutting distance to 1/3 (9 R⊕ → 3 R⊕):\n(9 / 3)³ = 3³ = 27× stronger tides!',
+        question: {
+          prompt: 'If a moon moves 3 times closer to its planet (from 9 R⊕ to 3 R⊕), how many times stronger do the planet’s tides become?',
+          numericTarget: { unit: '×', expectedValue: 27, tolerancePercent: 3 },
+          consequenceFeedback: {
+            too_low: 'Remember tides follow an inverse-CUBE law (1/d³), not inverse-square (1/d²)! Compute 3³.',
+            too_high: 'Raise the distance ratio (9 ÷ 3 = 3) to the 3rd power: 3 × 3 × 3.',
+            correct: '27× stronger! That steep 1/d³ law is why our Moon raises bigger ocean tides on Earth than the vastly more massive — but 390× farther — Sun.',
+          },
+        },
+      },
+    },
+  },
 ];
 
 export function getNode(id: string): InvestigationNode | undefined {
@@ -1379,6 +1555,57 @@ export const REVIEW_BANK: ReviewQuestion[] = [
     correct: 0,
     explanation: 'Earth is nearly 4× wider than the Moon, casting a huge shadow that engulfs the whole Moon for over an hour.',
   },
+  {
+    id: 'r-7.1-a',
+    nodeId: '7.1',
+    sky: true,
+    prompt: 'Around a dim red dwarf star (0.04 L☉), where does the liquid-water Habitable Zone sit compared with our Sun?',
+    options: ['Much closer (~0.2 AU), because r_HZ scales with √L', 'Much farther out (~5 AU)', 'At 1 AU around every star regardless of brightness', 'Red dwarfs cannot have habitable zones'],
+    correct: 0,
+    explanation: 'Stellar flux falls as L/a², so Earth-like warmth occurs at a = √L = √0.04 = 0.20 AU.',
+  },
+  {
+    id: 'r-7.1-b',
+    nodeId: '7.1',
+    prompt: 'A star is 9× as luminous as the Sun. At roughly what orbital distance would an Earth-like planet receive the same sunlight as Earth?',
+    options: ['3 AU', '9 AU', '1 AU', '81 AU'],
+    correct: 0,
+    explanation: 'Using r_HZ = √(L/L☉) = √9 = 3 AU — three times farther out keeps flux at 9 / 3² = 1 S⊕.',
+  },
+  {
+    id: 'r-7.2-a',
+    nodeId: '7.2',
+    sky: true,
+    prompt: 'Why does fresh white snow and ice covering a planet accelerate global cooling (ice-albedo feedback)?',
+    options: ['High albedo reflects more sunlight back to space, lowering absorbed energy', 'Ice pulls the planet farther from its star', 'Ice absorbs more infrared light than dark oceans', 'White surfaces speed up planetary rotation'],
+    correct: 0,
+    explanation: 'Absorbed starlight scales with (1 − A), so brighter, icier surfaces reflect away energy and cool the world further.',
+  },
+  {
+    id: 'r-7.2-b',
+    nodeId: '7.2',
+    prompt: 'Earth’s airless equilibrium temperature is ~255 K (−18°C), yet its real average surface is ~288 K (+15°C). What supplies the extra +33 K?',
+    options: ['Earth’s natural greenhouse atmosphere trapping outgoing infrared radiation', 'Heat radiating from the Moon', 'Tidal friction from Jupiter', 'Earth’s magnetic field'],
+    correct: 0,
+    explanation: 'Water vapor and CO₂ let visible sunlight in while slowing outgoing thermal infrared light, warming Earth’s surface by ~33 K.',
+  },
+  {
+    id: 'r-7.3-a',
+    nodeId: '7.3',
+    sky: true,
+    prompt: 'Tonight’s Sky: Why does the tiny Moon raise stronger ocean tides on Earth than the vastly more massive Sun?',
+    options: ['Tidal force falls off as 1/d³, and the Moon is ~390× closer than the Sun', 'The Moon has more mass than the Sun', 'Sunlight cancels solar gravity on oceans', 'Only moons can cause tides'],
+    correct: 0,
+    explanation: 'Because tides obey an inverse-cube law (M/d³), the Moon’s proximity overwhelms the Sun’s mass by more than 2 to 1.',
+  },
+  {
+    id: 'r-7.3-b',
+    nodeId: '7.3',
+    prompt: 'What happens to a rocky moon that spirals inside its planet’s Roche Limit (~2.88 R⊕)?',
+    options: ['Differential tidal gravity tears it apart into a planetary ring system', 'It freezes into a comet', 'It bounces back to twice its distance', 'Its orbital speed drops to zero'],
+    correct: 0,
+    explanation: 'Inside the Roche limit, the planet’s tidal pull across the moon exceeds the moon’s own self-gravity, shredding it into rings.',
+  },
 ];
 
 export interface ChartStar {
@@ -1391,7 +1618,7 @@ export interface ChartStar {
 }
 
 export const STAR_CHART: Record<
-  'Lyra' | 'Orion' | 'Cygnus' | 'Taurus' | 'Virgo' | 'Ursa Major',
+  'Lyra' | 'Orion' | 'Cygnus' | 'Taurus' | 'Virgo' | 'Ursa Major' | 'Cassiopeia',
   { season: string; summary: string; stars: ChartStar[]; lines: Array<[number, number]> }
 > = {
   Lyra: {
@@ -1523,6 +1750,23 @@ export const STAR_CHART: Record<
       [3, 4],
       [4, 5],
       [5, 6],
+    ],
+  },
+  Cassiopeia: {
+    season: 'Visible year-round (peaks October – January)',
+    summary: 'The unmistakable northern W-shaped queen opposite the Big Dipper across Polaris, rich with Milky Way star clusters and giant stars.',
+    stars: [
+      { name: 'Caph', x: 14, y: 36, mag: 2.3, spectral: 'F2III · ~7,080 K', note: 'Fast-spinning yellow-white giant bulging 24% wider at its equator.' },
+      { name: 'Schedar', x: 32, y: 68, mag: 2.2, spectral: 'K0IIIa · ~4,530 K', note: 'Brightest star in Cassiopeia (~670 L☉), with a huge ~26 AU habitable zone.' },
+      { name: 'Gamma Cas', x: 52, y: 42, mag: 2.5, spectral: 'B0.5IVe · ~25,000 K', note: 'Violent fast rotator shedding an equatorial ring of glowing gas.' },
+      { name: 'Ruchbah', x: 70, y: 66, mag: 2.7, spectral: 'A5IV · ~8,400 K', note: 'Eclipsing binary whose pair dims slightly every 2.08 years.' },
+      { name: 'Segin', x: 88, y: 28, mag: 3.4, spectral: 'B3III · ~15,200 K', note: 'Blue-white giant marking the eastern tip of the W near the Double Cluster.' },
+    ],
+    lines: [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 4],
     ],
   },
 };

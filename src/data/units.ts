@@ -34,7 +34,7 @@ export const UNITS: Unit[] = [
       { title: 'Constellations and the celestial sphere', blurb: 'How the sky is mapped and why it seems to turn.', keywords: 'stars zodiac ecliptic pole polaris', reading: '2-1-the-sky-above' },
       { title: 'Seasons', blurb: 'Why Earth’s tilt, not its distance, makes summer.', keywords: 'tilt solstice equinox axis sunlight', reading: '4-2-the-seasons', nodeId: '6.1' },
       { title: 'Moon phases', blurb: 'Why the Moon’s shape changes over a month.', keywords: 'lunar crescent gibbous full new quarter', reading: '4-5-phases-and-motions-of-the-moon', nodeId: '6.2' },
-      { title: 'Tides', blurb: 'How the Moon’s gravity moves the oceans.', keywords: 'lunar ocean spring neap', reading: '4-6-ocean-tides-and-the-moon' },
+      { title: 'Tides', blurb: 'How the Moon’s gravity moves the oceans.', keywords: 'lunar ocean spring neap roche limit', reading: '4-6-ocean-tides-and-the-moon', nodeId: '7.3' },
       { title: 'Eclipses', blurb: 'When the Sun, Earth and Moon line up.', keywords: 'solar lunar umbra penumbra shadow corona', reading: '4-7-eclipses-of-the-sun-and-moon', nodeId: '6.3' },
     ],
   },
@@ -68,7 +68,7 @@ export const UNITS: Unit[] = [
     topics: [
       { title: 'Tour of the solar system', blurb: 'What’s out there and how it’s arranged.', keywords: 'planets overview mercury venus earth mars jupiter saturn uranus neptune', reading: '7-1-overview-of-our-planetary-system' },
       { title: 'How the solar system formed', blurb: 'From a spinning cloud to planets.', keywords: 'nebula formation origin accretion disk', reading: '14-3-formation-of-the-solar-system' },
-      { title: 'Rocky planets', blurb: 'Why Venus, Earth and Mars turned out so different.', keywords: 'terrestrial venus mars greenhouse earth mercury', reading: '10-6-divergent-planetary-evolution' },
+      { title: 'Rocky planets', blurb: 'Why Venus, Earth and Mars turned out so different.', keywords: 'terrestrial venus mars greenhouse earth mercury albedo', reading: '10-6-divergent-planetary-evolution', nodeId: '7.2' },
       { title: 'Giant planets', blurb: 'Jupiter, Saturn, Uranus and Neptune.', keywords: 'jovian gas giant ice giant jupiter saturn uranus neptune', reading: '11-2-the-giant-planets' },
       { title: 'Moons and rings', blurb: 'From Io’s volcanoes to Saturn’s rings.', keywords: 'galilean io europa ganymede callisto titan saturn', reading: '12-1-ring-and-moon-systems-introduced' },
       { title: 'Asteroids', blurb: 'Rocky leftovers between Mars and Jupiter.', keywords: 'belt ceres impact meteor', reading: '13-1-asteroids' },
@@ -82,7 +82,7 @@ export const UNITS: Unit[] = [
     topics: [
       { title: 'The transit method', blurb: 'Spot a planet by the light it blocks.', keywords: 'dip light curve kepler tess depth brightness', reading: '21-4-planets-beyond-the-solar-system-search-and-discovery', nodeId: '3.1' },
       { title: 'Measuring an unseen planet', blurb: 'Work out a hidden planet’s size and orbit.', keywords: 'radius period kepler third law light curve', reading: '21-5-exoplanets-everywhere-what-we-are-learning', nodeId: '3.2' },
-      { title: 'The search for life', blurb: 'Where scientists are looking beyond Earth.', keywords: 'habitable zone astrobiology biosignature goldilocks', reading: '30-3-searching-for-life-beyond-earth' },
+      { title: 'The search for life', blurb: 'Where scientists are looking beyond Earth.', keywords: 'habitable zone astrobiology biosignature goldilocks', reading: '30-3-searching-for-life-beyond-earth', nodeId: '7.1' },
     ],
   },
   {

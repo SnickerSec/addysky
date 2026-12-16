@@ -15,9 +15,11 @@ import { LifeStageView } from './LifeStage';
 import { DopplerStage } from './DopplerStage';
 import { SeasonsStage } from './SeasonsStage';
 import { MoonPhaseStage } from './MoonPhaseStage';
+import { HabitableTidesStage } from './HabitableTidesStage';
 import { describeLife, describeStar } from '@/lib/physics/stars';
 import { describeDoppler } from '@/lib/physics/doppler';
 import { describeMoonEclipse, describeSeasons } from '@/lib/physics/skyGeometry';
+import { describeHabitableTides } from '@/lib/physics/habitableTides';
 import { play } from '@/lib/audio';
 import { SLIDERS, type SimParams, type SliderDef } from './sliders';
 
@@ -67,11 +69,21 @@ export function SimStage({ type, params }: { type: SimulatorType; params: SimPar
     () => ({ moonAngle: params.moonAngle ?? 90, nodeTilt: params.nodeTilt ?? 3.5 }),
     [params.moonAngle, params.nodeTilt],
   );
+  const habitableTides = useMemo(
+    () => ({
+      starLuminosity: params.starLuminosity ?? 1,
+      planetDistance: params.planetDistance ?? 1,
+      albedo: params.albedo ?? 0.3,
+      moonDistance: params.moonDistance ?? 6,
+    }),
+    [params.starLuminosity, params.planetDistance, params.albedo, params.moonDistance],
+  );
   if (type === 'hr_diagram') return <HrStage params={hr} />;
   if (type === 'stellar_life') return <LifeStageView params={life} />;
   if (type === 'doppler_redshift') return <DopplerStage params={doppler} />;
   if (type === 'seasons_tilt') return <SeasonsStage params={seasons} />;
   if (type === 'moon_eclipses') return <MoonPhaseStage params={moonEclipses} />;
+  if (type === 'habitable_tides') return <HabitableTidesStage params={habitableTides} />;
   if (type === 'orbital_sandbox') return <OrbitalStage params={orbital} />;
   if (type === 'stellar_spectra') return <SpectraStage params={spectra} />;
   // Remount when a target dip appears or goes away, so the light curve starts on the right scale.
@@ -89,6 +101,14 @@ export function describeOutcome(type: SimulatorType, p: SimParams): string {
   }
   if (type === 'moon_eclipses') {
     return describeMoonEclipse({ moonAngle: p.moonAngle ?? 90, nodeTilt: p.nodeTilt ?? 3.5 });
+  }
+  if (type === 'habitable_tides') {
+    return describeHabitableTides({
+      starLuminosity: p.starLuminosity ?? 1,
+      planetDistance: p.planetDistance ?? 1,
+      albedo: p.albedo ?? 0.3,
+      moonDistance: p.moonDistance ?? 6,
+    });
   }
   return describeTransit({
     planetRadius: p.planetRadius,
