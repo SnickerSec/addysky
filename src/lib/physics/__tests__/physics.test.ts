@@ -44,6 +44,18 @@ import {
   solarDeclinationDeg,
   sunMoonDiameterRatio,
 } from '../skyGeometry';
+import {
+  climateZone,
+  equilibriumTempK,
+  hzCenterAu,
+  hzInnerAu,
+  hzOuterAu,
+  isInsideRocheLimit,
+  relativeTidalForce,
+  rocheLimitRadii,
+  stellarFluxEarth,
+  surfaceTempK,
+} from '../habitableTides';
 
 describe('orbital mechanics physics', () => {
   it('computes Earth circular and escape velocities at 1 AU around 1 M☉', () => {
@@ -203,5 +215,37 @@ describe('seasons, lunar phases, and eclipse geometry', () => {
     expect(eclipseStatus(180, 3.5)).toBe('None');
     expect(extraSynodicDegrees()).toBeCloseTo(29.1, 1);
     expect(sunMoonDiameterRatio()).toBeCloseTo(400.8, 0);
+  });
+});
+
+describe('habitable zones, albedo energy balance, tides, and Roche limit', () => {
+  it('scales habitable zone distance with √L and computes Earth equilibrium temperature', () => {
+    expect(hzCenterAu(1)).toBeCloseTo(1, 5);
+    expect(hzCenterAu(4)).toBeCloseTo(2, 5);
+    expect(hzCenterAu(0.04)).toBeCloseTo(0.2, 5);
+    expect(hzInnerAu(1)).toBeCloseTo(0.95, 4);
+    expect(hzOuterAu(1)).toBeCloseTo(1.67, 4);
+    expect(stellarFluxEarth(4, 2)).toBeCloseTo(1, 5);
+
+    // Earth (1 L☉, 1 AU, albedo 0.30) has T_eq ≈ 255 K and +33 K greenhouse -> ~288 K
+    expect(equilibriumTempK(1, 1, 0.3)).toBeCloseTo(254.7, 0);
+    expect(surfaceTempK(1, 1, 0.3)).toBeCloseTo(287.7, 0);
+    expect(climateZone(1, 1, 0.3)).toBe('habitable');
+
+    // Raising Bond albedo to 0.70 freezes an Earth-orbit world
+    expect(equilibriumTempK(1, 1, 0.7)).toBeLessThan(210);
+    expect(climateZone(1, 1, 0.7)).toBe('frozen');
+    // Moving too close scorches the world
+    expect(climateZone(1, 0.45, 0.3)).toBe('scorched');
+  });
+
+  it('models inverse-cube tidal force scaling and fluid Roche limit disruption', () => {
+    expect(relativeTidalForce(3, 6)).toBeCloseTo(8, 5); // halving distance = 8× tides
+    expect(relativeTidalForce(12, 6)).toBeCloseTo(0.125, 5); // doubling distance = 1/8 tides
+
+    const roche = rocheLimitRadii();
+    expect(roche).toBeCloseTo(2.884, 2);
+    expect(isInsideRocheLimit(2.5)).toBe(true);
+    expect(isInsideRocheLimit(4.0)).toBe(false);
   });
 });

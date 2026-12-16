@@ -77,7 +77,7 @@ describe('Observatory stats, mastery, and badges', () => {
 
     const fresh = computeObservatorySummary(createInitialState(), { runsPlayed: 0, wins: 0, bestFloor: 0 });
     expect(fresh.totalNodes).toBe(CURRICULUM.length);
-    expect(fresh.cases).toHaveLength(6);
+    expect(fresh.cases).toHaveLength(7);
     expect(fresh.earnedBadgeCount).toBe(0);
 
     // Solve and master Case 1 (1.1 & 1.2) across 2 math modes, plus a 4-day streak and 1 Starspire boss kill

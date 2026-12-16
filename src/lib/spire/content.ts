@@ -446,6 +446,20 @@ export const CARDS: Record<string, CardDef> = {
     base: { gainDexterity: 2, gainOrbitShield: 3 },
     upgraded: { gainDexterity: 3, gainOrbitShield: 4 },
   },
+  goldilocks_surge: {
+    id: 'goldilocks_surge',
+    name: 'Goldilocks Surge',
+    type: 'skill',
+    rarity: 'rare',
+    target: 'self',
+    cost: 1,
+    exhaust: true,
+    unlockedByCase: 7,
+    icon: 'orbit',
+    flavor: 'A world in perfect balance radiates steady warmth, shielding the hull while fueling the next wave.',
+    base: { block: 10, energy: 1, draw: 1, heal: 4 },
+    upgraded: { block: 14, energy: 1, draw: 2, heal: 6 },
+  },
 };
 
 export const STARTER_DECK_IDS: string[] = [
@@ -634,6 +648,31 @@ export const EXPEDITION_LOADOUTS: Record<LoadoutId, LoadoutDef> = {
     unlockedCardId: 'syzygy_alignment',
     accent: 'gold',
   },
+  tidal: {
+    id: 'tidal',
+    name: 'Tidal Voyager',
+    title: 'Case 7 · Gravity, Tides & Habitable Zones',
+    caseNumber: 7,
+    requiredNodes: ['7.1', '7.2', '7.3'],
+    summary: 'Chain rapid attacks with Nebula Capacitor energy surges and crush foes under Roche Limit tidal shear.',
+    maxHp: 76,
+    starterRelicId: 'nebula_capacitor',
+    deckIds: [
+      'solar_flare',
+      'solar_flare',
+      'solar_flare',
+      'magnetosphere',
+      'magnetosphere',
+      'magnetosphere',
+      'magnetosphere',
+      'roche_limit',
+      'gravity_well',
+      'meteor_shower',
+    ],
+    signatureCardId: 'roche_limit',
+    unlockedCardId: 'goldilocks_surge',
+    accent: 'mint',
+  },
 };
 
 export const LOADOUT_LIST: LoadoutDef[] = [
@@ -644,6 +683,7 @@ export const LOADOUT_LIST: LoadoutDef[] = [
   EXPEDITION_LOADOUTS.supergiant,
   EXPEDITION_LOADOUTS.redshift,
   EXPEDITION_LOADOUTS.eclipse,
+  EXPEDITION_LOADOUTS.tidal,
 ];
 
 export const MAX_ASCENSION = 5;

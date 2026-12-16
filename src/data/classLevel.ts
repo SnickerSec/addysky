@@ -620,4 +620,160 @@ export const CLASS_CONTENT: Record<string, ClassContent> = {
       },
     ],
   },
+  '7.1': {
+    briefing:
+      'A star’s liquid-water Habitable Zone shifts outward for brighter stars and inward for dimmer ones. Because light spreads over a sphere of area 4πa², the Earth-equivalent orbit sits where S = L / a² = 1 S⊕ — so a_HZ = √(L / L☉).',
+    missionGoal: 'Use the inverse-square luminosity scaling law to find the Earth-equivalent habitable orbit around a 2.25 L☉ star.',
+    formulaReveal:
+      'Stellar flux: S / S⊕ = (L / L☉) / a²\nEarth-like orbit (S = 1 S⊕):\n\na_HZ = √(L / L☉) AU\nFor L = 2.25 L☉ → a_HZ = √2.25 = 1.50 AU',
+    setup: { defaults: { starLuminosity: 2.25, planetDistance: 1.5, albedo: 0.3, moonDistance: 6.0 }, locked: ['albedo', 'moonDistance'] },
+    question: {
+      prompt: 'At what orbital distance (in AU) around a 2.25 L☉ star does a planet receive the same stellar flux as Earth?',
+      numericTarget: { unit: 'AU', expectedValue: 1.5, tolerancePercent: 3 },
+      consequenceFeedback: {
+        too_low: 'Take the square root of 2.25: what number times itself equals 2.25?',
+        too_high: 'Remember distance scales with √L, not L directly — √2.25 is less than 2.25.',
+        correct: '1.50 AU! Check it: 2.25 / (1.5)² = 2.25 / 2.25 = 1.00 S⊕.',
+      },
+    },
+    example: {
+      problem: 'A bright star has luminosity 4 L☉. Where is its Earth-equivalent orbit?',
+      steps: ['Use a_HZ = √(L / L☉).', 'Compute √4 = 2.0 AU.'],
+      answer: '2.0 AU from the star.',
+    },
+    hints: [
+      'Earth-equivalent insolation happens when L / a² = 1.',
+      'Solve for a: a = √L.',
+      'Calculate √2.25 (hint: 15² = 225).',
+    ],
+    practice: [
+      {
+        prompt: 'A red dwarf has luminosity 0.01 L☉. What is its Earth-equivalent orbit distance in AU?',
+        numeric: { value: 0.1, unit: 'AU', tolerancePercent: 3 },
+        solution: 'a_HZ = √0.01 = 0.10 AU.',
+      },
+      {
+        prompt: 'A planet orbits a 1 L☉ star at 0.5 AU. How many times Earth’s solar flux (S⊕) does it receive?',
+        numeric: { value: 4, unit: 'S⊕', tolerancePercent: 3 },
+        solution: 'S = L / a² = 1 / (0.5)² = 1 / 0.25 = 4 S⊕.',
+      },
+      {
+        prompt: 'Why are habitable-zone planets around dim red dwarfs often tidally locked (one side always facing the star)?',
+        choices: {
+          options: [
+            'Their habitable zone lies very close to the star, where strong tidal gravity slows the planet’s spin',
+            'Red dwarfs have no gravity beyond 1 AU',
+            'Red light stops planets from rotating',
+            'Red dwarfs only form moonless gas giants',
+          ],
+          correct: 0,
+        },
+        solution: 'Because r_HZ ∝ √L shrinks to ~0.05–0.2 AU around red dwarfs, stellar tidal forces (∝ 1/d³) rapidly synchronize the planet’s rotation.',
+      },
+    ],
+  },
+  '7.2': {
+    briefing:
+      'Without greenhouse gases, a planet settles at its radiative equilibrium temperature: T_eq = 278.5 K × (L × (1 − A))^(1/4) / √a. Earth (L = 1, a = 1 AU, Bond albedo A = 0.30) sits near 255 K, and its natural atmosphere adds +33 K of greenhouse warming.',
+    missionGoal: 'Calculate Earth’s airless equilibrium temperature (in Kelvin) for L = 1 L☉, a = 1 AU, and Bond albedo A = 0.30.',
+    formulaReveal:
+      'T_eq = 278.5 × (1 − A)^(1/4) / √a\n\nFor Earth (A = 0.30, a = 1 AU):\nT_eq = 278.5 × (0.70)^0.25 ≈ 254.7 K (−18°C)',
+    setup: { defaults: { starLuminosity: 1.0, planetDistance: 1.0, albedo: 0.3, moonDistance: 6.0 }, locked: ['starLuminosity', 'planetDistance', 'moonDistance'] },
+    question: {
+      prompt: 'Using T_eq = 278.5 × (1 − A)^(1/4), what is Earth’s radiative equilibrium temperature (in K) for Bond albedo A = 0.30?',
+      numericTarget: { unit: 'K', expectedValue: 254.7, tolerancePercent: 2 },
+      consequenceFeedback: {
+        too_low: 'First find 1 − 0.30 = 0.70, then take the fourth root (√(√0.70) ≈ 0.9147), and multiply by 278.5 K.',
+        too_high: '278.5 K is for a completely black planet (A = 0). Reflecting 30% of sunlight cools it to ~255 K.',
+        correct: '254.7 K (~255 K)! Without Earth’s +33 K natural greenhouse effect, our oceans would freeze solid.',
+      },
+    },
+    example: {
+      problem: 'Find T_eq at 1 AU for a high-albedo icy world with A = 0.60.',
+      steps: ['Compute absorbed fraction: 1 − 0.60 = 0.40.', 'Take fourth root: (0.40)^0.25 ≈ 0.7953.', 'Multiply 278.5 × 0.7953 ≈ 221.5 K.'],
+      answer: 'About 221.5 K (−52°C).',
+    },
+    hints: [
+      'Subtract Earth’s albedo from 1: 1 − 0.30 = 0.70.',
+      'A fourth root is two square roots in a row: √(√0.70) ≈ 0.9147.',
+      'Multiply 278.5 × 0.9147.',
+    ],
+    practice: [
+      {
+        prompt: 'What is T_eq (in K) at 1 AU for a jet-black airless asteroid with A = 0.00?',
+        numeric: { value: 278.5, unit: 'K', tolerancePercent: 2 },
+        solution: 'T_eq = 278.5 × (1 − 0)^0.25 / √1 = 278.5 K.',
+      },
+      {
+        prompt: 'With Earth’s equilibrium temperature at 255 K and a +33 K natural greenhouse effect, what is Earth’s average surface temperature in Kelvin?',
+        numeric: { value: 288, unit: 'K', tolerancePercent: 2 },
+        solution: '255 K + 33 K = 288 K (about +15°C / 59°F).',
+      },
+      {
+        prompt: 'Venus has a higher Bond albedo (~0.76) than Earth (~0.30), so its equilibrium temperature is actually lower (~227 K). Why is Venus’s real surface a scorching 735 K?',
+        choices: {
+          options: [
+            'A crushing CO₂ atmosphere drives a runaway greenhouse effect of over +500 K',
+            'Venus’s clouds absorb 100% of all starlight',
+            'Venus orbits closer to Jupiter than Earth does',
+            'Venus spins faster than any other planet',
+          ],
+          correct: 0,
+        },
+        solution: 'Venus’s 90-bar CO₂ atmosphere traps thermal infrared radiation so strongly that surface temperatures exceed the melting point of lead!',
+      },
+    ],
+  },
+  '7.3': {
+    briefing:
+      'Tidal force comes from the difference in gravity across a body, so it obeys an inverse-cube law (F_tidal ∝ 1 / d³). If a moon gets closer than the fluid Roche limit — d_R ≈ 2.44 × R_p × (ρ_p / ρ_m)^(1/3) — tidal stretching overcomes the moon’s self-gravity and shreds it into rings.',
+    missionGoal: 'Calculate how many times stronger tides become when a moon’s orbital distance is cut in half (from 6 R⊕ to 3 R⊕).',
+    formulaReveal:
+      'Tidal force scaling:\nF_new / F_old = (d_old / d_new)³\n\nHalving distance (6 R⊕ → 3 R⊕):\n(6 / 3)³ = 2³ = 8× stronger tides!',
+    setup: { defaults: { starLuminosity: 1.0, planetDistance: 1.0, albedo: 0.3, moonDistance: 3.0 }, locked: ['starLuminosity', 'planetDistance', 'albedo'] },
+    question: {
+      prompt: 'If a moon moves to half its original distance (from 6 R⊕ to 3 R⊕), how many times stronger do its tides become?',
+      numericTarget: { unit: '×', expectedValue: 8, tolerancePercent: 2 },
+      consequenceFeedback: {
+        too_low: '4× is the inverse-square gravity change — tidal stretching uses the inverse-CUBE law (2³)!',
+        too_high: 'Cube the factor of 2: 2 × 2 × 2 = 8.',
+        correct: '8× stronger tides! Billions of years ago when our Moon orbited much closer to Earth, ocean tides were hundreds of meters tall.',
+      },
+    },
+    example: {
+      problem: 'A moon moves to twice its original distance. By what factor do tides change?',
+      steps: ['Use (d_old / d_new)³ = (1 / 2)³.', '(1 / 2)³ = 1/8 = 0.125×.'],
+      answer: 'Tides drop to one-eighth (1/8) of their original strength.',
+    },
+    hints: [
+      'Tidal force scales as 1 / d³, not 1 / d².',
+      'Find the distance ratio: d_old / d_new = 6 / 3 = 2.',
+      'Cube that ratio: 2³ = 2 × 2 × 2.',
+    ],
+    practice: [
+      {
+        prompt: 'What is the fluid Roche limit (in R⊕) for an Earth-density planet (5.51 g/cm³) and Moon-density satellite (3.34 g/cm³), using d_R = 2.44 × (5.51 / 3.34)^(1/3)?',
+        numeric: { value: 2.88, unit: 'R⊕', tolerancePercent: 3 },
+        solution: '(5.51 / 3.34)^(1/3) ≈ 1.182, and 2.44 × 1.182 ≈ 2.88 R⊕.',
+      },
+      {
+        prompt: 'How many high tides occur on an idealized ocean planet during one full 24-hour rotation under a single moon?',
+        numeric: { value: 2, unit: 'high tides', tolerancePercent: 2 },
+        solution: 'Differential gravity creates two bulges — one facing the Moon and one on the opposite side — producing 2 high tides per day.',
+      },
+      {
+        prompt: 'When do “spring tides” (the highest high tides and lowest low tides of the month) occur?',
+        choices: {
+          options: [
+            'At New Moon and Full Moon, when Sun and Moon tidal pulls align',
+            'Only during the March Equinox',
+            'At First Quarter and Last Quarter',
+            'Only during solar eclipses',
+          ],
+          correct: 0,
+        },
+        solution: 'At New and Full Moon, the Sun, Earth, and Moon line up so solar and lunar tidal bulges reinforce each other.',
+      },
+    ],
+  },
 };

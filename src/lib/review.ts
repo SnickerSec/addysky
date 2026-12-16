@@ -3,6 +3,7 @@ import { SUN_TEMP, spectralClass, wienPeakNm } from './physics/blackbody';
 import { C_KMS, H_ALPHA_NM, HUBBLE_H0, hubbleDistanceMpc, observedWavelengthNm } from './physics/doppler';
 import { circularVelocityKms, escapeVelocityKms } from './physics/orbital';
 import { moonCycleDay, moonIlluminationPct, moonPhaseNameFromAngle, noonSunAltitudeDeg } from './physics/skyGeometry';
+import { hzCenterAu, relativeTidalForce } from './physics/habitableTides';
 import { eventHorizonKm, luminosity } from './physics/stars';
 import { hashString, mulberry32 } from './retentionStore';
 
@@ -243,6 +244,54 @@ export function generateProceduralQuestions(seed: string): ReviewQuestion[] {
       explanation: `(${mAngle}° ÷ 360°) × 29.53 days ≈ ${mDay} days.`,
     });
   }
+
+  // 11. Habitable Zone distance scaling (node 7.1)
+  const hzCases = [
+    { lum: 0.04, wrong: ['0.04 AU', '0.4 AU', '2.5 AU'] },
+    { lum: 0.25, wrong: ['0.25 AU', '1.0 AU', '2.0 AU'] },
+    { lum: 2.25, wrong: ['2.25 AU', '1.0 AU', '4.5 AU'] },
+    { lum: 4, wrong: ['4 AU', '1 AU', '16 AU'] },
+    { lum: 9, wrong: ['9 AU', '4.5 AU', '81 AU'] },
+    { lum: 16, wrong: ['16 AU', '8 AU', '2 AU'] },
+  ];
+  const hzPick = hzCases[Math.floor(rng() * hzCases.length)];
+  const hzAu = Math.round(hzCenterAu(hzPick.lum) * 100) / 100;
+  out.push({
+    id: `proc-hz-${seed}-${hzPick.lum}`,
+    nodeId: '7.1',
+    sky: true,
+    prompt: `A star radiates ${hzPick.lum}× the Sun’s luminosity. Using r_HZ = √(L/L☉), where does its Earth-equivalent Habitable Zone sit?`,
+    options: [`${hzAu} AU`, ...hzPick.wrong],
+    correct: 0,
+    explanation: `Because stellar flux falls as L/a², Earth-like insolation occurs at a = √${hzPick.lum} = ${hzAu} AU.`,
+  });
+
+  // 12. Inverse-cube tidal force scaling (node 7.3)
+  const tideCases = [
+    { factor: 2, closer: true, wrong: ['2× stronger', '4× stronger', '16× stronger'] },
+    { factor: 3, closer: true, wrong: ['3× stronger', '9× stronger', '81× stronger'] },
+    { factor: 4, closer: true, wrong: ['4× stronger', '16× stronger', '12× stronger'] },
+    { factor: 2, closer: false, wrong: ['1/2 as strong', '1/4 as strong', '1/16 as strong'] },
+    { factor: 3, closer: false, wrong: ['1/3 as strong', '1/9 as strong', '1/6 as strong'] },
+  ];
+  const tPick = tideCases[Math.floor(rng() * tideCases.length)];
+  const tRatio = Math.round(relativeTidalForce(1, tPick.factor));
+  out.push({
+    id: `proc-tides-${seed}-${tPick.factor}-${tPick.closer ? 'in' : 'out'}`,
+    nodeId: '7.3',
+    sky: true,
+    prompt: tPick.closer
+      ? `Tidal stretching obeys an inverse-cube law (F ∝ 1/d³). If a moon moves ${tPick.factor}× closer to its planet, how do the tides change?`
+      : `Tidal stretching obeys an inverse-cube law (F ∝ 1/d³). If a moon moves ${tPick.factor}× farther from its planet, how do the tides change?`,
+    options: [
+      tPick.closer ? `${tRatio}× stronger` : `1/${tRatio} as strong`,
+      ...tPick.wrong,
+    ],
+    correct: 0,
+    explanation: tPick.closer
+      ? `Moving ${tPick.factor}× closer multiplies tides by ${tPick.factor}³ = ${tRatio}×.`
+      : `Moving ${tPick.factor}× farther reduces tides by 1 / ${tPick.factor}³ = 1/${tRatio}.`,
+  });
 
   return out;
 }
