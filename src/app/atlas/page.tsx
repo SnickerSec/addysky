@@ -157,8 +157,13 @@ function StarPath({
   onNode: (n: InvestigationNode) => void;
 }) {
   const ROW = 128;
-  const height = CURRICULUM.length * ROW + 40;
-  const pos = (n: InvestigationNode) => ({ x: n.coordinates.x, y: (n.coordinates.y / 100) * (height - 120) + 50 });
+  const height = CURRICULUM.length * ROW + 64;
+  const indexById = useMemo(() => new Map(CURRICULUM.map((n, i) => [n.id, i])), []);
+  const pos = (n: InvestigationNode) => ({
+    x: n.coordinates.x,
+    y: (indexById.get(n.id) ?? 0) * ROW + 56,
+  });
+  const caseNumbers = useMemo(() => Array.from(new Set(CURRICULUM.map((n) => n.caseNumber))), []);
   const edges = useMemo(
     () =>
       CURRICULUM.flatMap((n) =>
@@ -203,7 +208,7 @@ function StarPath({
         })}
       </svg>
       {/* case labels */}
-      {([1, 2, 3, 4, 5, 6] as const).map((c) => {
+      {caseNumbers.map((c) => {
         const first = CURRICULUM.find((n) => n.caseNumber === c)!;
         const y = pos(first).y - 22;
         const left = first.coordinates.x < 50;

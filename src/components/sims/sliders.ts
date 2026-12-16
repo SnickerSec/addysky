@@ -136,7 +136,7 @@ export const SLIDERS: Record<SimulatorType, SliderDef[]> = {
       step: 0.01,
       unit: 'L☉',
       log: true,
-      format: (v) => (v < 0.1 ? v.toFixed(3) : v < 1 ? v.toFixed(2) : v.toFixed(1)),
+      format: (v) => (v < 0.1 ? v.toFixed(3) : v < 5 ? v.toFixed(2) : v.toFixed(1)),
       hint: 'Sets how far out the emerald Habitable Zone sits (r_HZ ∝ √L)',
     },
     {

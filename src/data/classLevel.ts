@@ -626,7 +626,7 @@ export const CLASS_CONTENT: Record<string, ClassContent> = {
     missionGoal: 'Use the inverse-square luminosity scaling law to find the Earth-equivalent habitable orbit around a 2.25 L☉ star.',
     formulaReveal:
       'Stellar flux: S / S⊕ = (L / L☉) / a²\nEarth-like orbit (S = 1 S⊕):\n\na_HZ = √(L / L☉) AU\nFor L = 2.25 L☉ → a_HZ = √2.25 = 1.50 AU',
-    setup: { defaults: { starLuminosity: 2.25, planetDistance: 1.5, albedo: 0.3, moonDistance: 6.0 }, locked: ['albedo', 'moonDistance'] },
+    setup: { defaults: { starLuminosity: 2.25, planetDistance: 0.75, albedo: 0.3, moonDistance: 6.0 }, locked: ['albedo', 'moonDistance'] },
     question: {
       prompt: 'At what orbital distance (in AU) around a 2.25 L☉ star does a planet receive the same stellar flux as Earth?',
       numericTarget: { unit: 'AU', expectedValue: 1.5, tolerancePercent: 3 },
