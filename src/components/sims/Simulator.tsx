@@ -29,7 +29,7 @@ export function enabledElements(p: SimParams): ElementId[] {
   return ELEMENTS.filter((e) => (p[`el_${e.id}`] ?? 0) > 0).map((e) => e.id);
 }
 
-export function SimStage({ type, params }: { type: SimulatorType; params: SimParams }) {
+export function SimStage({ type, params, realStars }: { type: SimulatorType; params: SimParams; realStars?: boolean }) {
   const orbital = useMemo(
     () => ({ starMass: params.starMass, distance: params.distance, velocity: params.velocity }),
     [params.starMass, params.distance, params.velocity],
@@ -78,7 +78,7 @@ export function SimStage({ type, params }: { type: SimulatorType; params: SimPar
     }),
     [params.starLuminosity, params.planetDistance, params.albedo, params.moonDistance],
   );
-  if (type === 'hr_diagram') return <HrStage params={hr} />;
+  if (type === 'hr_diagram') return <HrStage params={hr} realStars={realStars} />;
   if (type === 'stellar_life') return <LifeStageView params={life} />;
   if (type === 'doppler_redshift') return <DopplerStage params={doppler} />;
   if (type === 'seasons_tilt') return <SeasonsStage params={seasons} />;
