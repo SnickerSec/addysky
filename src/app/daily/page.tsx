@@ -8,6 +8,7 @@ import { QuizCard } from '@/components/QuizCard';
 import { Celebration } from '@/components/Celebration';
 import { MoonDisk } from '@/components/MoonDisk';
 import { ObservatoryPanel } from '@/components/ObservatoryPanel';
+import { ReminderButton } from '@/components/ReminderButton';
 import { ShareButton } from '@/components/ShareButton';
 import { dailySkyCard, formatElapsed } from '@/lib/shareCard';
 import { dailySkyQuestions } from '@/lib/review';
@@ -446,6 +447,8 @@ export default function DailySkyPage() {
               )}
             </section>
           )}
+
+          {phase !== 'quiz' && <ReminderButton doneToday={state.dailySkyDate === today} className="w-full" />}
 
           {/* ---------- Seasonal Real-Sky Highlights ---------- */}
           {phase !== 'quiz' && (
