@@ -1,0 +1,27 @@
+# Working on AddySky
+
+`main` deploys automatically to https://addysky.com. Never push to it directly, even if
+asked to "push to main": open a pull request and merge that instead. GitHub does not
+enforce this on the current plan, so it depends on you.
+
+## Making a change
+
+1. Branch from the latest `origin/main`.
+2. Before pushing, run `npm test`, `npm run typecheck` and `npm run build`.
+3. Push the branch and open a pull request with `gh pr create`.
+4. Wait for the `checks` job: `gh pr checks --watch`. If `main` has moved, merge it into
+   your branch and let the checks run again.
+5. Merge with `gh pr merge --squash` once checks pass. Ask the user first if the change
+   removes a feature or alters how the app works. Never merge with failing checks.
+6. Railway deploys after the checks pass on `main`. Confirm the live site works.
+
+Several agents work here at once. Never force-push `main`, and leave other worktrees'
+uncommitted changes alone.
+
+## Things that break easily
+
+- Player progress lives in `localStorage`. Saves and backups made under the old AstraCase
+  name must keep loading, so keep the legacy names in `src/lib/retentionStore.ts`.
+- Fonts come from `@fontsource-variable` packages. Don't use `next/font/google`: it
+  downloads fonts during the build, which has failed deploys.
+- Increase the `CACHE` version in `public/sw.js` when changing its page list or the icons.
