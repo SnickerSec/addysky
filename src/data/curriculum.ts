@@ -23,6 +23,19 @@ export interface ModeContent {
       /** If set, the answer is "locked in" from this live simulator slider instead of typed. */
       simParam?: string;
     };
+    /** Optional extra simulator constraints checked before accepting a solve. */
+    simChecks?: {
+      /** Require the exoplanet to actually transit the stellar disk (b < 1 + k). */
+      mustTransit?: boolean;
+      /** Optional second slider parameter that must also match its target. */
+      secondaryParam?: {
+        simParam: string;
+        expectedValue: number;
+        tolerancePercent: number;
+        failLow: string;
+        failHigh: string;
+      };
+    };
     consequenceFeedback: Record<string, string>;
   };
 }
@@ -33,6 +46,9 @@ export interface InvestigationNode {
   caseTitle: string;
   constellationName: string; // Unlocked on completion in Sky Atlas
   skyTip: string; // Real-world night-sky observation tip
+  /** Best viewing season & equipment tag for the collector card. */
+  viewingSeason: string;
+  viewingGear: 'Naked eye' | 'Binoculars' | 'Small telescope';
   title: string;
   coordinates: { x: number; y: number }; // Responsive percentage coordinates for vertical star path
   prerequisites: string[];
@@ -71,6 +87,8 @@ export const CURRICULUM: InvestigationNode[] = [
     caseTitle: CASE_META[1].title,
     constellationName: 'Lyra',
     featuredStar: 'Vega',
+    viewingSeason: 'Summer evenings',
+    viewingGear: 'Naked eye',
     skyTip:
       'Look almost straight overhead on summer evenings (northern hemisphere) for Vega, the brilliant blue-white star of Lyra. It is the 5th-brightest star in the night sky and anchors the Summer Triangle with Deneb and Altair.',
     title: 'Threading the Needle',
@@ -127,6 +145,8 @@ export const CURRICULUM: InvestigationNode[] = [
     caseTitle: CASE_META[1].title,
     constellationName: 'Lyra',
     featuredStar: 'Ring Nebula (M57)',
+    viewingSeason: 'Summer evenings',
+    viewingGear: 'Small telescope',
     skyTip:
       'Between Lyra’s two lower parallelogram stars (Sheliak and Sulafat) hides M57, the Ring Nebula — the gas a dying star escaped with. A small telescope at 100× shows a tiny smoke ring.',
     title: 'Breaking Free',
@@ -188,6 +208,8 @@ export const CURRICULUM: InvestigationNode[] = [
     caseTitle: CASE_META[2].title,
     constellationName: 'Orion',
     featuredStar: 'Betelgeuse & Rigel',
+    viewingSeason: 'Winter evenings',
+    viewingGear: 'Naked eye',
     skyTip:
       'On winter evenings face south: Orion’s shoulder Betelgeuse glows orange-red (~3,500 K) while his foot Rigel blazes blue-white (~12,000 K). Compare them side by side — you are seeing temperature with your own eyes.',
     title: 'Color as a Thermometer',
@@ -243,6 +265,8 @@ export const CURRICULUM: InvestigationNode[] = [
     caseTitle: CASE_META[2].title,
     constellationName: 'Orion',
     featuredStar: 'Orion Nebula (M42)',
+    viewingSeason: 'Winter evenings',
+    viewingGear: 'Binoculars',
     skyTip:
       'Below Orion’s Belt hangs a fuzzy “star” in the Sword — the Orion Nebula, a stellar nursery 1,340 light-years away. Binoculars reveal its glowing hydrogen cloud; its red Hα light is the same Balmer line you just decoded.',
     title: 'Cosmic Barcodes',
@@ -303,6 +327,8 @@ export const CURRICULUM: InvestigationNode[] = [
     caseTitle: CASE_META[3].title,
     constellationName: 'Cygnus',
     featuredStar: 'Deneb',
+    viewingSeason: 'Summer & autumn',
+    viewingGear: 'Naked eye',
     skyTip:
       'Cygnus the Swan flies along the summer Milky Way as the “Northern Cross”. Its tail star Deneb is a white supergiant ~2,600 light-years away. NASA’s Kepler telescope stared at this patch of sky for 4 years hunting transits.',
     title: 'The Blinking Star',
@@ -310,7 +336,7 @@ export const CURRICULUM: InvestigationNode[] = [
     prerequisites: ['2.1'],
     xpReward: 50,
     simulator: 'exoplanet_transit',
-    simulatorDefaults: { planetRadius: 3, starRadius: 1, inclination: 90, orbitalDistance: 0.05, ghostDepth: 0 },
+    simulatorDefaults: { planetRadius: 3, starRadius: 1, inclination: 90, orbitalDistance: 0.05, ghostDepth: 0, referenceDepth: 0.01 },
     lockedParams: ['starRadius', 'orbitalDistance'],
     content: {
       intuition: {
@@ -322,7 +348,10 @@ export const CURRICULUM: InvestigationNode[] = [
         question: {
           prompt: 'Lock in the planet radius that creates a 1.0% dip.',
           numericTarget: { unit: 'R⊕', expectedValue: 10.91, tolerancePercent: 8, simParam: 'planetRadius' },
+          simChecks: { mustTransit: true },
           consequenceFeedback: {
+            no_transit:
+              'Your planet’s orbit is tilted too far — it sails right past the star without crossing its disk, so the dip is 0%. Bring inclination back close to 90°.',
             too_low:
               'Your planet’s shadow is too small — it blocks less than 1% of the star’s glowing disk, so the dip is shallow. Grow it.',
             too_high:
@@ -362,6 +391,8 @@ export const CURRICULUM: InvestigationNode[] = [
     caseTitle: CASE_META[3].title,
     constellationName: 'Cygnus',
     featuredStar: 'Albireo',
+    viewingSeason: 'Summer & autumn',
+    viewingGear: 'Small telescope',
     skyTip:
       'Cygnus’s beak, Albireo, looks like one star — but any small telescope splits it into a gold and a sapphire-blue pair, a stunning colour-temperature contrast. Kepler-186f, the first Earth-sized planet in a habitable zone, orbits a dim star in Cygnus.',
     title: 'Measuring an Unseen Planet',
@@ -381,7 +412,10 @@ export const CURRICULUM: InvestigationNode[] = [
         question: {
           prompt: 'Lock in the planet radius that matches the 0.34% mystery dip.',
           numericTarget: { unit: 'R⊕', expectedValue: 6.36, tolerancePercent: 7, simParam: 'planetRadius' },
+          simChecks: { mustTransit: true },
           consequenceFeedback: {
+            no_transit:
+              'Your orbit is tilted out of our line of sight, so no transit occurs. Bring inclination back near 90° so the planet crosses the star.',
             too_low:
               'Your curve is shallower than the mystery dip — your planet is too small to cast that much shadow.',
             too_high:
@@ -398,9 +432,23 @@ export const CURRICULUM: InvestigationNode[] = [
         formulaReveal:
           'Kepler III:  P² = (4π² / GM) a³   →  P[yr]² = a[AU]³ for 1 M☉\nP = 36.5 d = 0.0999 yr  ⇒  a = P^{2/3} ≈ 0.215 AU\nTransit duration ≈ (P/π) · asin(√((1+k)² − b²) / (a/R★))',
         question: {
-          prompt: 'Lock in the orbital distance that gives a 36.5-day period (±6%).',
+          prompt: 'Lock in the orbital distance that gives a 36.5-day period (±6%) while matching the 0.34% dip.',
           numericTarget: { unit: 'AU', expectedValue: 0.2153, tolerancePercent: 6, simParam: 'orbitalDistance' },
+          simChecks: {
+            mustTransit: true,
+            secondaryParam: {
+              simParam: 'planetRadius',
+              expectedValue: 6.36,
+              tolerancePercent: 10,
+              failLow:
+                'Your orbital period looks right, but your planet is still too small — grow Planet Radius until your dip matches the 0.34% mystery curve (~6.4 R⊕).',
+              failHigh:
+                'Your orbital period looks right, but your planet is too large — shrink Planet Radius until your dip matches the 0.34% mystery curve (~6.4 R⊕).',
+            },
+          },
           consequenceFeedback: {
+            no_transit:
+              'Your planet isn’t crossing the stellar disk! Keep inclination near 90° so the transit is visible.',
             too_low:
               'Too close: inner orbits are shorter (P ∝ a^{3/2}), so the dips would repeat more often than every 36.5 days.',
             too_high:
@@ -637,18 +685,29 @@ export const REVIEW_BANK: ReviewQuestion[] = [
   },
 ];
 
+export interface ChartStar {
+  name: string;
+  x: number;
+  y: number;
+  mag: number;
+  spectral: string;
+  note: string;
+}
+
 export const STAR_CHART: Record<
   'Lyra' | 'Orion' | 'Cygnus',
-  { stars: Array<{ name: string; x: number; y: number; mag: number }>; lines: Array<[number, number]> }
+  { season: string; summary: string; stars: ChartStar[]; lines: Array<[number, number]> }
 > = {
   Lyra: {
+    season: 'Best seen June – October',
+    summary: 'Compact harp constellation anchored by brilliant blue-white Vega and home to the Ring Nebula (M57).',
     stars: [
-      { name: 'Vega', x: 50, y: 12, mag: 0 },
-      { name: 'ε Lyr', x: 68, y: 18, mag: 4.7 },
-      { name: 'ζ Lyr', x: 44, y: 36, mag: 4.3 },
-      { name: 'δ Lyr', x: 64, y: 42, mag: 4.3 },
-      { name: 'Sulafat', x: 58, y: 82, mag: 3.2 },
-      { name: 'Sheliak', x: 38, y: 76, mag: 3.5 },
+      { name: 'Vega', x: 50, y: 12, mag: 0, spectral: 'A0V · ~9,600 K', note: '5th-brightest star in the sky; textbook strong hydrogen Balmer lines.' },
+      { name: 'ε Lyr', x: 68, y: 18, mag: 4.7, spectral: 'A4V / F1V', note: 'The famous “Double-Double” — binoculars split it into two, a telescope into four.' },
+      { name: 'ζ Lyr', x: 44, y: 36, mag: 4.3, spectral: 'Am · ~8,000 K', note: 'Wide binary star easy to split in small binoculars.' },
+      { name: 'δ Lyr', x: 64, y: 42, mag: 4.3, spectral: 'M4II · ~3,500 K', note: 'Red giant paired visually with a blue-white companion.' },
+      { name: 'Sulafat', x: 58, y: 82, mag: 3.2, spectral: 'B9III · ~10,000 K', note: 'Forms the lower edge of Lyra’s parallelogram beside the Ring Nebula.' },
+      { name: 'Sheliak', x: 38, y: 76, mag: 3.5, spectral: 'B7V eclipsing', note: 'Eclipsing binary whose stars distort each other into egg shapes!' },
     ],
     lines: [
       [0, 1],
@@ -660,15 +719,17 @@ export const STAR_CHART: Record<
     ],
   },
   Orion: {
+    season: 'Best seen November – March',
+    summary: 'The winter sky’s showcase of stellar temperatures — from cool red Betelgeuse to blazing blue Rigel.',
     stars: [
-      { name: 'Meissa', x: 50, y: 8, mag: 3.4 },
-      { name: 'Betelgeuse', x: 28, y: 22, mag: 0.5 },
-      { name: 'Bellatrix', x: 70, y: 26, mag: 1.6 },
-      { name: 'Alnitak', x: 41, y: 54, mag: 1.8 },
-      { name: 'Alnilam', x: 50, y: 51, mag: 1.7 },
-      { name: 'Mintaka', x: 59, y: 48, mag: 2.2 },
-      { name: 'Saiph', x: 34, y: 88, mag: 2.1 },
-      { name: 'Rigel', x: 72, y: 84, mag: 0.1 },
+      { name: 'Meissa', x: 50, y: 8, mag: 3.4, spectral: 'O8III · ~35,000 K', note: 'Scorching O-type giant marking Orion’s head, ionizing a huge ring of gas.' },
+      { name: 'Betelgeuse', x: 28, y: 22, mag: 0.5, spectral: 'M1-2Ia · ~3,500 K', note: 'Red supergiant wide enough to swallow Mars’s orbit if placed at our Sun.' },
+      { name: 'Bellatrix', x: 70, y: 26, mag: 1.6, spectral: 'B2III · ~22,000 K', note: 'Hot blue-white giant showing strong helium absorption lines.' },
+      { name: 'Alnitak', x: 41, y: 54, mag: 1.8, spectral: 'O9.5I · ~29,500 K', note: 'Eastern Belt star; sits right beside the Flame and Horsehead Nebulae.' },
+      { name: 'Alnilam', x: 50, y: 51, mag: 1.7, spectral: 'B0Ia · ~27,000 K', note: 'Luminous blue supergiant ~2,000 light-years away, center of the Belt.' },
+      { name: 'Mintaka', x: 59, y: 48, mag: 2.2, spectral: 'O9.5II · ~29,500 K', note: 'Sits almost squarely on the celestial equator — rises due east, sets due west.' },
+      { name: 'Saiph', x: 34, y: 88, mag: 2.1, spectral: 'B0.5Ia · ~26,500 K', note: 'Radiates most of its energy in the ultraviolet, making it look dimmer than Rigel.' },
+      { name: 'Rigel', x: 72, y: 84, mag: 0.1, spectral: 'B8Ia · ~12,100 K', note: 'Blue-white supergiant shining ~120,000× brighter than our Sun.' },
     ],
     lines: [
       [0, 1],
@@ -682,15 +743,17 @@ export const STAR_CHART: Record<
     ],
   },
   Cygnus: {
+    season: 'Best seen July – November',
+    summary: 'Soars along the summer Milky Way — the very patch of sky NASA’s Kepler stared at to discover thousands of exoplanets.',
     stars: [
-      { name: 'Deneb', x: 50, y: 10, mag: 1.3 },
-      { name: 'Sadr', x: 50, y: 40, mag: 2.2 },
-      { name: 'η Cyg', x: 50, y: 64, mag: 3.9 },
-      { name: 'Albireo', x: 50, y: 90, mag: 3.1 },
-      { name: 'Aljanah', x: 22, y: 48, mag: 2.5 },
-      { name: 'δ Cyg', x: 78, y: 32, mag: 2.9 },
-      { name: 'ζ Cyg', x: 10, y: 72, mag: 3.2 },
-      { name: 'ι Cyg', x: 90, y: 14, mag: 3.8 },
+      { name: 'Deneb', x: 50, y: 10, mag: 1.3, spectral: 'A2Ia · ~8,500 K', note: 'One of the most luminous stars visible to the naked eye (~200,000 L☉).' },
+      { name: 'Sadr', x: 50, y: 40, mag: 2.2, spectral: 'F8Ib · ~6,100 K', note: 'Yellow-white supergiant at the heart of the Northern Cross.' },
+      { name: 'η Cyg', x: 50, y: 64, mag: 3.9, spectral: 'K0III · ~4,800 K', note: 'Orange giant near the famous X-ray black hole binary Cygnus X-1.' },
+      { name: 'Albireo', x: 50, y: 90, mag: 3.1, spectral: 'K3II + B8V', note: 'Showstopper gold-and-sapphire telescopic double illustrating color vs temperature.' },
+      { name: 'Aljanah', x: 22, y: 48, mag: 2.5, spectral: 'K0III · ~4,700 K', note: 'Marks Cygnus’s eastern wing, near the Veil Nebula supernova remnant.' },
+      { name: 'δ Cyg', x: 78, y: 32, mag: 2.9, spectral: 'B9.5III · ~10,500 K', note: 'Future northern pole star around 11,250 CE due to Earth’s axial precession.' },
+      { name: 'ζ Cyg', x: 10, y: 72, mag: 3.2, spectral: 'G8III + WD', note: 'Yellow giant orbited by a faint white dwarf companion.' },
+      { name: 'ι Cyg', x: 90, y: 14, mag: 3.8, spectral: 'A5V · ~8,200 K', note: 'Lies right near the boundary of NASA’s original Kepler transit field.' },
     ],
     lines: [
       [0, 1],

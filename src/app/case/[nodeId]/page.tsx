@@ -3,12 +3,13 @@
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, BatteryCharging, Check, Eye, Lightbulb, Lock, Sigma, Target, X } from 'lucide-react';
+import { ArrowLeft, Award, BatteryCharging, Check, Eye, Lightbulb, Lock, Sigma, Target, X } from 'lucide-react';
 import { useStore } from '@/components/StoreProvider';
 import { SimControls, SimStage, describeOutcome, type SimParams } from '@/components/sims/Simulator';
 import { Celebration } from '@/components/Celebration';
 import { CompletionSheet } from '@/components/CompletionSheet';
 import { getNode, isUnlocked, type InvestigationNode } from '@/data/curriculum';
+import { transitGeometry } from '@/lib/physics/transit';
 import type { CompletionSummary } from '@/lib/retentionStore';
 import { haptic, play } from '@/lib/audio';
 
@@ -50,6 +51,9 @@ function Workspace({ node }: { node: InvestigationNode }) {
   const content = node.content[mode];
   const q = content.question;
   const locked = node.lockedParams ?? [];
+  const solvedModes = state.completedModes[node.id] ?? [];
+  const alreadySolved = state.completedNodeIds.includes(node.id);
+  const modeSolvedPreviously = solvedModes.includes(mode);
 
   const [params, setParams] = useState<SimParams>(() => ({ ...node.simulatorDefaults }));
   const [status, setStatus] = useState<Status>('idle');
@@ -60,18 +64,28 @@ function Workspace({ node }: { node: InvestigationNode }) {
   const [burst, setBurst] = useState(0);
   const [summary, setSummary] = useState<CompletionSummary | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [formulaOpen, setFormulaOpen] = useState(mode === 'deep_dive');
+  const [formulaOpen, setFormulaOpen] = useState(mode === 'deep_dive' || alreadySolved);
   const inspected = useRef(false);
+  const sheetTimerRef = useRef<number | null>(null);
 
-  // Switching the Math Dial swaps the question but keeps the simulation + any solve.
   useEffect(() => {
-    setFormulaOpen(mode === 'deep_dive');
-    if (status !== 'solved') {
-      setStatus('idle');
-      setFeedback(null);
-      setWrongOptions([]);
-      setTyped('');
+    return () => {
+      if (sheetTimerRef.current !== null) window.clearTimeout(sheetTimerRef.current);
+    };
+  }, []);
+
+  // Switching the Math Dial swaps the question while keeping the live simulation parameters.
+  useEffect(() => {
+    setFormulaOpen(mode === 'deep_dive' || alreadySolved);
+    if (sheetTimerRef.current !== null) {
+      window.clearTimeout(sheetTimerRef.current);
+      sheetTimerRef.current = null;
     }
+    setStatus('idle');
+    setFeedback(null);
+    setWrongOptions([]);
+    setTyped('');
+    setSheetOpen(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
 
@@ -86,14 +100,14 @@ function Workspace({ node }: { node: InvestigationNode }) {
 
   const outOfCharges = state.charges <= 0;
 
-  const fail = (key: string, withTelemetry: boolean) => {
+  const fail = (key: string, withTelemetry: boolean, customMessage?: string) => {
     play('wrong');
     haptic(40);
     setShake((s) => s + 1);
     setStatus('wrong');
     loseCharge(node.id);
     setFeedback({
-      text: q.consequenceFeedback[key] ?? 'Not quite — watch what the simulation does and try again.',
+      text: customMessage ?? q.consequenceFeedback[key] ?? 'Not quite — watch what the simulation does and try again.',
       telemetry: withTelemetry ? describeOutcome(node.simulator, params) : undefined,
     });
   };
@@ -104,19 +118,52 @@ function Workspace({ node }: { node: InvestigationNode }) {
     setStatus('solved');
     setFormulaOpen(true);
     setFeedback({ text: q.consequenceFeedback[key] ?? q.consequenceFeedback.correct ?? 'Solved!' });
-    const s = completeInvestigation(node.id, node.xpReward, node.simulator === 'stellar_spectra');
+    const s = completeInvestigation(node.id, node.xpReward, node.simulator === 'stellar_spectra', mode);
     setSummary(s);
-    window.setTimeout(() => setSheetOpen(true), 1100);
+    if (sheetTimerRef.current !== null) window.clearTimeout(sheetTimerRef.current);
+    sheetTimerRef.current = window.setTimeout(() => setSheetOpen(true), 1800);
   };
 
   const submitNumeric = (value: number) => {
+    if (outOfCharges) {
+      setUi({ calibrationOpen: true });
+      return;
+    }
     const t = q.numericTarget!;
-    const err = (value - t.expectedValue) / t.expectedValue;
-    if (Math.abs(err) * 100 <= t.tolerancePercent) succeed('correct');
-    else fail(err < 0 ? 'too_low' : 'too_high', !!t.simParam);
+    if (q.simChecks?.mustTransit && node.simulator === 'exoplanet_transit') {
+      const g = transitGeometry({
+        planetRadius: params.planetRadius,
+        starRadius: params.starRadius,
+        inclination: params.inclination,
+        orbitalDistance: params.orbitalDistance,
+      });
+      if (!g.transits) {
+        fail('no_transit', true);
+        return;
+      }
+    }
+    const err = t.expectedValue !== 0 ? (value - t.expectedValue) / t.expectedValue : value;
+    if (Math.abs(err) * 100 > t.tolerancePercent) {
+      fail(err < 0 ? 'too_low' : 'too_high', !!t.simParam);
+      return;
+    }
+    if (q.simChecks?.secondaryParam) {
+      const sec = q.simChecks.secondaryParam;
+      const secVal = params[sec.simParam];
+      const secErr = sec.expectedValue !== 0 ? (secVal - sec.expectedValue) / sec.expectedValue : secVal;
+      if (Math.abs(secErr) * 100 > sec.tolerancePercent) {
+        fail('secondary', true, secErr < 0 ? sec.failLow : sec.failHigh);
+        return;
+      }
+    }
+    succeed('correct');
   };
 
   const submitOption = (opt: string, i: number) => {
+    if (outOfCharges) {
+      setUi({ calibrationOpen: true });
+      return;
+    }
     if (i === q.correctOption) succeed(opt);
     else {
       setWrongOptions((w) => [...w, opt]);
@@ -124,9 +171,10 @@ function Workspace({ node }: { node: InvestigationNode }) {
     }
   };
 
-  const typedValue = Number(typed.replace(/,/g, ''));
+  const typedValue = Number(typed.replace(/,/g, '').trim());
   const simValue = q.numericTarget?.simParam ? params[q.numericTarget.simParam] : undefined;
   const solved = status === 'solved';
+  const formulaUnlocked = solved || mode === 'deep_dive' || alreadySolved;
 
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-6 lg:px-6 lg:pt-6">
@@ -149,13 +197,28 @@ function Workspace({ node }: { node: InvestigationNode }) {
           >
             <ArrowLeft className="h-5 w-5" />
           </Link>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="truncate text-[11px] font-bold uppercase tracking-[0.16em] text-gold">
               Case {node.caseNumber} · {node.caseTitle}
             </p>
-            <h1 className="truncate font-display text-2xl leading-tight text-white">
-              {node.id} {node.title}
-            </h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="truncate font-display text-2xl leading-tight text-white">
+                {node.id} {node.title}
+              </h1>
+              {solvedModes.includes('intuition') && solvedModes.includes('deep_dive') ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 text-[11px] font-semibold text-gold">
+                  <Award className="h-3.5 w-3.5" /> Mastered
+                </span>
+              ) : modeSolvedPreviously ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-mint/15 px-2 py-0.5 text-[11px] font-semibold text-mint-soft">
+                  <Check className="h-3 w-3" /> Replay
+                </span>
+              ) : alreadySolved ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-nebula/15 px-2 py-0.5 text-[11px] font-semibold text-nebula-soft">
+                  Bonus {mode === 'deep_dive' ? 'Deep Dive' : 'Intuition'}
+                </span>
+              ) : null}
+            </div>
           </div>
         </div>
 
@@ -238,9 +301,9 @@ function Workspace({ node }: { node: InvestigationNode }) {
                   enterKeyHint="done"
                   value={typed}
                   disabled={solved}
-                  onChange={(e) => setTyped(e.target.value.replace(/[^0-9.,-]/g, ''))}
+                  onChange={(e) => setTyped(e.target.value.replace(/[^0-9.,eE+-]/g, ''))}
                   placeholder="Your answer"
-                  className="h-14 w-full rounded-2xl border border-card-line bg-ink-700 px-4 pr-14 font-mono text-lg text-white placeholder:text-slate-600 focus:border-gold focus:outline-none"
+                  className="h-14 w-full rounded-2xl border border-card-line bg-ink-700 px-4 pr-14 font-mono text-lg text-white placeholder:text-slate-500 focus:border-gold focus:outline-none"
                 />
                 <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-haze">{q.numericTarget.unit}</span>
               </label>
@@ -257,24 +320,26 @@ function Workspace({ node }: { node: InvestigationNode }) {
           {outOfCharges && !solved && (
             <button
               onClick={() => setUi({ calibrationOpen: true })}
-              className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-coral/15 text-sm font-semibold text-coral"
+              className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-coral/40 bg-coral/15 text-sm font-semibold text-coral transition hover:bg-coral/20"
             >
-              <BatteryCharging className="h-5 w-5" /> Recharge with a Quick Calibration
+              <BatteryCharging className="h-5 w-5" /> Out of charges — Quick Calibration to recharge
             </button>
           )}
 
-          {feedback && (
-            <div
-              className={`mt-4 animate-rise rounded-2xl border p-4 text-sm leading-relaxed ${
-                solved ? 'border-mint/30 bg-mint/5 text-mint-soft' : 'border-coral/30 bg-coral/5 text-coral-soft'
-              }`}
-            >
-              <p className="mb-1 font-semibold">{solved ? 'Case cracked.' : 'Here’s what physically happened:'}</p>
-              <p className="text-slate-200">{feedback.text}</p>
-              {feedback.telemetry && <p className="mt-2 font-mono text-xs text-slate-400">{feedback.telemetry}</p>}
-              {!solved && <p className="mt-2 text-xs text-haze">−1 Telemetry Charge · {state.charges} left</p>}
-            </div>
-          )}
+          <div aria-live="polite" aria-atomic="true">
+            {feedback && (
+              <div
+                className={`mt-4 animate-rise rounded-2xl border p-4 text-sm leading-relaxed ${
+                  solved ? 'border-mint/30 bg-mint/5 text-mint-soft' : 'border-coral/30 bg-coral/5 text-coral-soft'
+                }`}
+              >
+                <p className="mb-1 font-semibold">{solved ? 'Case cracked.' : 'Here’s what physically happened:'}</p>
+                <p className="text-slate-200">{feedback.text}</p>
+                {feedback.telemetry && <p className="mt-2 font-mono text-xs text-slate-400">{feedback.telemetry}</p>}
+                {!solved && <p className="mt-2 text-xs text-haze">−1 Telemetry Charge · {state.charges} left</p>}
+              </div>
+            )}
+          </div>
         </section>
 
         {/* ---------- Math Dial formula reveal ---------- */}
@@ -283,7 +348,7 @@ function Workspace({ node }: { node: InvestigationNode }) {
             <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-haze">
               <Sigma className="h-4 w-4 text-nebula" /> The math behind it
             </h2>
-            {(solved || mode === 'deep_dive') && (
+            {formulaUnlocked && (
               <button
                 onClick={() => setFormulaOpen((o) => !o)}
                 className="flex min-h-11 items-center gap-1 rounded-xl px-2 text-xs font-semibold text-nebula-soft"
@@ -292,7 +357,7 @@ function Workspace({ node }: { node: InvestigationNode }) {
               </button>
             )}
           </div>
-          {solved || mode === 'deep_dive' ? (
+          {formulaUnlocked ? (
             formulaOpen && (
               <div className="formula mt-3 animate-rise rounded-2xl border border-nebula/30 bg-nebula/10 p-4 text-[13px] leading-relaxed text-nebula-soft">
                 {content.formulaReveal}
@@ -300,7 +365,7 @@ function Workspace({ node }: { node: InvestigationNode }) {
             )
           ) : (
             <p className="mt-2 flex items-center gap-2 text-sm text-haze">
-              <Lock className="h-4 w-4" /> Visual first — the formula unlocks when you crack the mystery. (Or flip the Math Dial to Deep Dive.)
+              <Lock className="h-4 w-4 shrink-0" /> Visual first — the formula unlocks when you crack the mystery. (Or flip the Math Dial to Deep Dive.)
             </p>
           )}
         </section>

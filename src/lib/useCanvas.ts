@@ -2,11 +2,19 @@
 
 import { useEffect, useRef } from 'react';
 
-export type DrawFn = (ctx: CanvasRenderingContext2D, w: number, h: number, dt: number, t: number) => void;
+export type DrawFn = (
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  dt: number,
+  t: number,
+  reducedMotion: boolean,
+) => void;
 
 /**
  * Retina-crisp animated canvas: watches its parent with ResizeObserver, scales the backing store by
  * devicePixelRatio and calls `draw` every animation frame in CSS-pixel coordinates.
+ * Pauses automatically when the tab is hidden and exposes `prefers-reduced-motion`.
  * The latest `draw` closure is always used without restarting the loop.
  */
 export function useAnimatedCanvas(draw: DrawFn, active = true) {
@@ -22,6 +30,13 @@ export function useAnimatedCanvas(draw: DrawFn, active = true) {
     let w = 0;
     let h = 0;
     let dpr = 1;
+    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    let reduced = mq?.matches ?? false;
+    const onMq = (e: MediaQueryListEvent) => {
+      reduced = e.matches;
+    };
+    mq?.addEventListener?.('change', onMq);
+
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
       dpr = Math.min(window.devicePixelRatio || 1, 3);
@@ -33,21 +48,37 @@ export function useAnimatedCanvas(draw: DrawFn, active = true) {
     resize();
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
+
     let raf = 0;
     let last = performance.now();
     const start = last;
+
     const loop = (now: number) => {
+      if (document.hidden) {
+        raf = 0;
+        return;
+      }
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
       if (w >= 8 && h >= 8) {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        drawRef.current(ctx, w, h, dt, (now - start) / 1000);
+        drawRef.current(ctx, w, h, dt, (now - start) / 1000, reduced);
       }
       raf = requestAnimationFrame(loop);
     };
+
+    const onVis = () => {
+      if (!document.hidden && !raf) {
+        last = performance.now();
+        raf = requestAnimationFrame(loop);
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
     raf = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(raf);
+      document.removeEventListener('visibilitychange', onVis);
+      mq?.removeEventListener?.('change', onMq);
       ro.disconnect();
     };
   }, [active]);
@@ -77,9 +108,10 @@ export function drawStarfield(
   w: number,
   h: number,
   t: number,
+  reducedMotion = false,
 ): void {
   for (const st of stars) {
-    const a = st.a * (0.75 + 0.25 * Math.sin(t * 1.3 + st.tw));
+    const a = reducedMotion ? st.a * 0.85 : st.a * (0.75 + 0.25 * Math.sin(t * 1.3 + st.tw));
     ctx.fillStyle = `rgba(226,232,255,${a})`;
     ctx.beginPath();
     ctx.arc(st.x * w, st.y * h, st.r, 0, Math.PI * 2);

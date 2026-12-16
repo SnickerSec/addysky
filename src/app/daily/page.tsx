@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { Check, Flame, Gem, Moon, Sparkles, Telescope, Timer } from 'lucide-react';
+import { Check, Flame, Gem, Moon, Sparkles, Telescope, Timer, X } from 'lucide-react';
 import { formatCountdown, useNow, useStore } from '@/components/StoreProvider';
 import { QuizCard } from '@/components/QuizCard';
 import { Celebration } from '@/components/Celebration';
@@ -154,12 +154,28 @@ export default function DailySkyPage() {
             </div>
           </div>
           <ul className="space-y-2">
-            {questions.map((q, i) => (
-              <li key={q.id} className="flex gap-2 rounded-2xl bg-ink-700 p-3 text-sm text-slate-300">
-                <Check className={`mt-0.5 h-4 w-4 shrink-0 ${results[i]?.correct ? 'text-mint' : 'text-coral'}`} />
-                {q.prompt}
-              </li>
-            ))}
+            {questions.map((q, i) => {
+              const ok = results[i]?.correct;
+              return (
+                <li key={q.id} className="rounded-2xl border border-card-line bg-ink-700 p-3 text-sm text-slate-300">
+                  <div className="flex items-start gap-2">
+                    {ok ? (
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-mint" aria-label="Correct" />
+                    ) : (
+                      <X className="mt-0.5 h-4 w-4 shrink-0 text-coral" aria-label="Incorrect" />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-slate-200">{q.prompt}</p>
+                      {!ok && (
+                        <p className="mt-1.5 text-xs leading-relaxed text-haze">
+                          <span className="font-semibold text-mint-soft">Answer: {q.options[q.correct]}</span> — {q.explanation}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
           <Link href="/atlas" className="flex min-h-14 items-center justify-center rounded-2xl bg-gold text-base font-bold text-ink">
             Back to the Atlas

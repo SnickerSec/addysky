@@ -1,0 +1,242 @@
+'use client';
+
+import { useState } from 'react';
+import { Compass, Orbit, RotateCcw, Sparkles, SunDim } from 'lucide-react';
+import type { SimulatorType } from '@/data/curriculum';
+import { SimControls, SimStage, describeOutcome, type SimParams } from '@/components/sims/Simulator';
+import { useStore } from '@/components/StoreProvider';
+import { play } from '@/lib/audio';
+
+interface Preset {
+  name: string;
+  note: string;
+  params: SimParams;
+}
+
+const TABS: Array<{ id: SimulatorType; label: string; Icon: typeof Orbit; subtitle: string }> = [
+  { id: 'orbital_sandbox', label: 'Orbits', Icon: Orbit, subtitle: 'Two-body Newtonian gravity (velocity-Verlet)' },
+  { id: 'stellar_spectra', label: 'Spectra', Icon: Sparkles, subtitle: 'Planck blackbody + Boltzmann–Saha absorption lines' },
+  { id: 'exoplanet_transit', label: 'Transits', Icon: SunDim, subtitle: 'Exact disk overlap + Kepler III timing' },
+];
+
+const PRESETS: Record<SimulatorType, Preset[]> = {
+  orbital_sandbox: [
+    {
+      name: 'Earth @ 1 AU',
+      note: 'Nearly circular 1-year orbit around a 1 M☉ star.',
+      params: { starMass: 1, distance: 1, velocity: 29.8 },
+    },
+    {
+      name: 'Comet Ellipse',
+      note: 'Slow launch creates a dramatic diving ellipse.',
+      params: { starMass: 1, distance: 2.5, velocity: 10.5 },
+    },
+    {
+      name: 'Voyager Escape',
+      note: 'Positive orbital energy (ε > 0) — leaves the star forever.',
+      params: { starMass: 1, distance: 1, velocity: 45 },
+    },
+    {
+      name: 'Heavy Blue Star',
+      note: '2.5 M☉ host demands ~47 km/s for a circular 1 AU orbit.',
+      params: { starMass: 2.5, distance: 1, velocity: 47.1 },
+    },
+    {
+      name: 'Star-Grazer',
+      note: 'Too little sideways speed sends the planet plunging inward.',
+      params: { starMass: 1.4, distance: 1.2, velocity: 6.5 },
+    },
+  ],
+  stellar_spectra: [
+    {
+      name: 'Our Sun (G2)',
+      note: '5,772 K — peaks near 502 nm; strong Ca II H & K lines.',
+      params: { temperature: 5772, el_hydrogen: 1, el_helium: 0, el_calcium: 1, el_sodium: 1 },
+    },
+    {
+      name: 'Vega / Sirius (A0)',
+      note: '9,600 K — the sweet spot for deep Hydrogen Balmer lines.',
+      params: { temperature: 9600, el_hydrogen: 1, el_helium: 1, el_calcium: 1, el_sodium: 0 },
+    },
+    {
+      name: 'Betelgeuse (M1)',
+      note: '3,500 K — peaks in the infrared (~830 nm); strong Sodium D.',
+      params: { temperature: 3500, el_hydrogen: 0, el_helium: 0, el_calcium: 1, el_sodium: 1 },
+    },
+    {
+      name: 'Rigel (B8)',
+      note: '12,100 K — blue-white supergiant peaking in the ultraviolet.',
+      params: { temperature: 12100, el_hydrogen: 1, el_helium: 1, el_calcium: 0, el_sodium: 0 },
+    },
+    {
+      name: 'Scorching O-Star',
+      note: '26,000 K — hydrogen ionises away while helium dominates.',
+      params: { temperature: 26000, el_hydrogen: 1, el_helium: 1, el_calcium: 0, el_sodium: 0 },
+    },
+  ],
+  exoplanet_transit: [
+    {
+      name: 'Hot Jupiter',
+      note: '11 R⊕ giant hugging a Sun-like star at 0.05 AU (~1% dip).',
+      params: { planetRadius: 11, starRadius: 1, inclination: 90, orbitalDistance: 0.05, ghostDepth: 0, referenceDepth: 0.01 },
+    },
+    {
+      name: 'Earth Twin',
+      note: '1 R⊕ at 1 AU — tiny 0.008% dip repeating once a year.',
+      params: { planetRadius: 1, starRadius: 1, inclination: 90, orbitalDistance: 1, ghostDepth: 0, referenceDepth: 0 },
+    },
+    {
+      name: 'Mini-Neptune',
+      note: '6.4 R⊕ at 0.215 AU — 0.34% dip every 36.5 days.',
+      params: { planetRadius: 6.36, starRadius: 1, inclination: 90, orbitalDistance: 0.215, ghostDepth: 0, referenceDepth: 0 },
+    },
+    {
+      name: 'Red Dwarf World',
+      note: 'A 2 R⊕ super-Earth makes a huge dip across a small 0.5 R☉ star.',
+      params: { planetRadius: 2, starRadius: 0.5, inclination: 90, orbitalDistance: 0.08, ghostDepth: 0, referenceDepth: 0 },
+    },
+    {
+      name: 'Grazing Chord',
+      note: 'Tilted orbit clips the star’s edge, creating a V-shaped dip.',
+      params: { planetRadius: 10, starRadius: 1, inclination: 85.1, orbitalDistance: 0.05, ghostDepth: 0, referenceDepth: 0 },
+    },
+  ],
+};
+
+export default function SandboxPage() {
+  const { markSpectraInspected } = useStore();
+  const [sim, setSim] = useState<SimulatorType>('orbital_sandbox');
+  const [presetIdx, setPresetIdx] = useState<Record<SimulatorType, number>>({
+    orbital_sandbox: 0,
+    stellar_spectra: 0,
+    exoplanet_transit: 0,
+  });
+  const [allParams, setAllParams] = useState<Record<SimulatorType, SimParams>>({
+    orbital_sandbox: { ...PRESETS.orbital_sandbox[0].params },
+    stellar_spectra: { ...PRESETS.stellar_spectra[0].params },
+    exoplanet_transit: { ...PRESETS.exoplanet_transit[0].params },
+  });
+
+  const params = allParams[sim];
+  const presets = PRESETS[sim];
+  const activePreset = presets[presetIdx[sim]];
+  const tabMeta = TABS.find((t) => t.id === sim)!;
+
+  const setParam = (key: string, v: number) => {
+    setAllParams((prev) => ({
+      ...prev,
+      [sim]: { ...prev[sim], [key]: v },
+    }));
+    if (sim === 'stellar_spectra') markSpectraInspected();
+  };
+
+  const applyPreset = (idx: number) => {
+    play('tap');
+    setPresetIdx((prev) => ({ ...prev, [sim]: idx }));
+    setAllParams((prev) => ({ ...prev, [sim]: { ...presets[idx].params } }));
+  };
+
+  return (
+    <div className="px-4 pb-6 pt-4 lg:px-6 lg:pt-6">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.2em] text-nebula">
+            <Compass className="h-3.5 w-3.5" /> Free Observatory Lab
+          </p>
+          <h1 className="mt-1 font-display text-3xl text-white">Experiment with every instrument</h1>
+        </div>
+        <div
+          role="tablist"
+          aria-label="Choose simulator"
+          className="flex rounded-2xl border border-card-line bg-ink-700 p-1"
+        >
+          {TABS.map(({ id, label, Icon }) => {
+            const on = sim === id;
+            return (
+              <button
+                key={id}
+                role="tab"
+                aria-selected={on}
+                type="button"
+                onClick={() => {
+                  play('toggle');
+                  setSim(id);
+                }}
+                className={`flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold transition ${
+                  on ? 'bg-gold text-ink' : 'text-haze hover:text-white'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-6">
+        {/* Stage */}
+        <div className="sticky top-[calc(var(--hud-h)+var(--safe-top))] z-20 -mx-2 bg-ink px-2 pb-2 pt-1 lg:order-2 lg:top-[calc(var(--hud-h)+24px)] lg:mx-0 lg:self-start lg:p-0">
+          <div className="relative h-[42dvh] overflow-hidden rounded-3xl border border-white/10 bg-ink-900 shadow-[0_20px_60px_rgba(0,0,0,0.45)] lg:h-[calc(100dvh-var(--hud-h)-120px)]">
+            <SimStage type={sim} params={params} />
+          </div>
+        </div>
+
+        {/* Presets + Controls */}
+        <div className="mt-3 space-y-3 lg:order-1 lg:mt-0">
+          <section className="rounded-3xl border border-card-line bg-card p-4">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h2 className="text-xs font-bold uppercase tracking-widest text-haze">Real-universe presets</h2>
+              <button
+                type="button"
+                onClick={() => applyPreset(presetIdx[sim])}
+                className="flex min-h-9 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-gold-soft hover:bg-white/5"
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> Reset
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {presets.map((p, i) => {
+                const selected = presetIdx[sim] === i;
+                return (
+                  <button
+                    key={p.name}
+                    type="button"
+                    onClick={() => applyPreset(i)}
+                    className={`min-h-10 rounded-xl border px-3 text-xs font-semibold transition ${
+                      selected
+                        ? 'border-gold/60 bg-gold/15 text-gold-soft'
+                        : 'border-card-line bg-ink-700 text-slate-300 hover:border-nebula/50 hover:text-white'
+                    }`}
+                  >
+                    {p.name}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-3 text-xs leading-relaxed text-haze">{activePreset.note}</p>
+          </section>
+
+          <section className="rounded-3xl border border-card-line bg-card p-4">
+            <div className="mb-4">
+              <h2 className="text-xs font-bold uppercase tracking-widest text-haze">Unlocked instruments</h2>
+              <p className="mt-0.5 text-xs text-slate-400">{tabMeta.subtitle}</p>
+            </div>
+            <SimControls
+              type={sim}
+              params={params}
+              locked={[]}
+              setParam={setParam}
+              onInspect={sim === 'stellar_spectra' ? markSpectraInspected : undefined}
+            />
+          </section>
+
+          <section className="rounded-3xl border border-nebula/30 bg-nebula/10 p-4">
+            <h2 className="text-xs font-bold uppercase tracking-widest text-nebula-soft">Live telemetry</h2>
+            <p className="mt-1.5 font-mono text-xs leading-relaxed text-slate-200">{describeOutcome(sim, params)}</p>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

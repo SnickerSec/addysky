@@ -7,7 +7,6 @@
   "scope": "/",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
-  "orientation": "portrait",
   "background_color": "#0B0E17",
   "theme_color": "#0B0E17",
   "categories": ["education", "science"],
@@ -19,6 +18,7 @@
   ],
   "shortcuts": [
     { "name": "Daily Sky", "url": "/daily", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Observatory Lab", "url": "/sandbox", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Starlight League", "url": "/league", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

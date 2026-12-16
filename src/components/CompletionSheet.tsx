@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight, Flame, Gem, Map, Sparkles, Zap } from 'lucide-react';
+import { ArrowRight, Award, Flame, Gem, Map, Sparkles, Zap } from 'lucide-react';
 import { BottomSheet } from './BottomSheet';
 import { QuestList } from './QuestList';
 import { RollingNumber } from './RollingNumber';
@@ -26,11 +26,21 @@ export function CompletionSheet({ open, node, summary, onClose, onNext }: Props)
   return (
     <BottomSheet open={open} onClose={onClose}>
       <div className="text-center">
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">Investigation complete</p>
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">
+          {summary.bothModesMastered && summary.firstModeClear ? 'Case mastered in both modes' : 'Investigation complete'}
+        </p>
         <h2 className="mt-1 font-display text-3xl text-white">{node.title}</h2>
-        {summary.firstClear && (
+        {summary.firstClear ? (
           <p className="mt-1 text-sm text-haze">
             A new star ignites in <b className="text-gold">{node.constellationName}</b> — collector card unlocked: {node.featuredStar}.
+          </p>
+        ) : summary.bothModesMastered && summary.firstModeClear ? (
+          <p className="mt-1 inline-flex items-center justify-center gap-1.5 text-sm text-gold-soft">
+            <Award className="h-4 w-4 text-gold" /> Both Intuition and Deep Dive conquered!
+          </p>
+        ) : (
+          <p className="mt-1 text-sm text-haze">
+            Tip: flip the Math Dial to {summary.mode === 'intuition' ? 'Deep Dive' : 'Intuition'} to master both sides of this case.
           </p>
         )}
       </div>

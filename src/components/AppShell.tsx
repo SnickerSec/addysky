@@ -1,8 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
-import { Sparkles } from 'lucide-react';
+import { usePathname } from 'next/navigation';
 import { useStore } from './StoreProvider';
 import { HUD } from './HUD';
 import { BottomNav } from './BottomNav';
@@ -11,14 +10,8 @@ import { CalibrationSheet, StreakRepairSheet } from './RecoverySheets';
 import { Notices } from './Notices';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { state, hydrated } = useStore();
+  const { state } = useStore();
   const pathname = usePathname();
-  const router = useRouter();
-
-  // First-touch: everything funnels into Case 00 until it's solved.
-  useEffect(() => {
-    if (hydrated && state.isFirstVisit && pathname !== '/') router.replace('/');
-  }, [hydrated, state.isFirstVisit, pathname, router]);
 
   useEffect(() => {
     if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) {
@@ -26,22 +19,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  if (!hydrated) {
-    return (
-      <div className="grid min-h-dvh place-items-center">
-        <div className="flex flex-col items-center gap-3">
-          <span className="relative grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-gold to-nebula text-ink">
-            <span className="absolute inset-0 animate-pulseRing rounded-2xl bg-gold/40" />
-            <Sparkles className="h-8 w-8" />
-          </span>
-          <span className="font-display text-xl text-white">AstraCase</span>
-        </div>
-      </div>
-    );
-  }
-
-  if (state.isFirstVisit) {
-    return <div className="min-h-dvh pb-[var(--safe-bottom)] pt-[var(--safe-top)]">{pathname === '/' ? children : null}</div>;
+  // First-touch onboarding on `/` renders full-bleed without the HUD/nav chrome.
+  // Direct visits to /atlas, /sandbox, /daily, /league, or /case/* render immediately for SSR & deep-linking.
+  if (pathname === '/' && state.isFirstVisit) {
+    return <div className="min-h-dvh pb-[var(--safe-bottom)] pt-[var(--safe-top)]">{children}</div>;
   }
 
   return (

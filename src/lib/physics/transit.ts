@@ -54,6 +54,42 @@ export function relativeFlux(x: number, y: number, k: number): number {
   return 1 - circleOverlapArea(1, k, d) / Math.PI;
 }
 
+/**
+ * F/F₀ with quadratic stellar limb darkening: I(μ) = 1 − u1(1 − μ) − u2(1 − μ)², μ = √(1 − r²).
+ * Integrates exact planet-annulus overlap over concentric stellar rings for smooth, U-shaped transits.
+ */
+export function relativeFluxLimbDarkened(x: number, y: number, k: number, u1 = 0.4, u2 = 0.26, rings = 16): number {
+  const d = Math.hypot(x, y);
+  if (d >= 1 + k) return 1;
+  let totalFlux = 0;
+  let blockedFlux = 0;
+  let prevArea = 0;
+  let prevR = 0;
+  for (let i = 1; i <= rings; i++) {
+    const r = i / rings;
+    const rMid = (prevR + r) * 0.5;
+    const mu = Math.sqrt(Math.max(0, 1 - rMid * rMid));
+    const oneMinusMu = 1 - mu;
+    const intensity = 1 - u1 * oneMinusMu - u2 * oneMinusMu * oneMinusMu;
+    const ringArea = Math.PI * (r * r - prevR * prevR);
+    totalFlux += ringArea * intensity;
+    const area = circleOverlapArea(r, k, d);
+    const delta = Math.max(0, area - prevArea);
+    blockedFlux += delta * intensity;
+    prevArea = area;
+    prevR = r;
+  }
+  return Math.max(0, 1 - blockedFlux / totalFlux);
+}
+
+/** Smart inclination slider minimum (degrees) so transiting orbits span ~half the slider. */
+export function inclinationSliderMin(orbitalDistance: number, starRadius: number): number {
+  const aOverR = (orbitalDistance * SUN_RADII_PER_AU) / starRadius;
+  const halfSpanDeg = (180 / Math.PI) * Math.asin(Math.min(1, 2.2 / Math.max(1, aOverR)));
+  const raw = 90 - halfSpanDeg;
+  return Math.max(80, Math.min(89.2, Math.floor(raw * 20) / 20));
+}
+
 export function radiusFromDepth(depth: number, starRadius: number): number {
   return Math.sqrt(depth) * starRadius * EARTH_RADII_PER_SUN;
 }

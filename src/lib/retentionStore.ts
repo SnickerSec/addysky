@@ -24,6 +24,8 @@ export interface RetentionState {
   charges: number; // 0 to 5
   xpBoostExpiresAt: number | null; // Epoch ms
   completedNodeIds: string[];
+  /** Tracks which modes ('intuition' | 'deep_dive') have been mastered per node ID. */
+  completedModes: Record<string, MathMode[]>;
   missedConcepts: string[]; // Node IDs missed, used for Charge Calibration Review
   dailyQuests: DailyQuest[];
   soundEnabled: boolean;
@@ -174,6 +176,7 @@ export function createInitialState(now: Date = new Date()): RetentionState {
     charges: MAX_CHARGES,
     xpBoostExpiresAt: null,
     completedNodeIds: [],
+    completedModes: {},
     missedConcepts: [],
     dailyQuests: questsForDay(today),
     soundEnabled: true,
@@ -186,6 +189,63 @@ export function createInitialState(now: Date = new Date()): RetentionState {
   };
 }
 
+export function sanitizeLoadedState(parsed: Partial<RetentionState>, now: Date = new Date()): RetentionState {
+  const base = createInitialState(now);
+  const completedNodeIds = Array.isArray(parsed.completedNodeIds)
+    ? parsed.completedNodeIds.filter((id): id is string => typeof id === 'string')
+    : [];
+  const rawModes =
+    parsed.completedModes && typeof parsed.completedModes === 'object' && !Array.isArray(parsed.completedModes)
+      ? parsed.completedModes
+      : {};
+  const completedModes: Record<string, MathMode[]> = {};
+  for (const [k, v] of Object.entries(rawModes)) {
+    if (Array.isArray(v)) {
+      const clean = v.filter((m): m is MathMode => m === 'intuition' || m === 'deep_dive');
+      if (clean.length > 0) completedModes[k] = Array.from(new Set(clean));
+    }
+  }
+  // Backfill older saves that recorded completedNodeIds before completedModes existed.
+  for (const id of completedNodeIds) {
+    if (!completedModes[id] || completedModes[id].length === 0) {
+      completedModes[id] = [parsed.mathMode === 'deep_dive' ? 'deep_dive' : 'intuition'];
+    }
+  }
+  const leagueTier = TIERS.includes(parsed.leagueTier as LeagueTier) ? (parsed.leagueTier as LeagueTier) : base.leagueTier;
+  const mathMode: MathMode = parsed.mathMode === 'deep_dive' ? 'deep_dive' : 'intuition';
+  return {
+    ...base,
+    ...parsed,
+    mathMode,
+    leagueTier,
+    xp: typeof parsed.xp === 'number' && Number.isFinite(parsed.xp) ? Math.max(0, Math.round(parsed.xp)) : base.xp,
+    weeklyLeagueXp:
+      typeof parsed.weeklyLeagueXp === 'number' && Number.isFinite(parsed.weeklyLeagueXp)
+        ? Math.max(0, Math.round(parsed.weeklyLeagueXp))
+        : base.weeklyLeagueXp,
+    gems: typeof parsed.gems === 'number' && Number.isFinite(parsed.gems) ? Math.max(0, Math.round(parsed.gems)) : base.gems,
+    streakCount:
+      typeof parsed.streakCount === 'number' && Number.isFinite(parsed.streakCount) ? Math.max(0, Math.round(parsed.streakCount)) : base.streakCount,
+    bestStreak:
+      typeof parsed.bestStreak === 'number' && Number.isFinite(parsed.bestStreak) ? Math.max(0, Math.round(parsed.bestStreak)) : base.bestStreak,
+    nebulaShields:
+      typeof parsed.nebulaShields === 'number' && Number.isFinite(parsed.nebulaShields)
+        ? Math.max(0, Math.min(MAX_SHIELDS, Math.round(parsed.nebulaShields)))
+        : base.nebulaShields,
+    charges:
+      typeof parsed.charges === 'number' && Number.isFinite(parsed.charges)
+        ? Math.max(0, Math.min(MAX_CHARGES, Math.round(parsed.charges)))
+        : base.charges,
+    completedNodeIds,
+    completedModes,
+    missedConcepts: Array.isArray(parsed.missedConcepts)
+      ? parsed.missedConcepts.filter((id): id is string => typeof id === 'string').slice(-12)
+      : [],
+    dailyQuests: Array.isArray(parsed.dailyQuests) && parsed.dailyQuests.length > 0 ? parsed.dailyQuests : base.dailyQuests,
+    notices: Array.isArray(parsed.notices) ? parsed.notices : [],
+  };
+}
+
 export function loadState(): RetentionState {
   const base = createInitialState();
   if (typeof window === 'undefined') return base;
@@ -193,9 +253,43 @@ export function loadState(): RetentionState {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return base;
     const parsed = JSON.parse(raw) as Partial<RetentionState>;
-    return { ...base, ...parsed, notices: Array.isArray(parsed.notices) ? parsed.notices : [] };
+    return sanitizeLoadedState(parsed);
   } catch {
     return base;
+  }
+}
+
+export function exportStateJson(s: RetentionState): string {
+  return JSON.stringify(
+    {
+      app: 'AstraCase',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      state: s,
+    },
+    null,
+    2,
+  );
+}
+
+export function importStateJson(
+  raw: string,
+  now: Date = new Date(),
+): { ok: true; state: RetentionState } | { ok: false; error: string } {
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object') return { ok: false, error: 'Backup file is not a valid JSON object.' };
+    const candidate =
+      parsed.app === 'AstraCase' && parsed.state && typeof parsed.state === 'object'
+        ? (parsed.state as Partial<RetentionState>)
+        : 'completedNodeIds' in parsed || 'xp' in parsed
+          ? (parsed as Partial<RetentionState>)
+          : null;
+    if (!candidate) return { ok: false, error: 'This does not look like an AstraCase save backup.' };
+    const sanitized = rollover(sanitizeLoadedState(candidate, now), now);
+    return { ok: true, state: sanitized };
+  } catch {
+    return { ok: false, error: 'Could not read JSON — check that the full backup text was pasted.' };
   }
 }
 
@@ -386,6 +480,9 @@ export interface CompletionSummary {
   boostGranted: boolean;
   boostExpiresAt: number | null;
   firstClear: boolean;
+  firstModeClear: boolean;
+  bothModesMastered: boolean;
+  mode: MathMode;
 }
 
 export function completeInvestigation(
@@ -393,16 +490,22 @@ export function completeInvestigation(
   nodeId: string,
   xpReward: number,
   isSpectra: boolean,
+  mode: MathMode = s.mathMode,
 ): { state: RetentionState; summary: CompletionSummary } {
   const firstClear = !s.completedNodeIds.includes(nodeId);
+  const existingModes = s.completedModes[nodeId] ?? [];
+  const firstModeClear = !existingModes.includes(mode);
+  const nextNodeModes: MathMode[] = firstModeClear ? [...existingModes, mode] : existingModes;
+  const bothModesMastered = nextNodeModes.includes('intuition') && nextNodeModes.includes('deep_dive');
   const questsBefore = s.dailyQuests;
-  const base = firstClear ? xpReward : Math.round(xpReward / 2);
+  const base = firstClear ? xpReward : firstModeClear ? Math.round(xpReward * 0.75) : Math.round(xpReward / 2);
   let { state, gained } = awardXp(s, base);
-  const gemsGained = firstClear ? 10 : 3;
+  const gemsGained = firstClear ? 10 : firstModeClear ? 8 : 3;
   state = {
     ...state,
     gems: state.gems + gemsGained,
     completedNodeIds: firstClear ? [...state.completedNodeIds, nodeId] : state.completedNodeIds,
+    completedModes: { ...state.completedModes, [nodeId]: nextNodeModes },
     missedConcepts: state.missedConcepts,
   };
   state = bumpQuest(state, 'complete_investigation');
@@ -428,6 +531,9 @@ export function completeInvestigation(
       boostGranted,
       boostExpiresAt: state.xpBoostExpiresAt,
       firstClear,
+      firstModeClear,
+      bothModesMastered,
+      mode,
     },
   };
 }

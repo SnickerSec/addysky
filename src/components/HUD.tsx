@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
-import { Backpack, BatteryCharging, Flame, Gem, Lightbulb, Map, Shield, Sigma, Sparkles, Telescope, Trophy, Volume2, VolumeX, Zap } from 'lucide-react';
+import { Backpack, BatteryCharging, Compass, Flame, Gem, Lightbulb, Map, Shield, Sigma, Sparkles, Telescope, Trophy, Volume2, VolumeX, Zap } from 'lucide-react';
 import { formatCountdown, useNow, useStore } from './StoreProvider';
 import { RollingNumber } from './RollingNumber';
 import { BottomSheet } from './BottomSheet';
@@ -22,7 +22,7 @@ export function MathDial({ compact = false }: { compact?: boolean }) {
       aria-label="Math Dial"
       className="flex shrink-0 items-center rounded-full border border-card-line bg-ink-700 p-0.5"
     >
-      {opts.map(({ id, label, Icon }) => {
+      {opts.map(({ id, label, Icon }, idx) => {
         const on = state.mathMode === id;
         return (
           <button
@@ -30,8 +30,18 @@ export function MathDial({ compact = false }: { compact?: boolean }) {
             role="radio"
             aria-checked={on}
             aria-label={label}
+            tabIndex={on ? 0 : -1}
             onClick={() => !on && setMathMode(id)}
-            className={`flex h-11 items-center justify-center gap-1.5 rounded-full text-xs font-semibold transition ${
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                const next = opts[(idx + 1) % opts.length];
+                setMathMode(next.id);
+                const sibling = e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[(idx + 1) % opts.length];
+                sibling?.focus();
+              }
+            }}
+            className={`flex h-11 items-center justify-center gap-1.5 rounded-full text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
               compact ? 'w-11' : 'px-3'
             } ${on ? (id === 'intuition' ? 'bg-gold text-ink' : 'bg-nebula text-ink') : 'text-haze hover:text-white'}`}
           >
@@ -122,6 +132,7 @@ function XpStat() {
 const NAV = [
   { href: '/atlas', label: 'Atlas', Icon: Map },
   { href: '/daily', label: 'Daily Sky', Icon: Telescope },
+  { href: '/sandbox', label: 'Lab', Icon: Compass },
   { href: '/league', label: 'League', Icon: Trophy },
 ];
 
@@ -129,6 +140,8 @@ export function HUD() {
   const { state, toggleSound, setUi } = useStore();
   const pathname = usePathname();
   const [sheet, setSheet] = useState<null | 'streak' | 'charges'>(null);
+  const skyDue = state.dailySkyDate !== dateKey();
+  const claimable = state.dailyQuests.some((q) => q.progress >= q.target && !q.claimed);
 
   return (
     <>
@@ -142,30 +155,33 @@ export function HUD() {
           </Link>
           <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
             {NAV.map(({ href, label, Icon }) => {
-              const on = pathname.startsWith(href);
+              const on = href === '/atlas' ? pathname.startsWith('/atlas') || pathname.startsWith('/case') : pathname.startsWith(href);
+              const showDot = href === '/daily' && skyDue;
               return (
                 <Link
                   key={href}
                   href={href}
-                  className={`flex h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium ${
+                  className={`relative flex h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium ${
                     on ? 'bg-white/10 text-white' : 'text-haze hover:text-white'
                   }`}
                 >
                   <Icon className="h-4 w-4" />
                   {label}
+                  {showDot && <span aria-label="Ready today" className="h-2 w-2 rounded-full bg-coral" />}
                 </Link>
               );
             })}
             <button
               onClick={() => setUi({ fieldKitOpen: true })}
-              className="flex h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium text-haze hover:text-white"
+              className="relative flex h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium text-haze hover:text-white"
             >
               <Backpack className="h-4 w-4" /> Field Kit
+              {claimable && <span aria-label="Quest reward claimable" className="h-2 w-2 rounded-full bg-gold" />}
             </button>
           </nav>
           <div className="flex min-w-0 flex-1 items-center justify-between gap-0.5 md:flex-none md:justify-end md:gap-2">
             <StreakStat onOpen={() => setSheet('streak')} />
-            <ChargeStat onOpen={() => setSheet('charges')} />
+            <ChargeStat onOpen={() => (state.charges <= 0 ? setUi({ calibrationOpen: true }) : setSheet('charges'))} />
             <GemStat />
             <XpStat />
             <div className="md:hidden">

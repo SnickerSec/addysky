@@ -7,7 +7,6 @@ export const KMS_PER_AU_YR = 4.740470463533348;
 export const MU_SUN = 4 * Math.PI * Math.PI;
 /** A planet that comes closer than this (≈ 9 solar radii) is treated as a star-crash. */
 export const CRASH_RADIUS_AU = 0.045;
-export const ESCAPE_RADIUS_FACTOR = 14;
 
 export interface OrbitalParams {
   starMass: number; // M☉

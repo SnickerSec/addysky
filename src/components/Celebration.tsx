@@ -31,6 +31,7 @@ export function Celebration({ trigger, originY = 0.38 }: { trigger: number; orig
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (!trigger) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const canvas = ref.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');

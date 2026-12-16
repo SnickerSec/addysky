@@ -15,17 +15,19 @@ const STARS = makeStarfield(120, 3);
 
 function StarGlow({ temperature }: { temperature: number }) {
   const shown = useRef(temperature);
-  const ref = useAnimatedCanvas((ctx, w, h, dt, t) => {
-    shown.current += (temperature - shown.current) * (1 - Math.exp(-dt * 8));
+  const ref = useAnimatedCanvas((ctx, w, h, dt, t, reducedMotion) => {
+    shown.current = reducedMotion
+      ? temperature
+      : shown.current + (temperature - shown.current) * (1 - Math.exp(-dt * 8));
     const T = shown.current;
     ctx.fillStyle = '#080A12';
     ctx.fillRect(0, 0, w, h);
-    drawStarfield(ctx, STARS, w, h, t);
+    drawStarfield(ctx, STARS, w, h, t, reducedMotion);
     const rgb = kelvinToRgb(T);
     const cx = w * 0.42;
     const cy = h * 0.52;
     const r = Math.min(w, h) * 0.17;
-    const pulse = 1 + 0.03 * Math.sin(t * 2);
+    const pulse = reducedMotion ? 1 : 1 + 0.03 * Math.sin(t * 2);
     // rays
     ctx.save();
     ctx.translate(cx, cy);
@@ -88,7 +90,7 @@ function StarGlow({ temperature }: { temperature: number }) {
 }
 
 export default function Home() {
-  const { state, completeFirstVisit } = useStore();
+  const { state, hydrated, completeFirstVisit, skipFirstVisit } = useStore();
   const router = useRouter();
   const [T, setT] = useState(3200);
   const [phase, setPhase] = useState<'play' | 'solved'>('play');
@@ -98,10 +100,10 @@ export default function Home() {
   const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
-    if (!state.isFirstVisit) router.replace('/atlas');
-  }, [state.isFirstVisit, router]);
+    if (hydrated && !state.isFirstVisit && !leaving) router.replace('/atlas');
+  }, [hydrated, state.isFirstVisit, leaving, router]);
 
-  if (!state.isFirstVisit) return null;
+  if (hydrated && !state.isFirstVisit && !leaving) return null;
 
   const lockIn = () => {
     if (T < 9500) {
@@ -128,18 +130,40 @@ export default function Home() {
   };
 
   const finish = () => {
+    if (leaving) return;
     play('streak');
     setLeaving(true);
-    completeFirstVisit();
-    router.push('/atlas');
+    window.setTimeout(() => {
+      completeFirstVisit();
+      router.push('/atlas');
+    }, 280);
+  };
+
+  const skipIntro = () => {
+    if (leaving) return;
+    play('tap');
+    setLeaving(true);
+    window.setTimeout(() => {
+      skipFirstVisit();
+      router.push('/atlas');
+    }, 220);
   };
 
   return (
-    <div className={`mx-auto flex min-h-dvh max-w-lg flex-col transition-opacity duration-500 ${leaving ? 'opacity-0' : ''}`}>
+    <div className={`mx-auto flex min-h-dvh max-w-lg flex-col transition-opacity duration-300 ${leaving ? 'opacity-0' : ''}`}>
       <Celebration trigger={burst} />
-      <div className="px-5 pt-5">
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">Case 00 · Your first mystery</p>
-        <h1 className="mt-1 font-display text-[28px] leading-tight text-white">Why do stars have colors?</h1>
+      <div className="flex items-start justify-between gap-3 px-5 pt-5">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">Case 00 · Your first mystery</p>
+          <h1 className="mt-1 font-display text-[28px] leading-tight text-white">Why do stars have colors?</h1>
+        </div>
+        <button
+          type="button"
+          onClick={skipIntro}
+          className="mt-1 shrink-0 rounded-xl px-3 py-2 text-xs font-semibold text-haze transition hover:bg-white/5 hover:text-white"
+        >
+          Skip →
+        </button>
       </div>
       <div className="relative mx-3 mt-4 h-[42dvh] overflow-hidden rounded-3xl border border-white/10">
         <StarGlow temperature={T} />
@@ -170,7 +194,9 @@ export default function Home() {
                 }}
               />
             </div>
-            {feedback && <p className="mt-4 animate-fade rounded-2xl border border-coral/30 bg-coral/5 p-3 text-sm text-coral-soft">{feedback}</p>}
+            <div aria-live="polite" aria-atomic="true">
+              {feedback && <p className="mt-4 animate-fade rounded-2xl border border-coral/30 bg-coral/5 p-3 text-sm text-coral-soft">{feedback}</p>}
+            </div>
             <button onClick={lockIn} className="mt-6 min-h-14 w-full rounded-2xl bg-gold text-base font-bold text-ink shadow-[0_8px_30px_rgba(251,191,36,0.35)] active:scale-[0.99]">
               That’s Rigel’s color!
             </button>

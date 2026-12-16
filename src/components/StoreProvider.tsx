@@ -22,7 +22,8 @@ interface StoreApi {
   setMathMode: (m: MathMode) => void;
   toggleSound: () => void;
   completeFirstVisit: () => void;
-  completeInvestigation: (nodeId: string, xpReward: number, isSpectra: boolean) => S.CompletionSummary;
+  skipFirstVisit: () => void;
+  completeInvestigation: (nodeId: string, xpReward: number, isSpectra: boolean, mode?: MathMode) => S.CompletionSummary;
   loseCharge: (nodeId: string) => number;
   restoreCharges: (conceptId: string | null) => void;
   markSpectraInspected: () => void;
@@ -36,6 +37,7 @@ interface StoreApi {
   ) => { xpGained: number; gemsGained: number; streakExtended: boolean };
   repairStreak: () => void;
   dismissNotice: (id: string) => void;
+  importBackup: (raw: string) => { ok: true } | { ok: false; error: string };
   resetAll: () => void;
 }
 
@@ -77,11 +79,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => setSoundEnabled(state.soundEnabled), [state.soundEnabled]);
 
-  // Running out of charges always opens the calibration review — never a lock-out.
-  useEffect(() => {
-    if (hydrated && state.charges <= 0) setUiState((u) => ({ ...u, calibrationOpen: true }));
-  }, [hydrated, state.charges]);
-
   const setUi = useCallback((patch: Partial<UI>) => setUiState((u) => ({ ...u, ...patch })), []);
 
   const api = useMemo<StoreApi>(
@@ -102,8 +99,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (next) play('toggle');
       },
       completeFirstVisit: () => update(S.finishFirstVisit),
-      completeInvestigation: (nodeId, xpReward, isSpectra) => {
-        const { state: next, summary } = S.completeInvestigation(ref.current, nodeId, xpReward, isSpectra);
+      skipFirstVisit: () => update((s) => ({ ...s, isFirstVisit: false })),
+      completeInvestigation: (nodeId, xpReward, isSpectra, mode) => {
+        const { state: next, summary } = S.completeInvestigation(ref.current, nodeId, xpReward, isSpectra, mode ?? ref.current.mathMode);
         commit(next);
         return summary;
       },
@@ -141,6 +139,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       },
       repairStreak: () => update(S.repairStreak),
       dismissNotice: (id) => update((s) => ({ ...s, notices: s.notices.filter((n) => n.id !== id) })),
+      importBackup: (raw) => {
+        const res = S.importStateJson(raw);
+        if (!res.ok) return res;
+        commit(res.state);
+        return { ok: true };
+      },
       resetAll: () => {
         commit(S.createInitialState());
       },

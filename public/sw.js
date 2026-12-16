@@ -1,7 +1,7 @@
 // AstraCase service worker: network-first for pages, cache-first for static build assets,
 // so the installed app opens offline after one online visit.
-const CACHE = 'astracase-v1';
-const SHELL = ['/', '/atlas', '/daily', '/league', '/manifest.json', '/icons/icon-192.png'];
+const CACHE = 'astracase-v2';
+const SHELL = ['/', '/atlas', '/daily', '/sandbox', '/league', '/manifest.json', '/icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => undefined));
@@ -25,8 +25,10 @@ self.addEventListener('fetch', (event) => {
         (hit) =>
           hit ||
           fetch(req).then((res) => {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(req, copy));
+            if (res.ok) {
+              const copy = res.clone();
+              caches.open(CACHE).then((c) => c.put(req, copy));
+            }
             return res;
           }),
       ),
@@ -37,8 +39,10 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy));
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy));
+          }
           return res;
         })
         .catch(() => caches.match(req).then((hit) => hit || caches.match('/atlas'))),

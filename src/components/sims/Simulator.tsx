@@ -6,7 +6,7 @@ import { RangeSlider } from '@/components/RangeSlider';
 import { ELEMENTS, lineStrength, type ElementId } from '@/lib/physics/blackbody';
 import { describeOrbit } from '@/lib/physics/orbital';
 import { describeSpectrum } from '@/lib/physics/blackbody';
-import { describeTransit } from '@/lib/physics/transit';
+import { describeTransit, inclinationSliderMin } from '@/lib/physics/transit';
 import { OrbitalStage } from './OrbitalStage';
 import { SpectraStage } from './SpectraStage';
 import { TransitStage } from './TransitStage';
@@ -87,8 +87,9 @@ export function SimStage({ type, params }: { type: SimulatorType; params: SimPar
       inclination: params.inclination,
       orbitalDistance: params.orbitalDistance,
       ghostDepth: params.ghostDepth ?? 0,
+      referenceDepth: params.referenceDepth ?? 0,
     }),
-    [params.planetRadius, params.starRadius, params.inclination, params.orbitalDistance, params.ghostDepth],
+    [params.planetRadius, params.starRadius, params.inclination, params.orbitalDistance, params.ghostDepth, params.referenceDepth],
   );
   if (type === 'orbital_sandbox') return <OrbitalStage params={orbital} />;
   if (type === 'stellar_spectra') return <SpectraStage params={spectra} />;
@@ -115,23 +116,33 @@ interface ControlsProps {
 }
 
 export function SimControls({ type, params, locked, setParam, onInspect }: ControlsProps) {
+  const incMin =
+    type === 'exoplanet_transit'
+      ? inclinationSliderMin(params.orbitalDistance ?? 0.05, params.starRadius ?? 1)
+      : 80;
   return (
     <div className="space-y-5">
-      {SLIDERS[type].map((s) => (
-        <RangeSlider
-          key={s.key}
-          label={s.label}
-          value={params[s.key]}
-          min={s.min}
-          max={s.max}
-          step={s.step}
-          unit={s.unit}
-          format={s.format}
-          locked={locked.includes(s.key)}
-          hint={locked.includes(s.key) ? 'Locked for this mission' : s.hint}
-          onChange={(v) => setParam(s.key, v)}
-        />
-      ))}
+      {SLIDERS[type].map((s) => {
+        const isInc = type === 'exoplanet_transit' && s.key === 'inclination';
+        const min = isInc ? incMin : s.min;
+        const step = isInc && incMin > 87 ? 0.01 : s.step;
+        const val = isInc ? Math.max(min, params[s.key]) : params[s.key];
+        return (
+          <RangeSlider
+            key={s.key}
+            label={s.label}
+            value={val}
+            min={min}
+            max={s.max}
+            step={step}
+            unit={s.unit}
+            format={s.format}
+            locked={locked.includes(s.key)}
+            hint={locked.includes(s.key) ? 'Locked for this mission' : s.hint}
+            onChange={(v) => setParam(s.key, v)}
+          />
+        );
+      })}
       {type === 'stellar_spectra' && (
         <div>
           <p className="mb-2 text-[13px] font-medium text-slate-300">Element filters</p>

@@ -61,14 +61,19 @@ export default function LeaguePage() {
           </span>
           <span className="rounded-full bg-black/30 px-3 py-1.5 font-mono text-slate-200">You: #{myRank} · {state.weeklyLeagueXp} XP</span>
         </div>
-        {ahead && (
-          <p className="mt-3 flex items-center gap-2 text-sm text-gold-soft">
-            <Swords className="h-4 w-4 shrink-0 text-gold" />
-            <span>
-              Only <b className="text-white">{ahead.xp - state.weeklyLeagueXp + 1} XP</b> to pass {ahead.name} — about one investigation.
-            </span>
-          </p>
-        )}
+        {ahead && (() => {
+          const xpGap = Math.max(1, ahead.xp - state.weeklyLeagueXp + 1);
+          const estCases = Math.max(1, Math.ceil(xpGap / 50));
+          return (
+            <p className="mt-3 flex items-center gap-2 text-sm text-gold-soft">
+              <Swords className="h-4 w-4 shrink-0 text-gold" />
+              <span>
+                <b className="text-white">{xpGap} XP</b> to pass {ahead.name} — about{' '}
+                {estCases === 1 ? 'one investigation' : `${estCases} investigations`}.
+              </span>
+            </p>
+          );
+        })()}
       </section>
 
       <ol className="mt-4 space-y-1.5" aria-label="Leaderboard">
@@ -77,6 +82,7 @@ export default function LeaguePage() {
             key={e.id}
             entry={e}
             rank={i + 1}
+            total={board.length}
             promo={i < 3}
             demo={i >= board.length - 3}
             canPromote={canPromote}
@@ -95,6 +101,7 @@ export default function LeaguePage() {
 function Row({
   entry,
   rank,
+  total,
   promo,
   demo,
   canPromote,
@@ -103,6 +110,7 @@ function Row({
 }: {
   entry: LeagueEntry;
   rank: number;
+  total: number;
   promo: boolean;
   demo: boolean;
   canPromote: boolean;
@@ -125,7 +133,7 @@ function Row({
           <ChevronUp className="h-4 w-4" /> {canPromote ? 'Promotion zone' : 'Crown zone'}
         </li>
       )}
-      {rank === 13 && (
+      {rank === total - 2 && (
         <li className="flex items-center gap-2 px-1 pt-2 text-[11px] font-bold uppercase tracking-widest text-coral">
           <ChevronDown className="h-4 w-4" /> {canDemote ? 'Demotion zone' : 'Danger zone (no demotion from Protostar)'}
         </li>
