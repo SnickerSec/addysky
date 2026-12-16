@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hasProgress, mergeSaves, normalizeSave, type ProgressSave } from '@/lib/progressSave';
 import { EMPTY_META, createProgressSync, parseMeta, type SyncMeta, type SyncStatus } from '@/lib/progressSync';
 import { createInitialState, dateKey, shiftKey, type RetentionState } from '@/lib/retentionStore';
+import { passkeyName } from '@/lib/passkeyClient';
 import { createRateLimiter } from '@/lib/server/rateLimit';
 
 const NO_CAREER = { runsPlayed: 0, wins: 0, bestFloor: 0 };
@@ -199,6 +200,106 @@ describe('online saving', () => {
     expect(await b.sync.deleteOnline()).toBe(false);
     expect(b.meta.off).toBe(false);
   });
+});
+
+describe('two devices sharing a save', () => {
+  async function pair(xp: number) {
+    const server = fakeServer();
+    const a = browser(server, played(xp));
+    await a.sync.sync();
+    const b = browser(server, save());
+    await b.sync.sync();
+    return { server, a, b };
+  }
+
+  it('picks up progress from the other device when the player comes back', async () => {
+    const { a, b } = await pair(100);
+    b.local = played(150);
+    await b.sync.sync();
+    a.sync.resumed();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(a.local.state.xp).toBe(100); // Checked moments ago.
+    await vi.advanceTimersByTimeAsync(61_000);
+    a.sync.resumed();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(a.local.state.xp).toBe(150);
+  });
+
+  it('combines progress made on both', async () => {
+    const { server, a, b } = await pair(100);
+    b.local = played(150, { completedNodeIds: ['b'] });
+    await b.sync.sync();
+    a.local = played(120, { completedNodeIds: ['a'] });
+    await a.sync.sync();
+    expect(server.row?.save.state.xp).toBe(150);
+    expect(server.row?.save.state.completedNodeIds.sort()).toEqual(['a', 'b']);
+  });
+
+  it('does not let a merge undo a reset', async () => {
+    const { server, a, b } = await pair(100);
+    b.local = played(150);
+    await b.sync.sync();
+    a.sync.replaceOnline();
+    a.local = save();
+    await a.sync.sync();
+    expect(a.local.state.xp).toBe(0);
+    expect(server.row?.save.state.xp).toBe(0);
+    expect(a.meta.replace).toBe(false);
+    const reopened = browser(server, b.local, b.meta);
+    await reopened.sync.sync();
+    expect(reopened.local.state.xp).toBe(0);
+  });
+
+  it('stays local when the save was deleted from the other device', async () => {
+    const { server, a } = await pair(100);
+    server.status = 410;
+    a.local = played(130);
+    await a.sync.sync();
+    server.status = 0;
+    server.row = null;
+    a.sync.changed();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(a.status).toBe('off');
+    expect(a.local.state.xp).toBe(130);
+    expect(server.row).toBeNull();
+  });
+});
+
+describe('signing in with a passkey', () => {
+  const remote = (s: ProgressSave) => ({ save: s, revision: 7, protected: true });
+
+  it('brings the save to a new device and keeps the signed-in profile', async () => {
+    const server = fakeServer();
+    const mine = played(400, { profile: { nickname: 'Comet Fox', icon: 'moon' } });
+    server.cookie = true;
+    server.row = { save: mine, revision: 7 };
+    const b = browser(server, played(20, { completedNodeIds: ['b'], profile: { nickname: 'Other', icon: 'sun' } }));
+    await b.sync.signIn(async () => remote(mine));
+    expect(b.local.state).toMatchObject({ xp: 400, completedNodeIds: ['b'], profile: { nickname: 'Comet Fox' } });
+    expect(b.meta.protected).toBe(true);
+    expect(server.row?.save.state.completedNodeIds).toEqual(['b']);
+    expect(b.status).toBe('saved');
+  });
+
+  it('turns online saving back on, and changes nothing if it fails', async () => {
+    const server = fakeServer();
+    server.cookie = true;
+    server.row = { save: played(400), revision: 7 };
+    const b = browser(server, played(20), { ...EMPTY_META, off: true });
+    await expect(b.sync.signIn(async () => Promise.reject(new Error('no')))).rejects.toThrow('no');
+    expect(b.local.state.xp).toBe(20);
+    expect(b.meta.off).toBe(true);
+    await b.sync.signIn(async () => remote(played(400)));
+    expect(b.meta.off).toBe(false);
+    expect(b.local.state.xp).toBe(400);
+  });
+});
+
+it('names passkeys the way each device does', () => {
+  expect(passkeyName('Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X)', 5)).toBe('Face ID');
+  expect(passkeyName('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 5)).toBe('Face ID');
+  expect(passkeyName('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 0)).toBe('Touch ID');
+  expect(passkeyName('Mozilla/5.0 (Linux; Android 16)', 5)).toBe('a passkey');
 });
 
 describe('mergeSaves', () => {

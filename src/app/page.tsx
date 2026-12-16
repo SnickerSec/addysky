@@ -3,12 +3,13 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { ArrowRight, BookOpen, Check, ChevronDown, Play, Search, X } from 'lucide-react';
+import { RestoreLink } from '@/components/PasskeyControls';
 import { useStore } from '@/components/StoreProvider';
 import { getNode, nextInvestigation } from '@/data/curriculum';
 import { UNITS, readingSection, readingUrl, searchTopics, topicForNode, type Topic } from '@/data/units';
 
 export default function StudyPage() {
-  const { state } = useStore();
+  const { state, hydrated } = useStore();
   const [query, setQuery] = useState('');
   const completed = state.completedNodeIds;
   const searching = query.trim() !== '';
@@ -81,6 +82,7 @@ export default function StudyPage() {
               New here? Try the one-minute intro
             </Link>
           )}
+          {hydrated && state.isFirstVisit && <RestoreLink />}
 
           <h2 className="mb-3 mt-6 font-display text-2xl text-white">Browse by unit</h2>
           <div className="space-y-3">
