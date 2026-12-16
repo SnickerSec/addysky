@@ -53,6 +53,7 @@ interface Props {
   targetStatuses?: Statuses;
   onClick?: () => void;
   onPointerDown?: PointerEventHandler<HTMLButtonElement>;
+  onHover?: () => void;
   priceTag?: number;
   disabledReason?: string;
   /** Entrance animation style. */
@@ -114,6 +115,7 @@ export function SpireCard({
   targetStatuses,
   onClick,
   onPointerDown,
+  onHover,
   priceTag,
   disabledReason,
   entrance = 'none',
@@ -175,6 +177,7 @@ export function SpireCard({
       type="button"
       onClick={onClick}
       onPointerDown={onPointerDown}
+      onMouseEnter={interactive && onHover ? onHover : undefined}
       disabled={!onClick || !playable || motionState !== 'idle'}
       aria-label={`${def.name}${card.upgraded ? ' upgraded' : ''}, ${cost} energy, ${def.type}. ${desc}`}
       title={disabledReason ?? def.flavor}
