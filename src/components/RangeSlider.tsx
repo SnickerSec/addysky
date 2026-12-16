@@ -25,6 +25,7 @@ const SPOKEN_UNIT: Record<string, string> = {
   'R☉': 'solar radii',
   'R⊕': 'Earth radii',
   '°': 'degrees',
+  'L☉': 'solar luminosities',
 };
 
 export function RangeSlider({ label, value, min, max, step, unit, onChange, format, locked, accent = '#FBBF24', hint }: Props) {

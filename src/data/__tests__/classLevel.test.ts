@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { spectralClass, wienPeakNm } from '@/lib/physics/blackbody';
 import { circularVelocityKms, escapeVelocityKms } from '@/lib/physics/orbital';
+import { eventHorizonKm, lifeStages, luminosity, mainSequenceLifetimeYears, mainSequenceLuminosity, stageAt, starGroup } from '@/lib/physics/stars';
 import { transitGeometry } from '@/lib/physics/transit';
 import { CLASS_CONTENT } from '../classLevel';
-import { CURRICULUM } from '../curriculum';
+import { CURRICULUM, REVIEW_BANK, STAR_CHART, getNode } from '../curriculum';
 import { UNITS, searchTopics } from '../units';
 
 const target = (id: string) => CLASS_CONTENT[id].question.numericTarget!;
@@ -24,6 +25,49 @@ describe('Class level answers match the simulators', () => {
     within(target('3.1').expectedValue, transitGeometry({ ...base, planetRadius: 3.9, orbitalDistance: 0.05 }).depth * 100, 0.5);
     within(transitGeometry({ ...base, planetRadius: 2, orbitalDistance: target('3.2').expectedValue }).periodDays, 88, 0.5);
   });
+  it('the H-R diagram', () => {
+    within(luminosity(target('4.1').expectedValue, 2886), 100, 0.5);
+    const deep = getNode('4.1')!.content.deep_dive.question.numericTarget!;
+    within(luminosity(deep.expectedValue, 12100), 120000, 0.5);
+    within(luminosity(44, 3900), 400, 2);
+  });
+  it('star lifetimes', () => {
+    within(target('4.2').expectedValue, mainSequenceLifetimeYears(4) / 1e6, 0.5);
+    const { intuition, deep_dive } = getNode('4.2')!.content;
+    within(mainSequenceLifetimeYears(intuition.question.numericTarget!.expectedValue), 4e9, 0.5);
+    within(mainSequenceLuminosity(2), 11.3, 0.5);
+    within(deep_dive.question.numericTarget!.expectedValue, mainSequenceLifetimeYears(2) / 1e9, 0.5);
+  });
+  it('black holes', () => {
+    within(target('4.3').expectedValue, eventHorizonKm(6), 0.5);
+    within(getNode('4.3')!.content.deep_dive.question.numericTarget!.expectedValue, eventHorizonKm(6.5e9) / 1.496e8, 0.5);
+  });
+});
+
+describe('star physics', () => {
+  it('puts well-known stars in the right group', () => {
+    expect(starGroup(1, 5772)).toBe('Main sequence');
+    expect(starGroup(1.71, 9940)).toBe('Main sequence');
+    expect(starGroup(0.154, 3040)).toBe('Main sequence');
+    expect(starGroup(44, 3900)).toBe('Giant');
+    expect(starGroup(40, 2886)).toBe('Giant');
+    expect(starGroup(764, 3500)).toBe('Supergiant');
+    expect(starGroup(79, 12100)).toBe('Supergiant');
+    expect(starGroup(0.0084, 25000)).toBe('White dwarf');
+  });
+  it('lifetimes are close to the textbook table', () => {
+    // OpenStax Astronomy 2e, Table 22.1 (mass, years)
+    for (const [m, years] of [[40, 1e6], [16, 1e7], [3.3, 5e8], [1.7, 2.7e9], [1.1, 9e9], [0.8, 14e9]]) within(mainSequenceLifetimeYears(m), years, 26);
+  });
+  it('stages cover the whole slider and end correctly', () => {
+    for (const [m, end] of [[0.15, 'white_dwarf'], [1, 'white_dwarf'], [9, 'white_dwarf'], [20, 'neutron_star'], [60, 'black_hole']] as const) {
+      const s = lifeStages(m);
+      expect(s[0].from).toBe(0);
+      s.slice(1).forEach((x, i) => expect(x.from).toBe(s[i].to));
+      expect(s.at(-1)!.to).toBe(100);
+      expect(stageAt(m, 100).id).toBe(end);
+    }
+  });
 });
 
 describe('content is complete', () => {
@@ -33,6 +77,13 @@ describe('content is complete', () => {
       expect(CLASS_CONTENT[n.id].hints).toHaveLength(3);
       expect(CLASS_CONTENT[n.id].practice).toHaveLength(3);
       expect(linked).toContain(n.id);
+    }
+  });
+  it('every multiple-choice option has feedback, and every investigation has review questions and a star chart', () => {
+    for (const n of CURRICULUM) {
+      for (const { question: q } of [...Object.values(n.content), CLASS_CONTENT[n.id]]) for (const o of q.options ?? []) expect(q.consequenceFeedback[o]).toBeTruthy();
+      expect(REVIEW_BANK.filter((r) => r.nodeId === n.id).length).toBeGreaterThanOrEqual(2);
+      expect(Object.keys(STAR_CHART)).toContain(n.constellationName);
     }
   });
   it('every practice problem has exactly one answer type', () => {

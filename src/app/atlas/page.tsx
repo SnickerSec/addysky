@@ -108,8 +108,8 @@ export default function AtlasPage() {
             <h2 className="font-display text-2xl text-white">Personal sky chart</h2>
             <span className="text-xs text-haze">Tap a constellation to explore stars</span>
           </div>
-          <div className="grid grid-cols-3 gap-2 md:gap-3">
-            {(['Lyra', 'Orion', 'Cygnus'] as const).map((c, i) => {
+          <div className="grid grid-cols-2 gap-2 min-[480px]:grid-cols-4 md:gap-3">
+            {(['Lyra', 'Orion', 'Cygnus', 'Taurus'] as const).map((c, i) => {
               const nodes = CURRICULUM.filter((n) => n.caseNumber === i + 1);
               const lit = nodes.filter((n) => completed.includes(n.id)).length / nodes.length;
               return (
@@ -203,7 +203,7 @@ function StarPath({
         })}
       </svg>
       {/* case labels */}
-      {([1, 2, 3] as const).map((c) => {
+      {([1, 2, 3, 4] as const).map((c) => {
         const first = CURRICULUM.find((n) => n.caseNumber === c)!;
         const y = pos(first).y - 22;
         const left = first.coordinates.x < 50;
@@ -306,7 +306,7 @@ function ConstellationMap({
           );
         })}
         {chart.stars.map((s, i) => {
-          const on = litStars.has(i);
+          const on = lit === 1 || litStars.has(i);
           const r = Math.max(1.4, 3.6 - s.mag * 0.55);
           return (
             <circle
