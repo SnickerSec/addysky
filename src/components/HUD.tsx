@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
-import { Backpack, BookOpen, Flame, Gem, GraduationCap, Lightbulb, Map, Shield, Sigma, Sparkles, Telescope, Volume2, VolumeX, Zap } from 'lucide-react';
+import { Backpack, BookOpen, Compass, Flame, Gem, GraduationCap, Lightbulb, Map, Shield, Sigma, Sparkles, Telescope, Volume2, VolumeX, Zap } from 'lucide-react';
 import { formatCountdown, useNow, useStore } from './StoreProvider';
 import { RollingNumber } from './RollingNumber';
 import { BottomSheet } from './BottomSheet';
@@ -18,7 +18,7 @@ export function MathDial() {
     { id: 'deep_dive' as const, label: 'Deep Dive', Icon: Sigma, on: 'bg-nebula text-ink' },
   ];
   return (
-    <div role="group" aria-label="Math level" className="flex w-full items-center rounded-full border border-card-line bg-ink-700 p-0.5 lg:w-auto">
+    <div role="group" aria-label="Math level" className="flex w-full items-center rounded-full border border-card-line bg-ink-700 p-0.5">
       {opts.map(({ id, label, Icon, on: onClass }) => {
         const on = state.mathMode === id;
         return (
@@ -95,54 +95,57 @@ const NAV = [
   { href: '/', label: 'Study', Icon: BookOpen },
   { href: '/atlas', label: 'Atlas', Icon: Map },
   { href: '/daily', label: 'Daily Sky', Icon: Telescope },
+  { href: '/sandbox', label: 'Lab', Icon: Compass },
 ];
 
 export function HUD() {
   const { state, toggleSound, setUi } = useStore();
   const pathname = usePathname();
   const [sheet, setSheet] = useState<null | 'streak'>(null);
+  const skyDue = state.dailySkyDate !== dateKey();
+  const claimable = state.dailyQuests.some((q) => q.progress >= q.target && !q.claimed);
 
   return (
     <>
       <header className="fixed inset-x-0 top-0 z-40 border-b border-white/5 bg-ink/95 pt-[var(--safe-top)] backdrop-blur-xl">
         <div className="mx-auto flex h-[var(--hud-h)] max-w-6xl items-center justify-between gap-1 px-2 sm:px-4">
-          <Link href="/" className="hidden items-center gap-2 md:flex" aria-label="AstraCase home">
+          <Link href="/" className="hidden items-center gap-2 md:flex" aria-label="AddySky home">
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-gold to-nebula text-ink">
               <Sparkles className="h-5 w-5" />
             </span>
-            <span className="hidden font-display text-xl tracking-tight text-white lg:inline">AstraCase</span>
+            <span className="hidden font-display text-xl tracking-tight text-white lg:inline">AddySky</span>
           </Link>
           <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
             {NAV.map(({ href, label, Icon }) => {
-              const on = href === '/' ? pathname === '/' : pathname.startsWith(href);
+              const on = href === '/' ? pathname === '/' || pathname.startsWith('/case') || pathname.startsWith('/start') : pathname.startsWith(href);
+              const showDot = href === '/daily' && skyDue;
               return (
                 <Link
                   key={href}
                   href={href}
                   aria-current={on ? 'page' : undefined}
-                  className={`flex h-11 items-center gap-2 rounded-xl px-2 text-sm font-medium xl:px-3 ${
+                  className={`flex h-11 items-center gap-2 whitespace-nowrap rounded-xl px-2 text-sm font-medium lg:px-3 ${
                     on ? 'bg-white/10 text-white' : 'text-haze hover:text-white'
                   }`}
                 >
                   <Icon className="h-4 w-4" />
                   {label}
+                  {showDot && <span role="img" aria-label="Ready today" className="h-2 w-2 rounded-full bg-coral" />}
                 </Link>
               );
             })}
             <button
               onClick={() => setUi({ fieldKitOpen: true })}
-              className="flex h-11 items-center gap-2 rounded-xl px-2 text-sm font-medium xl:px-3 text-haze hover:text-white"
+              className="flex h-11 items-center gap-2 whitespace-nowrap rounded-xl px-2 text-sm font-medium lg:px-3 text-haze hover:text-white"
             >
               <Backpack className="h-4 w-4" /> Field Kit
+              {claimable && <span role="img" aria-label="Quest reward claimable" className="h-2 w-2 rounded-full bg-gold" />}
             </button>
           </nav>
           <div className="flex min-w-0 flex-1 items-center justify-between gap-0.5 md:flex-none md:justify-end md:gap-2">
             <StreakStat onOpen={() => setSheet('streak')} />
             <GemStat />
             <XpStat />
-            <div className="hidden lg:block">
-              <MathDial />
-            </div>
             <button
               onClick={toggleSound}
               aria-label={state.soundEnabled ? 'Mute sounds' : 'Unmute sounds'}

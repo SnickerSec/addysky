@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
 
 interface Props {
@@ -13,8 +13,12 @@ interface Props {
   dismissible?: boolean;
 }
 
-/** Mobile slide-up sheet; becomes a centred modal on md+ screens. */
+const FOCUSABLE =
+  'a[href], button:not(:disabled), textarea:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])';
+
+/** Mobile slide-up sheet; becomes a centred modal on md+ screens. Traps focus and restores it on close. */
 export function BottomSheet({ open, onClose, title, label, children, dismissible = true }: Props) {
+  const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<(() => void) | undefined>(undefined);
   closeRef.current = dismissible ? onClose : undefined;
@@ -29,7 +33,7 @@ export function BottomSheet({ open, onClose, title, label, children, dismissible
       if (e.key === 'Escape') return closeRef.current?.();
       if (e.key !== 'Tab' || !panelRef.current) return;
       // Keep Tab inside the sheet. Queried on every press because the contents change.
-      const items = [...panelRef.current.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled)')];
+      const items = [...panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null);
       const first = items[0];
       const last = items[items.length - 1];
       const active = document.activeElement;
@@ -47,13 +51,13 @@ export function BottomSheet({ open, onClose, title, label, children, dismissible
     return () => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKey);
-      if (opener?.isConnected) opener.focus();
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
     };
   }, [open]);
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center md:items-center" role="dialog" aria-modal="true" aria-label={title ?? label}>
+    <div className="fixed inset-0 z-[60] flex items-end justify-center md:items-center" role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : (label ?? 'Dialog')}>
       <button
         aria-label="Close"
         tabIndex={-1}
@@ -68,7 +72,7 @@ export function BottomSheet({ open, onClose, title, label, children, dismissible
         <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-white/15 md:hidden" />
         {(title || (dismissible && onClose)) && (
           <div className="mb-3 flex items-center justify-between gap-3">
-            {title ? <h2 className="font-display text-xl text-white">{title}</h2> : <span />}
+            {title ? <h2 id={titleId} className="font-display text-xl text-white">{title}</h2> : <span />}
             {dismissible && onClose && (
               <button
                 onClick={onClose}

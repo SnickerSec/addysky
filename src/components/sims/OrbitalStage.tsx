@@ -1,6 +1,7 @@
 'use client';
 
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { Pause, Play, RotateCcw } from 'lucide-react';
 import { useAnimatedCanvas, makeStarfield, drawStarfield } from '@/lib/useCanvas';
 import {
   CRASH_RADIUS_AU,
@@ -24,16 +25,21 @@ interface SimState {
 }
 
 const STARS = makeStarfield(140, 11);
+const SPEEDS = [0.5, 1, 2] as const;
 
 export function OrbitalStage({ params }: { params: OrbitalParams }) {
   const el = useMemo(() => orbitElements(params), [params]);
   const key = `${params.starMass}|${params.distance}|${params.velocity}`;
   const sim = useRef<SimState | null>(null);
+  const [paused, setPaused] = useState(false);
+  const [speedIdx, setSpeedIdx] = useState(1);
+  const speed = SPEEDS[speedIdx];
   const restart = () => {
     sim.current = null;
+    setPaused(false);
   };
 
-  const canvasRef = useAnimatedCanvas((ctx, w, h, dt, t) => {
+  const canvasRef = useAnimatedCanvas((ctx, w, h, dt, t, reducedMotion) => {
     const mu = el.mu;
     if (!sim.current || sim.current.key !== key) {
       sim.current = {
@@ -77,8 +83,9 @@ export function OrbitalStage({ params }: { params: OrbitalParams }) {
 
     // ---- integrate
     const tCirc = 2 * Math.PI * Math.sqrt((d * d * d) / mu);
-    if (s.status === 'flying') {
-      verletAdvance(s.body, mu, (tCirc / 4.5) * dt, tCirc / 1500);
+    const effDt = paused ? 0 : dt * speed;
+    if (s.status === 'flying' && effDt > 0) {
+      verletAdvance(s.body, mu, (tCirc / 4.5) * effDt, tCirc / 1500);
       const r = Math.hypot(s.body.x, s.body.y);
       s.trail.push({ x: s.body.x, y: s.body.y });
       const maxTrail = el.periodYears ? Math.min(1400, Math.ceil((el.periodYears / tCirc) * 4.5 * 60 * 1.05)) : 900;
@@ -86,7 +93,7 @@ export function OrbitalStage({ params }: { params: OrbitalParams }) {
       if (r < CRASH_RADIUS_AU * 1.05) {
         s.status = 'crashed';
         s.statusAt = t;
-        for (let i = 0; i < 70; i++) {
+        for (let i = 0; i < (reducedMotion ? 16 : 70); i++) {
           const a = Math.random() * Math.PI * 2;
           const v = 30 + Math.random() * 140;
           s.sparks.push({ x: X(s.body.x), y: Y(s.body.y), vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1 });
@@ -99,7 +106,7 @@ export function OrbitalStage({ params }: { params: OrbitalParams }) {
           s.statusAt = t;
         }
       }
-    } else if (t - s.statusAt > 2.6) {
+    } else if (s.status !== 'flying' && !paused && t - s.statusAt > 2.6) {
       sim.current = { ...s, body: initialBody(params), trail: [], status: 'flying', statusAt: t, sparks: [] };
     }
 
@@ -109,7 +116,7 @@ export function OrbitalStage({ params }: { params: OrbitalParams }) {
     bg.addColorStop(1, '#080A12');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
-    drawStarfield(ctx, STARS, w, h, t);
+    drawStarfield(ctx, STARS, w, h, t, reducedMotion);
 
     // launch-distance reference circle (the circle you're aiming for)
     ctx.save();
@@ -154,7 +161,7 @@ export function OrbitalStage({ params }: { params: OrbitalParams }) {
     const starT = 5772 * Math.pow(params.starMass, 0.55);
     const rgb = kelvinToRgb(starT);
     const starR = Math.max(6, Math.min(16, CRASH_RADIUS_AU * sc * 0.8 + 4 * Math.sqrt(params.starMass)));
-    const pulse = 1 + 0.04 * Math.sin(t * 2.2);
+    const pulse = reducedMotion ? 1 : 1 + 0.04 * Math.sin(t * 2.2);
     const glow = ctx.createRadialGradient(X(0), Y(0), 0, X(0), Y(0), starR * 5 * pulse);
     glow.addColorStop(0, rgbString(rgb, 0.9));
     glow.addColorStop(0.25, rgbString(rgb, 0.35));
@@ -274,7 +281,33 @@ export function OrbitalStage({ params }: { params: OrbitalParams }) {
       </div>
       <div className="pointer-events-none absolute bottom-2 left-2 right-2 flex items-end justify-between gap-2">
         <FateTag fate={el.fate} />
-        <span className="rounded-md bg-black/40 px-2 py-1 text-xs text-haze backdrop-blur">tap to relaunch</span>
+        <div className="pointer-events-auto flex items-center gap-1 rounded-xl border border-white/10 bg-black/55 p-1 backdrop-blur-md">
+          <button
+            type="button"
+            onClick={() => setPaused((p) => !p)}
+            aria-label={paused ? 'Play orbit simulation' : 'Pause orbit simulation'}
+            className="grid h-8 w-8 place-items-center rounded-lg text-slate-200 transition hover:bg-white/10 hover:text-white"
+          >
+            {paused ? <Play className="h-3.5 w-3.5 fill-current" /> : <Pause className="h-3.5 w-3.5" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSpeedIdx((i) => (i + 1) % SPEEDS.length)}
+            aria-label={`Simulation speed ${speed}x — click to change`}
+            className="h-8 rounded-lg px-2 font-mono text-xs font-semibold text-slate-200 transition hover:bg-white/10 hover:text-white"
+          >
+            {speed}×
+          </button>
+          <button
+            type="button"
+            onClick={restart}
+            aria-label="Relaunch planet"
+            className="flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-gold-soft transition hover:bg-white/10"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span>Relaunch</span>
+          </button>
+        </div>
       </div>
     </div>
   );

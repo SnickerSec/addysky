@@ -196,6 +196,8 @@ export const CLASS_CONTENT: Record<string, ClassContent> = {
     missionGoal: 'Calculate the dip for a Neptune-size planet. Then set the planet radius to 3.9 and read the dip to check it.',
     formulaReveal:
       'dip = (R_planet / R_star)²\n\nMultiply by 100 to get a percentage.\n\nThe Sun’s radius is 109 Earth radii (R⊕).',
+    // No 1% reference line here: it belongs to the Intuition question.
+    setup: { defaults: { planetRadius: 3, starRadius: 1, inclination: 90, orbitalDistance: 0.05, ghostDepth: 0 }, locked: ['starRadius', 'orbitalDistance'] },
     question: {
       prompt: 'A planet with a radius of 3.9 Earth radii crosses a Sun-size star. How big is the dip, as a percentage?',
       numericTarget: { unit: '%', expectedValue: 0.128, tolerancePercent: 5 },
@@ -238,9 +240,11 @@ export const CLASS_CONTENT: Record<string, ClassContent> = {
     question: {
       prompt: 'How far from its star is a planet with an 88-day period?',
       numericTarget: { unit: 'AU', expectedValue: 0.387, tolerancePercent: 4, simParam: 'orbitalDistance' },
+      simChecks: { mustTransit: true },
       consequenceFeedback: {
         too_low: 'Too close, so the planet would go around in less than 88 days. If you got about 0.24, that’s the period in years. You still need to square it and take the cube root.',
         too_high: 'Too far, so the planet would take longer than 88 days. Check that you squared P first and then took the cube root.',
+        no_transit: 'The orbit is tilted, so the planet misses the star and there’s no dip. Set the inclination back near 90°.',
         correct: 'P = 88 / 365.25 = 0.241 years. P² = 0.0580, and its cube root is 0.387 AU. That’s the same distance as Mercury.',
       },
     },

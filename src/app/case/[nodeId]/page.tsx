@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check, Eye, GraduationCap, Lightbulb, Sigma, Target, X } from 'lucide-react';
+import { ArrowLeft, Award, Check, Eye, GraduationCap, Lightbulb, Sigma, Target, X } from 'lucide-react';
 import { useStore } from '@/components/StoreProvider';
 import { SimControls, SimStage, describeOutcome, type SimParams } from '@/components/sims/Simulator';
 import { Announcer, shakeClass } from '@/components/feedback';
@@ -12,7 +12,8 @@ import { Hints, PracticeSet, WorkedExampleCard, parseAnswer } from '@/components
 import { MathDial } from '@/components/HUD';
 import { CompletionSheet } from '@/components/CompletionSheet';
 import { getClassTools, getContent, getNode, getSetup, type InvestigationNode } from '@/data/curriculum';
-import type { CompletionSummary } from '@/lib/retentionStore';
+import { transitGeometry } from '@/lib/physics/transit';
+import { isMastered, type CompletionSummary } from '@/lib/retentionStore';
 import { haptic, play } from '@/lib/audio';
 
 export default function CasePage() {
@@ -42,6 +43,8 @@ function Workspace({ node }: { node: InvestigationNode }) {
   const q = content.question;
   const setup = getSetup(node, mode);
   const locked = setup.locked;
+  const solvedModes = state.completedModes[node.id] ?? [];
+  const alreadySolved = state.completedNodeIds.includes(node.id);
 
   const [params, setParams] = useState<SimParams>(() => ({ ...setup.defaults }));
   const [status, setStatus] = useState<Status>('idle');
@@ -52,9 +55,11 @@ function Workspace({ node }: { node: InvestigationNode }) {
   const [burst, setBurst] = useState(0);
   const [summary, setSummary] = useState<CompletionSummary | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [formulaOpen, setFormulaOpen] = useState(mode === 'deep_dive');
+  const [formulaOpen, setFormulaOpen] = useState(mode === 'deep_dive' || alreadySolved);
   const inspected = useRef(false);
   const sheetTimer = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(sheetTimer.current), []);
 
   // Each level has its own question (and sometimes its own simulator setup), so start it fresh.
   // Finished cases stay finished in the saved progress.
@@ -82,14 +87,14 @@ function Workspace({ node }: { node: InvestigationNode }) {
     }
   };
 
-  const fail = (key: string, withTelemetry: boolean) => {
+  const fail = (key: string, withTelemetry: boolean, customMessage?: string) => {
     play('wrong');
     haptic(40);
     setShake((s) => s + 1);
     setStatus('wrong');
     recordMiss(node.id);
     setFeedback({
-      text: q.consequenceFeedback[key] ?? 'Not quite — watch what the simulation does and try again.',
+      text: customMessage ?? q.consequenceFeedback[key] ?? 'Not quite — watch what the simulation does and try again.',
       telemetry: withTelemetry ? describeOutcome(node.simulator, params) : undefined,
     });
   };
@@ -100,16 +105,41 @@ function Workspace({ node }: { node: InvestigationNode }) {
     setStatus('solved');
     setFormulaOpen(true);
     setFeedback({ text: q.consequenceFeedback[key] ?? q.consequenceFeedback.correct ?? 'Solved!' });
-    const s = completeInvestigation(node.id, node.xpReward, node.simulator === 'stellar_spectra');
+    const s = completeInvestigation(node.id, node.xpReward, node.simulator === 'stellar_spectra', mode);
     setSummary(s);
-    sheetTimer.current = window.setTimeout(() => setSheetOpen(true), 1100);
+    window.clearTimeout(sheetTimer.current);
+    sheetTimer.current = window.setTimeout(() => setSheetOpen(true), 1800);
   };
 
   const submitNumeric = (value: number) => {
     const t = q.numericTarget!;
-    const err = (value - t.expectedValue) / t.expectedValue;
-    if (Math.abs(err) * 100 <= t.tolerancePercent) succeed('correct');
-    else fail(err < 0 ? 'too_low' : 'too_high', !!t.simParam);
+    if (q.simChecks?.mustTransit && node.simulator === 'exoplanet_transit') {
+      const g = transitGeometry({
+        planetRadius: params.planetRadius,
+        starRadius: params.starRadius,
+        inclination: params.inclination,
+        orbitalDistance: params.orbitalDistance,
+      });
+      if (!g.transits) {
+        fail('no_transit', true);
+        return;
+      }
+    }
+    const err = t.expectedValue !== 0 ? (value - t.expectedValue) / t.expectedValue : value;
+    if (Math.abs(err) * 100 > t.tolerancePercent) {
+      fail(err < 0 ? 'too_low' : 'too_high', !!t.simParam);
+      return;
+    }
+    if (q.simChecks?.secondaryParam) {
+      const sec = q.simChecks.secondaryParam;
+      const secVal = params[sec.simParam];
+      const secErr = sec.expectedValue !== 0 ? (secVal - sec.expectedValue) / sec.expectedValue : secVal;
+      if (Math.abs(secErr) * 100 > sec.tolerancePercent) {
+        fail('secondary', true, secErr < 0 ? sec.failLow : sec.failHigh);
+        return;
+      }
+    }
+    succeed('correct');
   };
 
   const submitOption = (opt: string, i: number) => {
@@ -149,17 +179,28 @@ function Workspace({ node }: { node: InvestigationNode }) {
           >
             <ArrowLeft className="h-5 w-5" />
           </Link>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-bold uppercase tracking-[0.16em] text-gold">
               Case {node.caseNumber} · {node.caseTitle}
             </p>
-            <h1 className="font-display text-2xl leading-tight text-white">
-              {node.id} {node.title}
-            </h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-display text-2xl leading-tight text-white">
+                {node.id} {node.title}
+              </h1>
+              {isMastered(solvedModes) ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 text-xs font-semibold text-gold">
+                  <Award className="h-3.5 w-3.5" aria-hidden /> Mastered
+                </span>
+              ) : solvedModes.includes(mode) ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-mint/15 px-2 py-0.5 text-xs font-semibold text-mint-soft">
+                  <Check className="h-3 w-3" aria-hidden /> Solved
+                </span>
+              ) : null}
+            </div>
           </div>
         </div>
 
-        <div className="mb-3 lg:hidden">
+        <div className="mb-3">
           <MathDial />
         </div>
 
@@ -246,7 +287,7 @@ function Workspace({ node }: { node: InvestigationNode }) {
                   enterKeyHint="done"
                   value={typed}
                   disabled={solved}
-                  onChange={(e) => setTyped(e.target.value.replace(/[^0-9.,-]/g, ''))}
+                  onChange={(e) => setTyped(e.target.value.replace(/[^0-9.,eE+-]/g, ''))}
                   placeholder="Your answer"
                   className="h-14 w-full rounded-2xl border border-card-line bg-ink-700 px-4 pr-14 font-mono text-lg text-white placeholder:text-slate-400 focus:border-gold focus:outline-none"
                 />

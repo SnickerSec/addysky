@@ -1,16 +1,55 @@
 import type { Metadata, Viewport } from 'next';
+import { Fraunces, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import { StoreProvider } from '@/components/StoreProvider';
 import { AppShell } from '@/components/AppShell';
 
+const displayFont = Fraunces({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  variable: '--font-display',
+  display: 'swap',
+});
+
+const sansFont = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-sans',
+  display: 'swap',
+});
+
+const monoFont = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-mono',
+  display: 'swap',
+});
+
 export const metadata: Metadata = {
-  title: 'AstraCase — Astronomy Investigations',
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'),
+  title: {
+    default: 'AddySky — Astronomy Investigations',
+    template: '%s · AddySky',
+  },
   description: 'Solve cosmic mysteries with hands-on simulations. Visual first, math second.',
   manifest: '/manifest.json',
-  applicationName: 'AstraCase',
+  applicationName: 'AddySky',
+  openGraph: {
+    type: 'website',
+    siteName: 'AddySky',
+    title: 'AddySky — Astronomy Investigations',
+    description: 'Solve cosmic mysteries with hands-on orbital, spectral, and exoplanet transit simulations.',
+    images: [{ url: '/icons/icon-512.png', width: 512, height: 512, alt: 'AddySky emblem' }],
+  },
+  twitter: {
+    card: 'summary',
+    title: 'AddySky — Astronomy Investigations',
+    description: 'Solve cosmic mysteries with hands-on simulations. Visual first, math second.',
+    images: ['/icons/icon-512.png'],
+  },
   appleWebApp: {
     capable: true,
-    title: 'AstraCase',
+    title: 'AddySky',
     statusBarStyle: 'black-translucent',
   },
   icons: {
@@ -34,7 +73,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${displayFont.variable} ${sansFont.variable} ${monoFont.variable}`}>
       <body className="min-h-dvh font-sans antialiased">
         <StoreProvider>
           <AppShell>{children}</AppShell>

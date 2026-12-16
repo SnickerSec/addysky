@@ -6,10 +6,10 @@ import type { PracticeProblem, WorkedExample } from '@/data/classLevel';
 import { haptic, play } from '@/lib/audio';
 import { Announcer, shakeClass } from './feedback';
 
-/** Accepts "7,250", "0.128" and ".5"; returns null for anything that isn't a plain number. */
+/** Accepts "7,250", "0.128", ".5" and "1.2e4"; returns null for anything that isn't a plain number. */
 export function parseAnswer(text: string): number | null {
   const clean = text.replace(/[,\s]/g, '');
-  if (!/^-?(\d+\.?\d*|\.\d+)$/.test(clean)) return null;
+  if (!/^-?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(clean)) return null;
   return Number(clean);
 }
 

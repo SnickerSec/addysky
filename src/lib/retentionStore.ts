@@ -21,6 +21,8 @@ export interface RetentionState {
   lastActiveDate: string | null; // YYYY-MM-DD local date
   xpBoostExpiresAt: number | null; // Epoch ms
   completedNodeIds: string[];
+  /** Which levels ('intuition' | 'class' | 'deep_dive') have been solved per node ID. */
+  completedModes: Record<string, MathMode[]>;
   missedConcepts: string[]; // Node IDs missed, used to prioritise review questions
   dailyQuests: DailyQuest[];
   soundEnabled: boolean;
@@ -40,7 +42,11 @@ export const MAX_SHIELDS = 2;
 export const SHIELD_COST = 50;
 export const BOOST_COST = 30;
 export const BOOST_MS = 10 * 60 * 1000;
-export const STORAGE_KEY = 'astracase.retention.v1';
+export const STORAGE_KEY = 'addysky.retention.v1';
+/** Pre-rebrand (AstraCase) identifiers, still read so existing saves and backups keep working. */
+export const LEGACY_STORAGE_KEY = 'astracase.retention.v1';
+const BACKUP_APP_NAMES: unknown[] = ['AddySky', 'AstraCase'];
+const MATH_MODES: MathMode[] = ['intuition', 'class', 'deep_dive'];
 
 /* ----------------------------- date helpers ------------------------------ */
 
@@ -138,6 +144,7 @@ export function createInitialState(now: Date = new Date()): RetentionState {
     lastActiveDate: null,
     xpBoostExpiresAt: null,
     completedNodeIds: [],
+    completedModes: {},
     missedConcepts: [],
     dailyQuests: questsForDay(today),
     soundEnabled: true,
@@ -149,24 +156,99 @@ export function createInitialState(now: Date = new Date()): RetentionState {
   };
 }
 
+export function sanitizeLoadedState(parsed: Partial<RetentionState>, now: Date = new Date()): RetentionState {
+  const base = createInitialState(now);
+  const completedNodeIds = Array.isArray(parsed.completedNodeIds)
+    ? parsed.completedNodeIds.filter((id): id is string => typeof id === 'string')
+    : [];
+  const rawModes =
+    parsed.completedModes && typeof parsed.completedModes === 'object' && !Array.isArray(parsed.completedModes)
+      ? parsed.completedModes
+      : {};
+  const savedMode = MATH_MODES.find((m) => m === parsed.mathMode);
+  const completedModes: Record<string, MathMode[]> = {};
+  for (const [k, v] of Object.entries(rawModes)) {
+    if (Array.isArray(v)) {
+      const clean = v.filter((m): m is MathMode => MATH_MODES.includes(m));
+      if (clean.length > 0) completedModes[k] = Array.from(new Set(clean));
+    }
+  }
+  // Backfill older saves that recorded completedNodeIds before completedModes existed.
+  for (const id of completedNodeIds) {
+    if (!completedModes[id] || completedModes[id].length === 0) {
+      completedModes[id] = [savedMode ?? 'intuition'];
+    }
+  }
+  // Saves from before the league and charges were removed may still carry their notices and quest.
+  const dailyQuests = Array.isArray(parsed.dailyQuests) ? parsed.dailyQuests.filter((q) => q.id !== 'solve_4_charges') : [];
+  return {
+    ...base,
+    ...parsed,
+    mathMode: savedMode ?? base.mathMode,
+    xp: typeof parsed.xp === 'number' && Number.isFinite(parsed.xp) ? Math.max(0, Math.round(parsed.xp)) : base.xp,
+    gems: typeof parsed.gems === 'number' && Number.isFinite(parsed.gems) ? Math.max(0, Math.round(parsed.gems)) : base.gems,
+    streakCount:
+      typeof parsed.streakCount === 'number' && Number.isFinite(parsed.streakCount) ? Math.max(0, Math.round(parsed.streakCount)) : base.streakCount,
+    bestStreak:
+      typeof parsed.bestStreak === 'number' && Number.isFinite(parsed.bestStreak) ? Math.max(0, Math.round(parsed.bestStreak)) : base.bestStreak,
+    nebulaShields:
+      typeof parsed.nebulaShields === 'number' && Number.isFinite(parsed.nebulaShields)
+        ? Math.max(0, Math.min(MAX_SHIELDS, Math.round(parsed.nebulaShields)))
+        : base.nebulaShields,
+    completedNodeIds,
+    completedModes,
+    missedConcepts: Array.isArray(parsed.missedConcepts)
+      ? parsed.missedConcepts.filter((id): id is string => typeof id === 'string').slice(-12)
+      : [],
+    dailyQuests: dailyQuests.length > 0 ? dailyQuests : base.dailyQuests,
+    notices: Array.isArray(parsed.notices) ? parsed.notices.filter((n) => n.kind === 'shield_used' || n.kind === 'streak_broken') : [],
+  };
+}
+
 export function loadState(): RetentionState {
   const base = createInitialState();
   if (typeof window === 'undefined') return base;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return base;
     const parsed = JSON.parse(raw) as Partial<RetentionState>;
-    const merged = { ...base, ...parsed };
-    // Saves from before the league and charges were removed may still carry their notices and quest.
-    const notices = Array.isArray(parsed.notices) ? parsed.notices : [];
-    const quests = Array.isArray(merged.dailyQuests) ? merged.dailyQuests : base.dailyQuests;
-    return {
-      ...merged,
-      notices: notices.filter((n) => n.kind === 'shield_used' || n.kind === 'streak_broken'),
-      dailyQuests: quests.filter((q) => q.id !== 'solve_4_charges'),
-    };
+    return sanitizeLoadedState(parsed);
   } catch {
     return base;
+  }
+}
+
+export function exportStateJson(s: RetentionState): string {
+  return JSON.stringify(
+    {
+      app: 'AddySky',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      state: s,
+    },
+    null,
+    2,
+  );
+}
+
+export function importStateJson(
+  raw: string,
+  now: Date = new Date(),
+): { ok: true; state: RetentionState } | { ok: false; error: string } {
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object') return { ok: false, error: 'Backup file is not a valid JSON object.' };
+    const candidate =
+      BACKUP_APP_NAMES.includes(parsed.app) && parsed.state && typeof parsed.state === 'object'
+        ? (parsed.state as Partial<RetentionState>)
+        : 'completedNodeIds' in parsed || 'xp' in parsed
+          ? (parsed as Partial<RetentionState>)
+          : null;
+    if (!candidate) return { ok: false, error: 'This does not look like an AddySky save backup.' };
+    const sanitized = rollover(sanitizeLoadedState(candidate, now), now);
+    return { ok: true, state: sanitized };
+  } catch {
+    return { ok: false, error: 'Could not read JSON — check that the full backup text was pasted.' };
   }
 }
 
@@ -259,6 +341,11 @@ export function recordActivity(s: RetentionState, now: Date = new Date()): { sta
   };
 }
 
+/** A case is mastered once it has been solved at two different levels. */
+export function isMastered(modes: MathMode[] = []): boolean {
+  return new Set(modes).size >= 2;
+}
+
 export interface CompletionSummary {
   xpGained: number;
   gemsGained: number;
@@ -269,6 +356,9 @@ export interface CompletionSummary {
   boostGranted: boolean;
   boostExpiresAt: number | null;
   firstClear: boolean;
+  firstModeClear: boolean;
+  mastered: boolean;
+  mode: MathMode;
 }
 
 export function completeInvestigation(
@@ -276,16 +366,22 @@ export function completeInvestigation(
   nodeId: string,
   xpReward: number,
   isSpectra: boolean,
+  mode: MathMode = s.mathMode,
 ): { state: RetentionState; summary: CompletionSummary } {
   const firstClear = !s.completedNodeIds.includes(nodeId);
+  const existingModes = s.completedModes[nodeId] ?? [];
+  const firstModeClear = !existingModes.includes(mode);
+  const nextNodeModes: MathMode[] = firstModeClear ? [...existingModes, mode] : existingModes;
+  const mastered = isMastered(nextNodeModes);
   const questsBefore = s.dailyQuests;
-  const base = firstClear ? xpReward : Math.round(xpReward / 2);
+  const base = firstClear ? xpReward : firstModeClear ? Math.round(xpReward * 0.75) : Math.round(xpReward / 2);
   let { state, gained } = awardXp(s, base);
-  const gemsGained = firstClear ? 10 : 3;
+  const gemsGained = firstClear ? 10 : firstModeClear ? 8 : 3;
   state = {
     ...state,
     gems: state.gems + gemsGained,
     completedNodeIds: firstClear ? [...state.completedNodeIds, nodeId] : state.completedNodeIds,
+    completedModes: { ...state.completedModes, [nodeId]: nextNodeModes },
     missedConcepts: state.missedConcepts,
   };
   state = bumpQuest(state, 'complete_investigation');
@@ -310,6 +406,9 @@ export function completeInvestigation(
       boostGranted,
       boostExpiresAt: state.xpBoostExpiresAt,
       firstClear,
+      firstModeClear,
+      mastered,
+      mode,
     },
   };
 }

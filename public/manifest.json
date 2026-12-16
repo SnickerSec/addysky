@@ -1,13 +1,12 @@
 {
-  "name": "AstraCase — Astronomy Investigations",
-  "short_name": "AstraCase",
+  "name": "AddySky — Astronomy Investigations",
+  "short_name": "AddySky",
   "description": "Solve cosmic mysteries with hands-on simulations. Visual first, math second.",
   "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
-  "orientation": "portrait",
   "background_color": "#0B0E17",
   "theme_color": "#0B0E17",
   "categories": ["education", "science"],
@@ -19,6 +18,7 @@
   ],
   "shortcuts": [
     { "name": "Daily Sky", "url": "/daily", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Sky Atlas", "url": "/atlas", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Sky Atlas", "url": "/atlas", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Observatory Lab", "url": "/sandbox", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

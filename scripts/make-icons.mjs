@@ -1,4 +1,4 @@
-// Generates AstraCase PWA icons as PNGs with zero dependencies (pure zlib PNG encoder).
+// Generates AddySky PWA icons as PNGs with zero dependencies (pure zlib PNG encoder).
 import { deflateSync } from 'node:zlib';
 import { writeFileSync, mkdirSync } from 'node:fs';
 

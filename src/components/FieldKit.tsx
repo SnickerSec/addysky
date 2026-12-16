@@ -1,26 +1,68 @@
 'use client';
 
-import { useState } from 'react';
-import { Gem, RotateCcw, Shield, Volume2, VolumeX, Zap } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Copy, Download, Gem, RotateCcw, Shield, Upload, Volume2, VolumeX, Zap } from 'lucide-react';
 import { BottomSheet } from './BottomSheet';
 import { formatCountdown, useNow, useStore } from './StoreProvider';
 import { MathDial } from './HUD';
 import { QuestList } from './QuestList';
-import { BOOST_COST, MAX_SHIELDS, SHIELD_COST, isBoostActive } from '@/lib/retentionStore';
-import { haptic } from '@/lib/audio';
+import { BOOST_COST, MAX_SHIELDS, SHIELD_COST, exportStateJson, isBoostActive } from '@/lib/retentionStore';
+import { haptic, play } from '@/lib/audio';
 
 export function FieldKit() {
-  const { state, ui, setUi, buyShield, buyBoost, claimQuest, toggleSound, resetAll } = useStore();
+  const { state, ui, setUi, buyShield, buyBoost, claimQuest, toggleSound, importBackup, resetAll } = useStore();
   const now = useNow(1000);
   const [msg, setMsg] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importText, setImportText] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
   const boost = isBoostActive(state, now);
   const close = () => {
     setUi({ fieldKitOpen: false });
     setMsg(null);
     setConfirmReset(false);
+    setImportOpen(false);
+    setImportText('');
   };
   const shieldFull = state.nebulaShields >= MAX_SHIELDS;
+
+  const downloadBackup = () => {
+    const json = exportStateJson(state);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `addysky-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    play('tap');
+    setMsg('Backup file downloaded.');
+  };
+
+  const copyBackup = async () => {
+    try {
+      await navigator.clipboard.writeText(exportStateJson(state));
+      play('tap');
+      setMsg('Backup JSON copied to clipboard.');
+    } catch {
+      setMsg('Clipboard unavailable — use Download Backup instead.');
+    }
+  };
+
+  const handleImport = (raw: string) => {
+    const res = importBackup(raw);
+    if (res.ok) {
+      play('chime');
+      setImportOpen(false);
+      setImportText('');
+      setMsg('Progress restored from backup!');
+    } else {
+      play('wrong');
+      haptic(30);
+      setMsg(res.error);
+    }
+  };
 
   return (
     <BottomSheet open={ui.fieldKitOpen} onClose={close} title="Field Kit">
@@ -69,7 +111,9 @@ export function FieldKit() {
           }}
         />
       </div>
-      {msg && <p className="mt-3 animate-fade rounded-xl bg-white/5 p-3 text-center text-sm text-slate-200">{msg}</p>}
+      <div aria-live="polite" aria-atomic="true">
+        {msg && <p className="mt-3 animate-fade rounded-xl bg-white/5 p-3 text-center text-sm text-slate-200">{msg}</p>}
+      </div>
 
       <h3 className="mb-2 mt-6 text-xs font-bold uppercase tracking-widest text-haze">Settings</h3>
       <div className="space-y-2.5">
@@ -90,6 +134,74 @@ export function FieldKit() {
             {state.soundEnabled ? 'On' : 'Muted'}
           </span>
         </button>
+
+        {/* Backup & Restore */}
+        <div className="rounded-2xl border border-card-line p-3">
+          <p className="text-sm font-medium text-white">Save backup</p>
+          <p className="text-xs text-haze">Export or restore your streak, XP, and solved cases across devices.</p>
+          <div className="mt-2.5 grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={downloadBackup}
+              className="flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-white/5 px-2 text-xs font-semibold text-slate-200 hover:bg-white/10"
+            >
+              <Download className="h-3.5 w-3.5 text-gold" /> Export
+            </button>
+            <button
+              type="button"
+              onClick={copyBackup}
+              className="flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-white/5 px-2 text-xs font-semibold text-slate-200 hover:bg-white/10"
+            >
+              <Copy className="h-3.5 w-3.5 text-nebula-soft" /> Copy
+            </button>
+            <button
+              type="button"
+              onClick={() => setImportOpen((o) => !o)}
+              className="flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-white/5 px-2 text-xs font-semibold text-slate-200 hover:bg-white/10"
+            >
+              <Upload className="h-3.5 w-3.5 text-mint" /> Restore
+            </button>
+          </div>
+          {importOpen && (
+            <div className="mt-3 space-y-2 border-t border-card-line pt-3">
+              <input
+                ref={fileRef}
+                type="file"
+                accept="application/json,.json"
+                className="sr-only"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  f.text().then(handleImport).catch(() => setMsg('Could not read file.'));
+                  e.target.value = '';
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="min-h-10 w-full rounded-xl border border-dashed border-card-line bg-ink-700 text-xs font-semibold text-slate-200 hover:border-gold/50"
+              >
+                Choose backup .json file
+              </button>
+              <textarea
+                value={importText}
+                onChange={(e) => setImportText(e.target.value)}
+                rows={3}
+                placeholder="Or paste backup JSON here…"
+                aria-label="Paste backup JSON"
+                className="w-full rounded-xl border border-card-line bg-ink-700 p-2.5 font-mono text-xs text-white placeholder:text-slate-400 focus:border-gold focus:outline-none"
+              />
+              <button
+                type="button"
+                disabled={!importText.trim()}
+                onClick={() => handleImport(importText)}
+                className="min-h-10 w-full rounded-xl bg-gold text-xs font-bold text-ink disabled:opacity-50"
+              >
+                Restore from pasted JSON
+              </button>
+            </div>
+          )}
+        </div>
         {!confirmReset ? (
           <button
             onClick={() => setConfirmReset(true)}

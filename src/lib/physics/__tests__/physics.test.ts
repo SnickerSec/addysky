@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest';
+import {
+  circularVelocityKms,
+  escapeVelocityKms,
+  initialBody,
+  orbitElements,
+  verletAdvance,
+} from '../orbital';
+import {
+  ELEMENTS,
+  SUN_TEMP,
+  absorptionAt,
+  kelvinToRgb,
+  lineStrength,
+  planck,
+  spectralClass,
+  wienPeakNm,
+} from '../blackbody';
+import {
+  circleOverlapArea,
+  inclinationSliderMin,
+  radiusFromDepth,
+  relativeFlux,
+  relativeFluxLimbDarkened,
+  transitGeometry,
+} from '../transit';
+
+describe('orbital mechanics physics', () => {
+  it('computes Earth circular and escape velocities at 1 AU around 1 M☉', () => {
+    const vCirc = circularVelocityKms(1, 1);
+    const vEsc = escapeVelocityKms(1, 1);
+    expect(vCirc).toBeCloseTo(29.785, 2);
+    expect(vEsc).toBeCloseTo(vCirc * Math.SQRT2, 5);
+    expect(vEsc).toBeCloseTo(42.122, 2);
+  });
+
+  it('classifies circular, elliptical, crash, and escape orbits accurately', () => {
+    expect(orbitElements({ starMass: 1, distance: 1, velocity: 29.785 }).fate).toBe('circular');
+    expect(orbitElements({ starMass: 1, distance: 1, velocity: 22 }).fate).toBe('ellipse');
+    expect(orbitElements({ starMass: 1, distance: 1, velocity: 5 }).fate).toBe('crash');
+    const esc = orbitElements({ starMass: 1, distance: 1, velocity: 43 });
+    expect(esc.fate).toBe('escape');
+    expect(esc.energy).toBeGreaterThan(0);
+    expect(esc.periodYears).toBeNull();
+  });
+
+  it('conserves radius and specific energy over a full circular orbit with velocity-Verlet', () => {
+    const params = { starMass: 1, distance: 1, velocity: circularVelocityKms(1, 1) };
+    const el = orbitElements(params);
+    const body = initialBody(params);
+    verletAdvance(body, el.mu, 1.0, 1 / 1500);
+    const r = Math.hypot(body.x, body.y);
+    const v2 = body.vx * body.vx + body.vy * body.vy;
+    const energyAfter = 0.5 * v2 - el.mu / r;
+    expect(r).toBeCloseTo(1.0, 4);
+    expect(energyAfter).toBeCloseTo(el.energy, 4);
+  });
+});
+
+describe('blackbody & stellar spectra physics', () => {
+  it('follows Wien displacement law and spectral classification', () => {
+    expect(wienPeakNm(SUN_TEMP)).toBeCloseTo(502.04, 1);
+    expect(wienPeakNm(3491)).toBeCloseTo(830, 0);
+    expect(spectralClass(32000)).toBe('O');
+    expect(spectralClass(12100)).toBe('B');
+    expect(spectralClass(9600)).toBe('A');
+    expect(spectralClass(6500)).toBe('F');
+    expect(spectralClass(5772)).toBe('G');
+    expect(spectralClass(4200)).toBe('K');
+    expect(spectralClass(3200)).toBe('M');
+  });
+
+  it('Planck function peaks at Wien wavelength', () => {
+    const peak = wienPeakNm(6000);
+    const atPeak = planck(peak, 6000);
+    expect(atPeak).toBeGreaterThan(planck(peak - 80, 6000));
+    expect(atPeak).toBeGreaterThan(planck(peak + 80, 6000));
+  });
+
+  it('models Hydrogen Balmer line strength peaking near A0 (~9,500 K)', () => {
+    const h = ELEMENTS.find((e) => e.id === 'hydrogen')!;
+    expect(lineStrength(h, 9500)).toBeCloseTo(1, 4);
+    expect(lineStrength(h, 9500)).toBeGreaterThan(lineStrength(h, 5800));
+    expect(lineStrength(h, 9500)).toBeGreaterThan(lineStrength(h, 25000));
+    expect(absorptionAt(656.3, 9500, ['hydrogen'])).toBeLessThan(0.25);
+    expect(absorptionAt(656.3, 9500, [])).toBe(1);
+  });
+
+  it('returns valid clamped RGB triples across extreme temperatures', () => {
+    for (const T of [1000, 3000, 5800, 12000, 40000]) {
+      const [r, g, b] = kelvinToRgb(T);
+      expect(r).toBeGreaterThanOrEqual(0);
+      expect(r).toBeLessThanOrEqual(255);
+      expect(g).toBeGreaterThanOrEqual(0);
+      expect(g).toBeLessThanOrEqual(255);
+      expect(b).toBeGreaterThanOrEqual(0);
+      expect(b).toBeLessThanOrEqual(255);
+    }
+  });
+});
+
+describe('exoplanet transit physics', () => {
+  it('computes exact circle overlap area for disjoint, nested, and partial cases', () => {
+    expect(circleOverlapArea(1, 0.1, 2)).toBe(0);
+    expect(circleOverlapArea(1, 0.1, 0.2)).toBeCloseTo(Math.PI * 0.01, 10);
+    const partial = circleOverlapArea(1, 0.2, 1.0);
+    expect(partial).toBeGreaterThan(0);
+    expect(partial).toBeLessThan(Math.PI * 0.04);
+  });
+
+  it('matches depth = (Rp/R★)² and Kepler III period', () => {
+    const g = transitGeometry({ planetRadius: 10.9076, starRadius: 1, inclination: 90, orbitalDistance: 1 });
+    expect(g.transits).toBe(true);
+    expect(g.depth).toBeCloseTo(0.01, 4);
+    expect(g.periodDays).toBeCloseTo(365.25, 2);
+    expect(radiusFromDepth(0.0034, 1)).toBeCloseTo(6.36, 2);
+  });
+
+  it('detects non-transiting tilted orbits and computes smart inclination slider bounds', () => {
+    const miss = transitGeometry({ planetRadius: 6, starRadius: 1, inclination: 80, orbitalDistance: 0.5 });
+    expect(miss.transits).toBe(false);
+    expect(miss.depth).toBe(0);
+    const minFar = inclinationSliderMin(0.5, 1);
+    const minNear = inclinationSliderMin(0.05, 1);
+    expect(minFar).toBeGreaterThan(88);
+    expect(minNear).toBe(80);
+  });
+
+  it('limb-darkened flux deepens at disk center vs edge and equals 1 outside transit', () => {
+    expect(relativeFluxLimbDarkened(2, 0, 0.1)).toBe(1);
+    const uniformCenter = relativeFlux(0, 0, 0.1);
+    const ldCenter = relativeFluxLimbDarkened(0, 0, 0.1);
+    const ldEdge = relativeFluxLimbDarkened(0.8, 0, 0.1);
+    // Center of limb-darkened star is brighter than average, so blocking center gives a deeper dip than uniform or near-edge
+    expect(ldCenter).toBeLessThan(uniformCenter);
+    expect(ldCenter).toBeLessThan(ldEdge);
+  });
+});

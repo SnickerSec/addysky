@@ -17,17 +17,17 @@ const STARS = makeStarfield(120, 3);
 
 function StarGlow({ temperature }: { temperature: number }) {
   const shown = useRef(temperature);
-  const ref = useAnimatedCanvas((ctx, w, h, dt, t) => {
-    shown.current += (temperature - shown.current) * (1 - Math.exp(-dt * 8));
+  const ref = useAnimatedCanvas((ctx, w, h, dt, t, reducedMotion) => {
+    shown.current = reducedMotion ? temperature : shown.current + (temperature - shown.current) * (1 - Math.exp(-dt * 8));
     const T = shown.current;
     ctx.fillStyle = '#080A12';
     ctx.fillRect(0, 0, w, h);
-    drawStarfield(ctx, STARS, w, h, t);
+    drawStarfield(ctx, STARS, w, h, t, reducedMotion);
     const rgb = kelvinToRgb(T);
     const cx = w * 0.42;
     const cy = h * 0.52;
     const r = Math.min(w, h) * 0.17;
-    const pulse = 1 + 0.03 * Math.sin(t * 2);
+    const pulse = reducedMotion ? 1 : 1 + 0.03 * Math.sin(t * 2);
     // rays
     ctx.save();
     ctx.translate(cx, cy);
@@ -90,15 +90,13 @@ function StarGlow({ temperature }: { temperature: number }) {
 }
 
 export default function IntroPage() {
-  const { state, completeFirstVisit } = useStore();
+  const { state, completeFirstVisit, skipFirstVisit } = useStore();
   const router = useRouter();
   const [T, setT] = useState(3200);
   const [phase, setPhase] = useState<'play' | 'solved'>('play');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [shake, setShake] = useState(0);
   const [burst, setBurst] = useState(0);
-  // Remember how the page was opened: finishing flips isFirstVisit, and replays earn nothing.
-  const [firstTime] = useState(state.isFirstVisit);
 
   const lockIn = () => {
     if (T < 9500) {
@@ -137,7 +135,7 @@ export default function IntroPage() {
       <div className="px-5 pt-5">
         <div className="flex items-center justify-between gap-3">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">One-minute intro</p>
-          <Link href="/" className="flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold text-haze hover:text-white">
+          <Link href="/" onClick={skipFirstVisit} className="flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold text-haze hover:text-white">
             Skip
           </Link>
         </div>
@@ -187,7 +185,8 @@ export default function IntroPage() {
             <div className="formula mt-4 rounded-2xl border border-nebula/30 bg-nebula/10 p-4 text-sm text-nebula-soft">
               {`λ_peak = 2.898 × 10⁶ nm·K / T\nYour star: λ_peak ≈ ${wienPeakNm(T).toFixed(0)} nm`}
             </div>
-            {firstTime && <div className="mt-5 grid grid-cols-2 gap-3">
+            {/* Replays earn nothing, so only show rewards the first time. */}
+            {state.isFirstVisit && <div className="mt-5 grid grid-cols-2 gap-3">
               <div className="rounded-2xl bg-gold/10 p-3 text-center">
                 <Sparkles className="mx-auto h-6 w-6 text-gold" />
                 <p className="mt-1 font-display text-2xl text-gold">+25 XP</p>

@@ -30,7 +30,8 @@ function drawStar(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
 export function Celebration({ trigger, originY = 0.38 }: { trigger: number; originY?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    if (!trigger || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!trigger) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const canvas = ref.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');

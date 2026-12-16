@@ -1,42 +1,55 @@
 'use client';
 
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { Lock, Pause, Play, Sparkles, Unlock } from 'lucide-react';
 import { useAnimatedCanvas, makeStarfield, drawStarfield } from '@/lib/useCanvas';
-import { relativeFlux, transitGeometry, type TransitParams } from '@/lib/physics/transit';
+import { relativeFlux, relativeFluxLimbDarkened, transitGeometry, type TransitParams } from '@/lib/physics/transit';
 import { Badge } from './Badge';
 
 const STARS = makeStarfield(90, 23);
 const SAMPLES = 360;
+const SPEEDS = [0.5, 1, 2] as const;
 
 export interface TransitStageParams extends TransitParams {
   ghostDepth: number;
+  referenceDepth?: number;
 }
 
 export function TransitStage({ params }: { params: TransitStageParams }) {
   const g = useMemo(() => transitGeometry(params), [params]);
+  const [paused, setPaused] = useState(false);
+  const [speedIdx, setSpeedIdx] = useState(1);
+  const [limbDarkening, setLimbDarkening] = useState(false);
+  const hasRef = (params.referenceDepth ?? 0) > 0;
+  const [fixedScale, setFixedScale] = useState(hasRef);
+  const speed = SPEEDS[speedIdx];
   const span = Math.max(2.2, 1 + g.k + 0.9); // half-width of the sky window in stellar radii
+
   const curves = useMemo(() => {
     const own = new Float32Array(SAMPLES);
     const ghost = new Float32Array(SAMPLES);
     const kG = params.ghostDepth > 0 ? Math.sqrt(params.ghostDepth) : 0;
+    const fluxFn = limbDarkening ? relativeFluxLimbDarkened : relativeFlux;
     for (let i = 0; i < SAMPLES; i++) {
       const u = -span + (2 * span * i) / (SAMPLES - 1);
-      own[i] = relativeFlux(u, g.impact, g.k);
-      ghost[i] = kG > 0 ? relativeFlux(u, 0, kG) : 1;
+      own[i] = fluxFn(u, g.impact, g.k);
+      ghost[i] = kG > 0 ? fluxFn(u, 0, kG) : 1;
     }
     return { own, ghost };
-  }, [g, span, params.ghostDepth]);
+  }, [g, span, params.ghostDepth, limbDarkening]);
   const phase = useRef(0);
 
-  const canvasRef = useAnimatedCanvas((ctx, w, h, dt, t) => {
-    phase.current = (phase.current + dt / 5.5) % 1;
+  const canvasRef = useAnimatedCanvas((ctx, w, h, dt, t, reducedMotion) => {
+    if (!paused) {
+      phase.current = (phase.current + (dt * speed) / 5.5) % 1;
+    }
     const u = -span + 2 * span * phase.current; // planet sky-x in stellar radii
 
     ctx.fillStyle = '#080A12';
     ctx.fillRect(0, 0, w, h);
 
     const sceneH = Math.round(h * 0.54);
-    drawStarfield(ctx, STARS, w, sceneH, t);
+    drawStarfield(ctx, STARS, w, sceneH, t, reducedMotion);
 
     // ---- sky scene
     const cx = w / 2;
@@ -115,8 +128,13 @@ export function TransitStage({ params }: { params: TransitStageParams }) {
     const padR = 10;
     const plotH = h - top - 24;
     const pw = w - padL - padR;
-    const minF = Math.min(...[1 - g.depth, params.ghostDepth > 0 ? 1 - params.ghostDepth : 1]);
-    const depthSpan = Math.max(1 - minF, 0.0004) * 1.35;
+    const ownMin = Math.min(...curves.own);
+    const ghostMin = params.ghostDepth > 0 ? Math.min(...curves.ghost) : 1;
+    const refDepth = params.referenceDepth ?? 0;
+    const minF = fixedScale
+      ? Math.min(1 - Math.max(refDepth || 0.015, g.depth), ownMin, ghostMin)
+      : Math.min(ownMin, ghostMin);
+    const depthSpan = Math.max(1 - minF, fixedScale ? Math.max(refDepth * 1.4, 0.015) : 0.0004) * 1.3;
     const fy = (f: number) => top + 6 + ((1 - f) / depthSpan) * (plotH - 10);
     const sx = (i: number) => padL + (i / (SAMPLES - 1)) * pw;
 
@@ -139,6 +157,25 @@ export function TransitStage({ params }: { params: TransitStageParams }) {
       ctx.moveTo(padL, y);
       ctx.lineTo(padL + pw, y);
       ctx.stroke();
+    }
+
+    // reference depth target line (e.g., 1.0% in Case 3.1)
+    if (refDepth > 0) {
+      const ry = fy(1 - refDepth);
+      if (ry >= top && ry <= top + plotH) {
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = 'rgba(251,191,36,0.55)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padL, ry);
+        ctx.lineTo(padL + pw, ry);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(251,191,36,0.85)';
+        ctx.font = '600 12px ui-monospace, monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(`target ${(refDepth * 100).toFixed(1)}% dip`, padL + pw - 4, ry - 4);
+      }
     }
 
     // ghost (mystery) curve
@@ -179,8 +216,8 @@ export function TransitStage({ params }: { params: TransitStageParams }) {
     }
     ctx.stroke();
     ctx.shadowBlur = 0;
-    // cursor dot (live flux via exact circle overlap)
-    const liveF = relativeFlux(u, g.impact, g.k);
+    // cursor dot (live flux matching uniform or limb-darkened model)
+    const liveF = limbDarkening ? relativeFluxLimbDarkened(u, g.impact, g.k) : relativeFlux(u, g.impact, g.k);
     const cxp = padL + phase.current * pw;
     ctx.fillStyle = '#E0E7FF';
     ctx.beginPath();
@@ -213,6 +250,48 @@ export function TransitStage({ params }: { params: TransitStageParams }) {
         <Badge label="b" value={g.impact.toFixed(2)} />
         {g.transits && <Badge label="dur" value={`${g.durationHours.toFixed(1)} h`} />}
         {params.ghostDepth > 0 && <Badge label="mystery" value={`${(params.ghostDepth * 100).toFixed(2)}%`} tone="gold" />}
+      </div>
+      <div className="pointer-events-auto absolute right-2 top-[calc(54%-40px)] flex items-center gap-1 rounded-xl border border-white/10 bg-black/55 p-1 backdrop-blur-md">
+        <button
+          type="button"
+          onClick={() => setPaused((p) => !p)}
+          aria-label={paused ? 'Play transit simulation' : 'Pause transit simulation'}
+          className="grid h-7 w-7 place-items-center rounded-lg text-slate-200 transition hover:bg-white/10 hover:text-white"
+        >
+          {paused ? <Play className="h-3.5 w-3.5 fill-current" /> : <Pause className="h-3.5 w-3.5" />}
+        </button>
+        <button
+          type="button"
+          onClick={() => setSpeedIdx((i) => (i + 1) % SPEEDS.length)}
+          aria-label={`Transit playback speed ${speed}x`}
+          className="h-7 rounded-lg px-1.5 font-mono text-xs font-semibold text-slate-200 transition hover:bg-white/10 hover:text-white"
+        >
+          {speed}×
+        </button>
+        <button
+          type="button"
+          onClick={() => setFixedScale((f) => !f)}
+          aria-pressed={fixedScale}
+          title={fixedScale ? 'Y-axis scale locked so depth changes visibly' : 'Y-axis auto-scales to current dip'}
+          className={`flex h-7 items-center gap-1 rounded-lg px-2 text-xs font-semibold transition ${
+            fixedScale ? 'bg-gold/20 text-gold-soft' : 'text-slate-300 hover:bg-white/10 hover:text-white'
+          }`}
+        >
+          {fixedScale ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
+          <span className="hidden sm:inline">{fixedScale ? 'Fixed Y' : 'Auto Y'}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setLimbDarkening((l) => !l)}
+          aria-pressed={limbDarkening}
+          title="Toggle stellar limb darkening (curved U-bottom vs uniform disk)"
+          className={`flex h-7 items-center gap-1 rounded-lg px-2 text-xs font-semibold transition ${
+            limbDarkening ? 'bg-nebula/25 text-nebula-soft' : 'text-slate-300 hover:bg-white/10 hover:text-white'
+          }`}
+        >
+          <Sparkles className="h-3 w-3" />
+          <span className="hidden sm:inline">Limb</span>
+        </button>
       </div>
     </div>
   );

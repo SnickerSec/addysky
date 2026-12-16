@@ -1,6 +1,7 @@
 'use client';
 
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { Sun } from 'lucide-react';
 import { useAnimatedCanvas } from '@/lib/useCanvas';
 import {
   ELEMENTS,
@@ -45,20 +46,51 @@ function computeSpectrum(T: number, enabled: ElementId[]) {
   return { cont, abs, n };
 }
 
-// Pre-rendered rainbow strip colours
+// Pre-rendered rainbow strip colours & Sun reference continuum
 const RAINBOW: string[] = [];
 for (let l = 380; l <= 750; l++) RAINBOW.push(rgbString(wavelengthToRgb(l)));
+const SUN_CONT = computeSpectrum(SUN_TEMP, []).cont;
+
+function renderBarcodeStrip(T: number, enabled: ElementId[], width: number, bandH: number, padL: number, pw: number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(pw));
+  c.height = Math.max(1, Math.round(bandH));
+  const bctx = c.getContext('2d');
+  if (!bctx) return c;
+  const xRel = (l: number) => ((l - L_MIN) / (L_MAX - L_MIN)) * pw;
+  const bx0 = xRel(380);
+  const bx1 = xRel(750);
+  for (let l = 380; l <= 750; l++) {
+    bctx.fillStyle = RAINBOW[l - 380];
+    bctx.fillRect(xRel(l), 0, (bx1 - bx0) / 370 + 0.6, bandH);
+  }
+  for (let l = 380; l <= 750; l += 0.5) {
+    const tr = absorptionAt(l, T, enabled);
+    if (tr > 0.97) continue;
+    bctx.fillStyle = `rgba(5,6,12,${Math.min(0.95, (1 - tr) * 1.15)})`;
+    bctx.fillRect(xRel(l) - 0.6, 0, 1.4, bandH);
+  }
+  bctx.fillStyle = 'rgba(167,139,250,0.12)';
+  bctx.fillRect(0, 0, bx0, bandH);
+  bctx.fillStyle = 'rgba(248,113,113,0.08)';
+  bctx.fillRect(bx1, 0, pw - bx1, bandH);
+  void width;
+  void padL;
+  return c;
+}
 
 export function SpectraStage({ params }: { params: SpectraParams }) {
   const shownT = useRef(params.temperature);
   const enabledKey = params.enabled.join(',');
+  const [compareSun, setCompareSun] = useState(false);
   const cache = useRef<{ key: string; data: ReturnType<typeof computeSpectrum> } | null>(null);
+  const barcodeCache = useRef<{ key: string; canvas: HTMLCanvasElement } | null>(null);
 
-  const canvasRef = useAnimatedCanvas((ctx, w, h, dt, t) => {
+  const canvasRef = useAnimatedCanvas((ctx, w, h, dt, t, reducedMotion) => {
     // ease the displayed temperature toward the slider for buttery motion
     const target = params.temperature;
     const cur = shownT.current;
-    const next = Math.abs(target - cur) < 2 ? target : cur + (target - cur) * (1 - Math.exp(-dt * 10));
+    const next = reducedMotion || Math.abs(target - cur) < 2 ? target : cur + (target - cur) * (1 - Math.exp(-dt * 10));
     shownT.current = next;
     const T = next;
     const key = `${Math.round(T)}|${enabledKey}`;
@@ -118,6 +150,26 @@ export function SpectraStage({ params }: { params: SpectraParams }) {
       ctx.fillRect(x, y, colW * 2 + 0.5, padT + ph - y);
     }
 
+    // Sun (5,772 K) reference curve when toggled
+    if (compareSun) {
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = 'rgba(56,189,248,0.65)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (let i = 0; i < n; i += 2) {
+        const x = X(L_MIN + i * STEP);
+        const y = Y(SUN_CONT[i]);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(56,189,248,0.9)';
+      ctx.font = '600 12px ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('Sun 5,772 K', X(502), Y(1) + 12);
+    }
+
     // continuum (pure Planck) dashed
     ctx.setLineDash([3, 4]);
     ctx.strokeStyle = 'rgba(226,232,240,0.35)';
@@ -167,50 +219,60 @@ export function SpectraStage({ params }: { params: SpectraParams }) {
       ctx.fillText(`◀ λpeak ${peak.toFixed(0)} nm (UV)`, padL + 4, padT + 24);
     }
 
-    // element labels for visible lines
+    // element labels for visible lines (using real spectral line names + horizontal de-collision)
     ctx.font = '700 12px ui-sans-serif, system-ui';
     ctx.textAlign = 'center';
+    const candidates: Array<{ x: number; y: number; text: string; color: string; alpha: number; priority: number }> = [];
     for (const el of ELEMENTS) {
       if (!params.enabled.includes(el.id)) continue;
       const s = lineStrength(el, T);
-      if (s < 0.12) continue;
+      if (s < 0.14) continue;
       for (const ln of el.lines) {
+        if (ln.nm < L_MIN + 15 || ln.nm > L_MAX - 15) continue;
         const x = X(ln.nm);
         const idx = Math.round((ln.nm - L_MIN) / STEP);
         const y = Y(abs[idx]) + 4;
-        ctx.globalAlpha = Math.min(1, s + 0.15);
-        ctx.strokeStyle = el.color;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x, y + 8);
-        ctx.stroke();
-        ctx.fillStyle = el.color;
-        ctx.fillText(el.short, x, y + 17);
+        candidates.push({
+          x,
+          y,
+          text: ln.label,
+          color: el.color,
+          alpha: Math.min(1, s + 0.15),
+          priority: s * ln.weight,
+        });
       }
-      ctx.globalAlpha = 1;
     }
+    candidates.sort((a, b) => b.priority - a.priority);
+    const placed: Array<{ x: number; row: number }> = [];
+    for (const c of candidates) {
+      let row = 0;
+      const collides = (r: number) => placed.some((p) => p.row === r && Math.abs(p.x - c.x) < 24);
+      if (collides(0)) row = 1;
+      if (row === 1 && collides(1)) continue;
+      placed.push({ x: c.x, row });
+      const stem = row === 0 ? 8 : 19;
+      ctx.globalAlpha = c.alpha;
+      ctx.strokeStyle = c.color;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(c.x, c.y);
+      ctx.lineTo(c.x, c.y + stem);
+      ctx.stroke();
+      ctx.fillStyle = c.color;
+      ctx.fillText(c.text, c.x, c.y + stem + 9);
+    }
+    ctx.globalAlpha = 1;
 
-    // rainbow band with absorption barcode
+    // cached rainbow band with absorption barcode (recomputed only when T, elements, or size changes)
     const by = padT + ph + 8;
-    const bx0 = X(380);
-    const bx1 = X(750);
-    for (let l = 380; l <= 750; l++) {
-      const x = X(l);
-      ctx.fillStyle = RAINBOW[l - 380];
-      ctx.fillRect(x, by, (bx1 - bx0) / 370 + 0.6, bandH);
+    const barcodeKey = `${key}|${Math.round(pw)}|${Math.round(bandH)}`;
+    if (!barcodeCache.current || barcodeCache.current.key !== barcodeKey) {
+      barcodeCache.current = {
+        key: barcodeKey,
+        canvas: renderBarcodeStrip(T, params.enabled, w, bandH, padL, pw),
+      };
     }
-    for (let l = 380; l <= 750; l += 0.5) {
-      const tr = absorptionAt(l, T, params.enabled);
-      if (tr > 0.97) continue;
-      ctx.fillStyle = `rgba(5,6,12,${Math.min(0.95, (1 - tr) * 1.15)})`;
-      ctx.fillRect(X(l) - 0.6, by, 1.4, bandH);
-    }
-    // dim outside visible
-    ctx.fillStyle = 'rgba(167,139,250,0.12)';
-    ctx.fillRect(padL, by, bx0 - padL, bandH);
-    ctx.fillStyle = 'rgba(248,113,113,0.08)';
-    ctx.fillRect(bx1, by, padL + pw - bx1, bandH);
+    ctx.drawImage(barcodeCache.current.canvas, padL, by, pw, bandH);
     ctx.strokeStyle = 'rgba(255,255,255,0.12)';
     ctx.strokeRect(padL + 0.5, by + 0.5, pw - 1, bandH - 1);
 
@@ -233,7 +295,7 @@ export function SpectraStage({ params }: { params: SpectraParams }) {
     const sr = Math.min(22, h * 0.07);
     const sx = w - padR - sr - 6;
     const sy = 22;
-    const pulse = 1 + 0.06 * Math.sin(t * 2.5);
+    const pulse = reducedMotion ? 1 : 1 + 0.06 * Math.sin(t * 2.5);
     const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, sr * 2.4 * pulse);
     g.addColorStop(0, rgbString(rgb, 1));
     g.addColorStop(0.42, rgbString(rgb, 0.85));
@@ -258,6 +320,21 @@ export function SpectraStage({ params }: { params: SpectraParams }) {
         <Badge label="λpeak" value={`${info.peak.toFixed(0)} nm`} />
         <Badge label="class" value={cls} tone="violet" />
         <Badge label="F/F☉" value={flux < 10 ? flux.toFixed(2) : flux.toFixed(0)} />
+      </div>
+      <div className="pointer-events-auto absolute right-2 top-[56px]">
+        <button
+          type="button"
+          onClick={() => setCompareSun((c) => !c)}
+          aria-pressed={compareSun}
+          className={`flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-semibold backdrop-blur-md transition ${
+            compareSun
+              ? 'border-sky-400/50 bg-sky-400/20 text-sky-200'
+              : 'border-white/10 bg-black/50 text-slate-300 hover:bg-white/10 hover:text-white'
+          }`}
+        >
+          <Sun className="h-3.5 w-3.5" />
+          vs Sun
+        </button>
       </div>
     </div>
   );
