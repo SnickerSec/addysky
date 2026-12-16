@@ -34,6 +34,7 @@ button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent
 .btn:disabled { color: #7c86a5; background: transparent; cursor: not-allowed; }
 .btn.go { background: var(--accent); border-color: var(--accent); color: #0a1024; }
 .btn.go:hover:not(:disabled) { background: #b4d0ff; }
+#top .btn { white-space: nowrap; flex: none; } .tool .ico { display: none; }
 a.btn { color: inherit; text-decoration: none; } .local .home { display: none; }
 .btn.sm { padding: 6px 11px; font-size: 13px; }
 
@@ -182,14 +183,14 @@ dialog .row { display: flex; gap: 10px; margin-top: 20px; align-items: center; f
   .piles { grid-column: 1; } .bench { justify-content: start; gap: 8px; }
   #z1 .bench { grid-area: 1 / 1 / 2 / 3; justify-content: center; } #z1 .piles { grid-area: 2 / 1; } #z1 .orbit { grid-area: 2 / 2; } #control { grid-area: 5 / 1 / 6 / 3; width: 100%; max-width: 460px; justify-self: center; }
   #z0 .piles { grid-area: 3 / 1; } #z0 .orbit { grid-area: 3 / 2; } #z0 .bench { grid-area: 4 / 1 / 5 / 3; justify-content: center; }
-  .orbit { padding: 8px 72px 8px 0; min-height: calc(var(--cw) * 1.7); }
+  .orbit { padding: 8px 0; margin-right: 72px; min-height: calc(var(--cw) * 1.7); }
   #dock { position: fixed; inset: auto 0 0 0; z-index: 25; background: #0e1120; border-top: 1px solid var(--line); padding: 2px 8px 8px; } #prompt { min-height: 42px; font-size: 13px; line-height: 1.25; gap: 7px; }
   #hand { overflow-x: auto; overflow-y: hidden; justify-content: safe center; padding-top: 13px; height: calc(var(--cw) * 1.4 + 18px); } #hand .h, #hand .h:last-child { flex: 0 0 calc(var(--cw) + 8px); }
   .moveset { order: -1; } #turninfo .tally { display: block; }
   #side { border: 1px solid var(--line); border-radius: 10px; margin: 14px 10px; } #log { max-height: 300px; } .decks { grid-template-columns: 1fr 1fr; } dialog { padding: 18px 16px; } .btn { min-height: 38px; }
 }
-@media (max-width: 560px) { .tn { display: none; } #turninfo b, .tally { white-space: nowrap; } #top h1 { font-size: 12px; letter-spacing: .06em; } #arena .moves, #hand .moves, #hand .txt { display: none; } #hand .sub .ico { display: none; } .pick { --cw: 130px; } }
-@media (max-width: 420px) { .deck span { padding: 8px 9px 10px; } #btnMute { display: none; } }
+@media (max-width: 560px) { #top .btn { width: 40px; height: 40px; min-height: 0; padding: 0; display: grid; place-items: center; } #top .tool span { display: none; } .tool .ico { display: block; font-size: 19px; } .tn { display: none; } #turninfo b, .tally { white-space: nowrap; } #top h1 { font-size: 12px; letter-spacing: .06em; } #arena .moves, #hand .moves, #hand .txt { display: none; } #hand .sub .ico { display: none; } .pick { --cw: 130px; } }
+@media (max-width: 420px) { .deck span { padding: 8px 9px 10px; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -205,6 +206,10 @@ dialog .row { display: flex; gap: 10px; margin-top: 20px; align-items: center; f
 <symbol id="i-galactic" viewBox="0 0 16 16"><circle cx="8" cy="8" r="1.900" fill="currentColor"/><path fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" d="M11.500 8.500C11 12 6 13 3.500 10.500 1.500 8 3 3.500 7 2M4.500 7.500C5 4 10 3 12.500 5.500 14.500 8 13 12.500 9 14"/></symbol>
 <symbol id="i-compact" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3.500" fill="none" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="1.600" stroke-linecap="round" d="M.8 9.800c3 1.800 11.400 1.800 14.400 0"/></symbol>
 <symbol id="i-tech" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.600" stroke-linejoin="round" d="M8 1.500 13.600 4.700v6.600L8 14.500l-5.600-3.200V4.700Z"/><circle cx="8" cy="8" r="2" fill="currentColor"/></symbol>
+<symbol id="i-sound" viewBox="0 0 16 16"><path fill="currentColor" d="M1.5 5.800h2.800L8 2.500v11L4.300 10.200H1.500Z"/><path fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" d="M10.300 5.700a3.300 3.300 0 0 1 0 4.600M12.400 3.600a6.200 6.200 0 0 1 0 8.800"/></symbol>
+<symbol id="i-mute" viewBox="0 0 16 16"><path fill="currentColor" d="M1.5 5.800h2.800L8 2.500v11L4.300 10.200H1.500Z"/><path stroke="currentColor" stroke-width="1.600" stroke-linecap="round" d="m10.500 6 4 4M14.500 6l-4 4"/></symbol>
+<symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.700" fill="none" stroke="currentColor" stroke-width="1.400"/><path fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" d="M6.100 6.200a1.950 1.950 0 1 1 2.900 1.700c-.7.4-1 .8-1 1.400"/><circle cx="8" cy="11.500" r=".95" fill="currentColor"/></symbol>
+<symbol id="i-new" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round" d="M13.700 8A5.700 5.700 0 1 1 12 3.900l1.700 1.600M13.700 2v3.500h-3.500"/></symbol>
 <symbol id="i-event" viewBox="0 0 16 16"><path fill="currentColor" d="M8 .5 9.700 6.300 15.500 8 9.700 9.700 8 15.500 6.300 9.700.5 8l5.800-1.700Z"/></symbol>
 </defs></svg>
 <canvas id="sky" aria-hidden="true"></canvas>
@@ -213,9 +218,9 @@ dialog .row { display: flex; gap: 10px; margin-top: 20px; align-items: center; f
     <a class="btn sm home" href="/" aria-label="Back to AddySky" title="Back to AddySky">&larr;</a>
     <h1><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="5" fill="#ffd479"/><ellipse cx="16" cy="16" rx="14" ry="5.500" fill="none" stroke="#8fb8ff" stroke-width="1.600" transform="rotate(-28 16 16)"/><circle cx="28" cy="9.500" r="2.200" fill="#8fb8ff"/></svg>ASTRAL CLASH</h1>
     <div id="turninfo" aria-live="polite"></div>
-    <button class="btn sm" id="btnMute" data-act="mute" aria-pressed="true">Sound on</button>
-    <button class="btn sm" data-act="rules">Rules</button>
-    <button class="btn sm" data-act="new">New match</button>
+    <button class="btn sm tool" id="btnMute" data-act="mute" aria-label="Sound" aria-pressed="true"><svg class="ico" aria-hidden="true"><use href="#i-sound"/></svg><span>Sound on</span></button>
+    <button class="btn sm tool" data-act="rules" aria-label="Rules"><svg class="ico" aria-hidden="true"><use href="#i-help"/></svg><span>Rules</span></button>
+    <button class="btn sm tool" data-act="new" aria-label="New match"><svg class="ico" aria-hidden="true"><use href="#i-new"/></svg><span>New match</span></button>
   </header>
   <main id="table">
     <div id="arena"><section class="zone" id="z1" aria-label="AI side"></section><section class="zone" id="z0" aria-label="Your side"></section><section id="control" aria-label="Match controls"></section></div>
@@ -1184,7 +1189,7 @@ document.addEventListener('click', e => {
     case 'rules': return rules(); case 'new': $('#result').close(); return lobby(); case 'again': $('#result').close(); return newMatch(); case 'result': return result();
     case 'deck': myDeck = b.dataset.deck; document.querySelectorAll('.deck').forEach(d => d.setAttribute('aria-checked', d === b)); return;
     case 'start': $('#lobby').close(); return newMatch();
-    case 'mute': muted = !muted; b.textContent = muted ? 'Sound off' : 'Sound on'; b.setAttribute('aria-pressed', !muted); return;
+    case 'mute': muted = !muted; b.querySelector('span').textContent = muted ? 'Sound off' : 'Sound on'; b.querySelector('use').setAttribute('href', muted ? '#i-mute' : '#i-sound'); b.setAttribute('aria-pressed', !muted); return;
     case 'discard': return showDiscard(+b.dataset.p); case 'event': return inspect(b.dataset.id);
     case 'unset': ui.setup = ui.setup.filter(u => u !== uid); return render();
     case 'begin': { const [active, ...bench] = ui.setup; G.act(AI.setup(G, 1)); G.fx = []; return perform({ t: 'setup', p: 0, active, bench }); }
