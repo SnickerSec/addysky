@@ -383,6 +383,7 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
   const floatIdRef = useRef(0);
   const seenHandRef = useRef<Set<string>>(new Set());
   const prevTurnRef = useRef<number>(combat.turn);
+  const turnComboRef = useRef<number>(0);
   const pendingDragRef = useRef<PendingDrag | null>(null);
   const suppressClickRef = useRef(false);
 
@@ -415,10 +416,11 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
     seenHandRef.current = new Set(combat.hand.map((c) => `${combat.turn}:${c.uid}`));
   }, [combat.hand, combat.turn]);
 
-  // Show turn banner when combat starts or turn increments
+  // Show turn banner and reset combo pitch escalation when turn increments
   useEffect(() => {
     if (combat.turn !== prevTurnRef.current) {
       prevTurnRef.current = combat.turn;
+      turnComboRef.current = 0;
       setTurnBanner((prev) => ({ label: `Turn ${combat.turn}`, tone: 'player', seq: (prev?.seq ?? 0) + 1 }));
     }
   }, [combat.turn]);
@@ -488,11 +490,14 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
     if (next === run) return;
 
     const eff = card.upgraded ? def.upgraded : def.base;
+    const comboStep = turnComboRef.current;
+    turnComboRef.current += 1;
+
     if (prefersReducedMotion()) {
-      if (def.type === 'attack') play(cardHitCue(def));
+      if (def.type === 'attack') play(cardHitCue(def), { combo: comboStep });
       else if (def.type === 'power') play('power_activate');
-      else if (eff.block !== undefined) play('shield_up');
-      else if (eff.energy) play('gem');
+      else if (eff.block !== undefined) play('shield_up', { combo: Math.min(comboStep, 3) });
+      else if (eff.energy) play('gem', { combo: comboStep });
       else if (eff.applyBurn || eff.doubleBurn) play('burn_tick');
       else play('debuff_cast');
       onPlayCard(cardUid, explicitTargetUid);
@@ -603,7 +608,7 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
       if (isDamageCard && targetsBefore.length > 0) {
         const cue = cardHitCue(def);
         for (let h = 0; h < hits; h++) {
-          schedule(() => play(cue), h * 85);
+          schedule(() => play(cue, { combo: comboStep + h }), h * 85);
         }
       } else if (targetsBefore.length > 0) {
         if (eff.applyBurn || eff.doubleBurn) play('burn_tick');
@@ -726,6 +731,7 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
   }, []);
 
   const cancelDrag = useCallback(() => {
+    if (pendingDragRef.current?.active) play('card_cancel');
     pendingDragRef.current = null;
     setDrag(null);
   }, []);
@@ -751,7 +757,7 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
         }
         p.active = true;
         suppressClickRef.current = true;
-        play('tap');
+        play('card_pickup');
       }
 
       if (e.cancelable) e.preventDefault();
@@ -794,14 +800,18 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
         const handRect = handSectionRef.current?.getBoundingClientRect();
         const inPlayZone = handRect ? e.clientY < handRect.top + 20 : e.clientY - p.startClientY < -72;
 
+        let played = false;
         if (p.def.target === 'enemy') {
           const targetUid = hitTestEnemy(e.clientX, e.clientY);
           if (targetUid) {
+            played = true;
             handlePlayCard(p.cardUid, targetUid, cardTopOrigin(p.cardUid));
           }
         } else if (inPlayZone) {
+          played = true;
           handlePlayCard(p.cardUid, undefined, dropPt);
         }
+        if (!played) play('card_cancel');
 
         setDrag(null);
         schedule(() => {
@@ -978,9 +988,7 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
       setBusy(false);
       if (next.phase === 'combat') {
         play('turn_banner');
-        schedule(() => play('card_draw'), 60);
-        schedule(() => play('card_draw'), 120);
-        schedule(() => play('card_draw'), 180);
+        schedule(() => play('card_shuffle'), 55);
       }
       onEndTurn();
     }, 680);
@@ -1507,7 +1515,8 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
                       motionState={motionState}
                       fanDeg={fanDeg}
                       fanY={fanY}
-                    onPointerDown={startCardPointerDown(card, canPlay)}
+                      onHover={() => play('card_hover', { pitch: 0.96 + index * 0.02 })}
+                      onPointerDown={startCardPointerDown(card, canPlay)}
                     onClick={() => {
                       if (suppressClickRef.current) return;
                       handlePlayCard(card.uid);
