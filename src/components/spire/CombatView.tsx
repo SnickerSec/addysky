@@ -16,7 +16,7 @@ import {
   Trash2,
   Zap,
 } from 'lucide-react';
-import { CARDS } from '@/lib/spire/content';
+import { CARDS, RELICS } from '@/lib/spire/content';
 import {
   cardCost,
   computeCardBlock,
@@ -31,6 +31,7 @@ import { EnemyArt } from './CosmicArt';
 import { SpireCard } from './SpireCard';
 import { CombatVfxCanvas, type CombatVfxHandle, type Point } from './CombatVfx';
 import { TargetingArc } from './TargetingArc';
+import { CombatRelicStrip, RelicProcCallouts, type RelicProcToast } from './RelicBar';
 import { BottomSheet } from '@/components/BottomSheet';
 
 type FloatTone = 'damage' | 'burn' | 'block' | 'blocked' | 'heal' | 'buff' | 'debuff';
@@ -375,6 +376,8 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
     title: string;
     subtitle: string;
   } | null>(null);
+  const [relicPulseSeq, setRelicPulseSeq] = useState<Record<string, number>>({});
+  const [relicToasts, setRelicToasts] = useState<RelicProcToast[]>([]);
   const [finishingEnemies, setFinishingEnemies] = useState<EnemyInstance[] | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
 
@@ -388,6 +391,7 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
   const energyOrbRef = useRef<HTMLDivElement>(null);
   const timersRef = useRef<number[]>([]);
   const floatIdRef = useRef(0);
+  const relicToastIdRef = useRef(0);
   const seenHandRef = useRef<Set<string>>(new Set());
   const prevTurnRef = useRef<number>(combat.turn);
   const turnComboRef = useRef<number>(0);
@@ -423,19 +427,52 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
     seenHandRef.current = new Set(combat.hand.map((c) => `${combat.turn}:${c.uid}`));
   }, [combat.hand, combat.turn]);
 
+  const triggerRelic = useCallback(
+    (relicId: string, effect: string, delayMs = 0) => {
+      const rel = RELICS[relicId];
+      if (!rel) return;
+      const fire = () => {
+        relicToastIdRef.current += 1;
+        const id = relicToastIdRef.current;
+        setRelicPulseSeq((prev) => ({ ...prev, [relicId]: (prev[relicId] ?? 0) + 1 }));
+        setRelicToasts((prev) => [...prev.slice(-2), { id, relicId, name: rel.name, effect }]);
+        play('gem', { gain: 0.72, pitch: 1.04 });
+        schedule(() => {
+          setRelicToasts((prev) => prev.filter((t) => t.id !== id));
+        }, 1750);
+      };
+      if (delayMs > 0) schedule(fire, delayMs);
+      else fire();
+    },
+    [schedule],
+  );
+
   // Show dramatic non-blocking entrance banner for Cosmic Boss & Elite encounters on Turn 1
+  // and flash Turn 1 opener relics (Spectrometer Prism, Magnetar Core, Kepler's Orrery, Binary Stabilizer)
   useEffect(() => {
-    if (combat.turn !== 1 || (combat.tier !== 'boss' && combat.tier !== 'elite')) return;
-    if (prefersReducedMotion()) return;
-    const lead = combat.enemies[0];
-    if (!lead) return;
-    setIntroBanner({
-      tier: combat.tier,
-      title: combat.enemies.length > 1 ? combat.enemies.map((e) => e.name).join(' & ') : lead.name,
-      subtitle: lead.subtitle,
+    if (combat.turn !== 1) return;
+    const isBossOrElite = combat.tier === 'boss' || combat.tier === 'elite';
+    if ((combat.tier === 'boss' || combat.tier === 'elite') && !prefersReducedMotion()) {
+      const lead = combat.enemies[0];
+      if (lead) {
+        setIntroBanner({
+          tier: combat.tier,
+          title: combat.enemies.length > 1 ? combat.enemies.map((e) => e.name).join(' & ') : lead.name,
+          subtitle: lead.subtitle,
+        });
+        schedule(() => setIntroBanner(null), 1700);
+      }
+    }
+
+    const openers: Array<{ id: string; effect: string }> = [];
+    if (run.relicIds.includes('spectrometer_prism')) openers.push({ id: 'spectrometer_prism', effect: '+2 Radiance' });
+    if (run.relicIds.includes('magnetar_core')) openers.push({ id: 'magnetar_core', effect: '+10 Block' });
+    if (run.relicIds.includes('kepler_orrery')) openers.push({ id: 'kepler_orrery', effect: '+1 Energy' });
+    if (run.relicIds.includes('binary_stabilizer')) openers.push({ id: 'binary_stabilizer', effect: '+2 Draw' });
+    const baseDelay = isBossOrElite && !prefersReducedMotion() ? 1050 : 280;
+    openers.forEach((op, idx) => {
+      triggerRelic(op.id, op.effect, baseDelay + idx * 240);
     });
-    const id = schedule(() => setIntroBanner(null), 1700);
-    return () => window.clearTimeout(id);
     // Intentionally run once on encounter mount (CombatView is keyed per encounter)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -640,11 +677,15 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
       }
 
       let anyCollapsed = false;
+      let enemiesKilledCount = 0;
       let heavyHitTriggered = false;
       for (const prevEnemy of targetsBefore) {
         const nextEnemy = next.combat?.enemies.find((e) => e.uid === prevEnemy.uid);
         const died = winsCombat || (nextEnemy ? nextEnemy.hp <= 0 : false);
-        if (died) anyCollapsed = true;
+        if (died) {
+          anyCollapsed = true;
+          enemiesKilledCount += 1;
+        }
         const enemyPt = relativeCenter(enemyRefs.current[prevEnemy.uid]);
 
         if (isDamageCard) {
@@ -701,6 +742,24 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
         setArenaShakeSeq((s) => s + 1);
       }
 
+      // Relic trigger callouts during card resolution
+      if (def.type === 'attack' && run.relicIds.includes('nebula_capacitor') && (combat.attacksPlayedThisCombat + 1) % 3 === 0) {
+        triggerRelic('nebula_capacitor', '+1 Energy', 40);
+        spawnFloat('player', '+1 Energy', 'buff', 50, -24);
+        vfxRef.current?.burst(energyCenter, { color: '#FBBF24', count: 18, radius: 38 });
+      }
+      if (eff.applyBurn && targetsBefore.length > 0 && run.relicIds.includes('wien_thermometer')) {
+        triggerRelic('wien_thermometer', '+2 Bonus Burn', 75);
+      }
+      if (enemiesKilledCount > 0 && run.relicIds.includes('horizon_lens')) {
+        triggerRelic('horizon_lens', `+${6 * enemiesKilledCount} Block · Draw ${enemiesKilledCount}`, 110);
+        setShieldRippleSeq((s) => s + 1);
+        vfxRef.current?.shieldDome(blockCenter);
+      }
+      if (winsCombat && run.relicIds.includes('solar_sail') && run.hp < run.maxHp) {
+        triggerRelic('solar_sail', `+${Math.min(6, run.maxHp - run.hp)} Hull`, 140);
+      }
+
       if (anyCollapsed) {
         schedule(() => play('enemy_collapse'), (hits - 1) * 85 + 20);
       }
@@ -723,7 +782,7 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
         onPlayCard(cardUid, explicitTargetUid);
       }
     }, 140);
-  }, [busy, combat, onPlayCard, relativeCenter, run, schedule, spawnFloat, triggerEnemyMotion]);
+  }, [busy, combat, onPlayCard, relativeCenter, run, schedule, spawnFloat, triggerEnemyMotion, triggerRelic]);
 
   const hitTestEnemy = useCallback(
     (clientX: number, clientY: number): string | null => {
@@ -967,6 +1026,10 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
             play(diesToBurn ? 'enemy_collapse' : 'burn_tick');
             triggerEnemyMotion(enemy.uid, diesToBurn ? 'collapse' : 'hit', diesToBurn ? undefined : 380);
             spawnFloat(enemy.uid, `-${burnDmg} Burn`, 'burn', 0, -4);
+            if (diesToBurn && run.relicIds.includes('horizon_lens')) {
+              triggerRelic('horizon_lens', '+6 Block', 60);
+              setShieldRippleSeq((s) => s + 1);
+            }
             if (enemyPt) {
               vfxRef.current?.burst(enemyPt, {
                 color: '#FB923C',
@@ -1027,6 +1090,13 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
       if (next.phase === 'combat') {
         play('turn_banner');
         schedule(() => play('card_shuffle'), 55);
+        if (next.combat?.turn === 3 && run.relicIds.includes('helium_flash')) {
+          triggerRelic('helium_flash', '+2 Radiance · Draw 2', 110);
+          setPowerWaveSeq((s) => s + 1);
+          vfxRef.current?.powerSurge(playerCenter, '#FB923C');
+        }
+      } else if ((next.phase === 'reward' || next.phase === 'victory') && run.relicIds.includes('solar_sail') && run.hp < run.maxHp) {
+        triggerRelic('solar_sail', `+${Math.min(6, run.maxHp - run.hp)} Hull`);
       }
       onEndTurn();
     }, 680);
@@ -1144,6 +1214,9 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
           </div>
         )}
 
+        {/* Floating Relic trigger callouts */}
+        <RelicProcCallouts toasts={relicToasts} />
+
         {/* Turn transition banner */}
         {turnBanner && (
           <div
@@ -1163,10 +1236,13 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
           </div>
         )}
 
-        <div className="spire-arena-head relative z-10 mb-3 flex items-center justify-between gap-2 text-xs text-haze max-md:mb-1 max-md:justify-center">
-          <span className="font-mono uppercase tracking-widest text-gold">
-            Turn {combat.turn} · {combat.tier === 'boss' ? 'Cosmic Boss' : combat.tier === 'elite' ? 'Elite Anomaly' : 'Skirmish'}
-          </span>
+        <div className="spire-arena-head relative z-10 mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-haze max-md:mb-1 max-md:justify-center">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono uppercase tracking-widest text-gold">
+              Turn {combat.turn} · {combat.tier === 'boss' ? 'Cosmic Boss' : combat.tier === 'elite' ? 'Elite Anomaly' : 'Skirmish'}
+            </span>
+            <CombatRelicStrip relicIds={run.relicIds} combat={combat} pulseSeq={relicPulseSeq} />
+          </div>
           <button
             type="button"
             onClick={() => setGlossaryOpen(true)}
