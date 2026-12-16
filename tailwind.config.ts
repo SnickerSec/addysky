@@ -14,9 +14,9 @@ const config: Config = {
         haze: '#94A3B8',
       },
       fontFamily: {
-        display: ['var(--font-display)', '"Iowan Old Style"', '"Palatino Linotype"', 'Palatino', 'Georgia', 'serif'],
-        sans: ['var(--font-sans)', 'ui-sans-serif', 'system-ui', '-apple-system', '"Segoe UI"', 'Roboto', 'sans-serif'],
-        mono: ['var(--font-mono)', 'ui-monospace', '"SF Mono"', 'Menlo', 'Consolas', 'monospace'],
+        display: ['"Fraunces Variable"', '"Iowan Old Style"', '"Palatino Linotype"', 'Palatino', 'Georgia', 'serif'],
+        sans: ['"Plus Jakarta Sans Variable"', 'ui-sans-serif', 'system-ui', '-apple-system', '"Segoe UI"', 'Roboto', 'sans-serif'],
+        mono: ['"JetBrains Mono Variable"', 'ui-monospace', '"SF Mono"', 'Menlo', 'Consolas', 'monospace'],
       },
       keyframes: {
         shake: {
