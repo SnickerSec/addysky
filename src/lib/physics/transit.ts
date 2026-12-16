@@ -7,6 +7,7 @@ export interface TransitParams {
   starRadius: number; // R☉
   inclination: number; // degrees
   orbitalDistance: number; // AU
+  starMass?: number; // M☉, 1 if left out
 }
 
 /** Area of intersection of two circles with radii r1, r2 whose centres are d apart. */
@@ -26,7 +27,7 @@ export interface TransitGeometry {
   aOverR: number; // a / R*
   impact: number; // b, in stellar radii
   depth: number; // maximum fractional dip
-  periodDays: number; // assuming a 1 M☉ host
+  periodDays: number;
   durationHours: number;
   transits: boolean;
 }
@@ -36,7 +37,7 @@ export function transitGeometry(p: TransitParams): TransitGeometry {
   const aOverR = (p.orbitalDistance * SUN_RADII_PER_AU) / p.starRadius;
   const impact = aOverR * Math.cos((p.inclination * Math.PI) / 180);
   const depth = 1 - relativeFlux(0, impact, k);
-  const periodYears = Math.sqrt(p.orbitalDistance ** 3); // 1 M☉ host
+  const periodYears = Math.sqrt(p.orbitalDistance ** 3 / (p.starMass ?? 1));
   const periodDays = periodYears * 365.25;
   const transits = impact < 1 + k;
   let durationHours = 0;

@@ -3,7 +3,15 @@
 import { useState } from 'react';
 import { ChartScatter, Compass, Hourglass, Orbit, Radio, RotateCcw, Sparkles, SunDim } from 'lucide-react';
 import type { SimulatorType } from '@/data/curriculum';
-import { SimControls, SimStage, describeOutcome, type SimParams } from '@/components/sims/Simulator';
+import {
+  EXOPLANET_SOURCE_URL,
+  ORBIT_PLANETS,
+  TRANSIT_PLANETS,
+  measuredFacts,
+  orbitParams,
+  transitParams,
+} from '@/data/exoplanets';
+import { SimControls, SimStage, WIDE_TRANSIT_SLIDERS, describeOutcome, type SimParams } from '@/components/sims/Simulator';
 import { useStore } from '@/components/StoreProvider';
 import { play } from '@/lib/audio';
 
@@ -11,6 +19,8 @@ interface Preset {
   name: string;
   note: string;
   params: SimParams;
+  /** Real measurements, for presets that are known exoplanets. */
+  measured?: string;
 }
 
 const TABS: Array<{ id: SimulatorType; label: string; Icon: typeof Orbit; subtitle: string }> = [
@@ -49,6 +59,7 @@ const PRESETS: Record<SimulatorType, Preset[]> = {
       note: 'Too little sideways speed sends the planet plunging inward.',
       params: { starMass: 1.4, distance: 1.2, velocity: 6.5 },
     },
+    ...ORBIT_PLANETS.map((p) => ({ name: p.name, note: p.note, params: orbitParams(p), measured: measuredFacts(p) })),
   ],
   stellar_spectra: [
     {
@@ -81,28 +92,29 @@ const PRESETS: Record<SimulatorType, Preset[]> = {
     {
       name: 'Hot Jupiter',
       note: '11 R⊕ giant hugging a Sun-like star at 0.05 AU (~1% dip).',
-      params: { planetRadius: 11, starRadius: 1, inclination: 90, orbitalDistance: 0.05, ghostDepth: 0, referenceDepth: 0.01 },
+      params: { planetRadius: 11, starRadius: 1, starMass: 1, inclination: 90, orbitalDistance: 0.05, ghostDepth: 0, referenceDepth: 0.01 },
     },
     {
       name: 'Earth Twin',
       note: '1 R⊕ at 1 AU — tiny 0.008% dip repeating once a year.',
-      params: { planetRadius: 1, starRadius: 1, inclination: 90, orbitalDistance: 1, ghostDepth: 0, referenceDepth: 0 },
+      params: { planetRadius: 1, starRadius: 1, starMass: 1, inclination: 90, orbitalDistance: 1, ghostDepth: 0, referenceDepth: 0 },
     },
     {
       name: 'Mini-Neptune',
       note: '6.4 R⊕ at 0.215 AU — 0.34% dip every 36.5 days.',
-      params: { planetRadius: 6.36, starRadius: 1, inclination: 90, orbitalDistance: 0.215, ghostDepth: 0, referenceDepth: 0 },
+      params: { planetRadius: 6.36, starRadius: 1, starMass: 1, inclination: 90, orbitalDistance: 0.215, ghostDepth: 0, referenceDepth: 0 },
     },
     {
       name: 'Red Dwarf World',
       note: 'A 2 R⊕ super-Earth makes a huge dip across a small 0.5 R☉ star.',
-      params: { planetRadius: 2, starRadius: 0.5, inclination: 90, orbitalDistance: 0.08, ghostDepth: 0, referenceDepth: 0 },
+      params: { planetRadius: 2, starRadius: 0.5, starMass: 0.5, inclination: 90, orbitalDistance: 0.08, ghostDepth: 0, referenceDepth: 0 },
     },
     {
       name: 'Grazing Chord',
       note: 'Tilted orbit clips the star’s edge, creating a V-shaped dip.',
-      params: { planetRadius: 10, starRadius: 1, inclination: 85.1, orbitalDistance: 0.05, ghostDepth: 0, referenceDepth: 0 },
+      params: { planetRadius: 10, starRadius: 1, starMass: 1, inclination: 85.1, orbitalDistance: 0.05, ghostDepth: 0, referenceDepth: 0 },
     },
+    ...TRANSIT_PLANETS.map((p) => ({ name: p.name, note: p.note, params: transitParams(p), measured: measuredFacts(p) })),
   ],
   hr_diagram: [
     { name: 'The Sun', note: 'An ordinary main-sequence star, and the yardstick for all the others.', params: { temperature: 5772, radius: 1 } },
@@ -187,6 +199,27 @@ export default function SandboxPage() {
     setAllParams((prev) => ({ ...prev, [sim]: { ...presets[idx].params } }));
   };
 
+  const presetButton = (p: Preset) => {
+    const i = presets.indexOf(p);
+    const selected = presetIdx[sim] === i;
+    return (
+      <button
+        key={p.name}
+        type="button"
+        aria-pressed={selected}
+        onClick={() => applyPreset(i)}
+        className={`min-h-10 rounded-xl border px-3 text-xs font-semibold transition ${
+          selected
+            ? 'border-gold/60 bg-gold/15 text-gold-soft'
+            : 'border-card-line bg-ink-700 text-slate-300 hover:border-nebula/50 hover:text-white'
+        }`}
+      >
+        {p.name}
+      </button>
+    );
+  };
+  const realPlanets = presets.filter((p) => p.measured);
+
   return (
     <div className="px-4 pb-6 pt-4 lg:px-6 lg:pt-6">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
@@ -237,7 +270,7 @@ export default function SandboxPage() {
         <div className="mt-3 space-y-3 lg:order-1 lg:mt-0">
           <section className="rounded-3xl border border-card-line bg-card p-4">
             <div className="mb-2 flex items-center justify-between gap-2">
-              <h2 className="text-xs font-bold uppercase tracking-widest text-haze">Real-universe presets</h2>
+              <h2 className="text-xs font-bold uppercase tracking-widest text-haze">Presets</h2>
               <button
                 type="button"
                 onClick={() => applyPreset(presetIdx[sim])}
@@ -246,26 +279,22 @@ export default function SandboxPage() {
                 <RotateCcw className="h-3.5 w-3.5" /> Reset
               </button>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {presets.map((p, i) => {
-                const selected = presetIdx[sim] === i;
-                return (
-                  <button
-                    key={p.name}
-                    type="button"
-                    onClick={() => applyPreset(i)}
-                    className={`min-h-10 rounded-xl border px-3 text-xs font-semibold transition ${
-                      selected
-                        ? 'border-gold/60 bg-gold/15 text-gold-soft'
-                        : 'border-card-line bg-ink-700 text-slate-300 hover:border-nebula/50 hover:text-white'
-                    }`}
-                  >
-                    {p.name}
-                  </button>
-                );
-              })}
-            </div>
+            <div className="flex flex-wrap gap-2">{presets.filter((p) => !p.measured).map(presetButton)}</div>
+            {realPlanets.length > 0 && (
+              <>
+                <h3 className="mb-2 mt-4 text-xs font-bold uppercase tracking-widest text-haze">Real exoplanets</h3>
+                <div className="flex flex-wrap gap-2">{realPlanets.map(presetButton)}</div>
+              </>
+            )}
             <p className="mt-3 text-xs leading-relaxed text-haze">{activePreset.note}</p>
+            {activePreset.measured && (
+              <p className="mt-2 text-xs leading-relaxed text-slate-300">
+                {activePreset.measured} The simulator is simplified, so its numbers come close but won’t match exactly. Data:{' '}
+                <a href={EXOPLANET_SOURCE_URL} target="_blank" rel="noreferrer" className="text-gold-soft underline">
+                  NASA Exoplanet Archive
+                </a>
+              </p>
+            )}
           </section>
 
           <section className="rounded-3xl border border-card-line bg-card p-4">
@@ -277,6 +306,7 @@ export default function SandboxPage() {
               type={sim}
               params={params}
               locked={[]}
+              sliders={sim === 'exoplanet_transit' ? WIDE_TRANSIT_SLIDERS : undefined}
               setParam={setParam}
               onInspect={sim === 'stellar_spectra' ? markSpectraInspected : undefined}
             />
