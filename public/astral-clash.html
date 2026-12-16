@@ -174,6 +174,8 @@ dialog .row { display: flex; gap: 10px; margin-top: 20px; align-items: center; f
 .stats { display: grid; grid-template-columns: 1fr auto auto; gap: 6px 26px; margin-top: 16px; font-variant-numeric: tabular-nums; } .stats > :nth-child(3n+2), .stats > :nth-child(3n) { text-align: right; } .stats b { color: var(--dim); font-weight: 600; }
 .wheel { display: grid; gap: 7px; margin-top: 8px; } .wheel div { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .wheel .chip { display: inline-flex; gap: 5px; align-items: center; color: var(--t); font-weight: 700; } .wheel small { color: var(--dim); font-size: 12.5px; }
 
+.phone { display: none !important; }
+
 /* ---- narrow screens ---- */
 @media (max-width: 1060px) {
   :root { --cw: clamp(88px, calc((100vw - 130px) / 3), 150px); }
@@ -189,7 +191,36 @@ dialog .row { display: flex; gap: 10px; margin-top: 20px; align-items: center; f
   .moveset { order: -1; } #turninfo .tally { display: block; }
   #side { border: 1px solid var(--line); border-radius: 10px; margin: 14px 10px; } #log { max-height: 300px; } .decks { grid-template-columns: 1fr 1fr; } dialog { padding: 18px 16px; } .btn { min-height: 38px; }
 }
-@media (max-width: 560px) { #top .btn { width: 40px; height: 40px; min-height: 0; padding: 0; display: grid; place-items: center; } #top .tool span { display: none; } .tool .ico { display: block; font-size: 19px; } .tn { display: none; } #turninfo b, .tally { white-space: nowrap; } #top h1 { font-size: 12px; letter-spacing: .06em; } #arena .moves, #hand .moves, #hand .txt { display: none; } #hand .sub .ico { display: none; } .pick { --cw: 130px; } }
+@media (max-width: 560px) { #top .btn { width: 40px; height: 40px; min-height: 0; padding: 0; display: grid; place-items: center; } #top .tool span { display: none; } .tool .ico { display: block; font-size: 19px; } .tn { display: none; } #turninfo b, .tally { white-space: nowrap; } #top h1 { font-size: 12px; letter-spacing: .06em; } .pick { --cw: 130px; } }
+/* Phones: the whole turn fits on one screen. --a is the Active card's width, limited by both screen width and height. */
+@media (max-width: 560px) {
+  :root { --a: clamp(74px, min(calc((100vw - 40px) / 3.16), calc((100dvh - 334px) / 3.5)), 150px); }
+  .phone { display: inline-flex !important; align-items: center; } .dn, .phases, #control > .score, #turninfo .tally { display: none; }
+  .tn { display: block; }
+  #app { display: flex; flex-direction: column; min-height: 100dvh; padding: 0; } #top { flex: none; } #table { flex: 1 0 auto; padding: 4px 0 0; }
+  #arena { --cw: calc(var(--a) * .72); flex: 1 0 auto; display: grid; grid-template: auto / 37% minmax(0, 1fr); gap: 5px 6px; padding: 0 10px; align-content: space-evenly; justify-content: stretch; }
+  #arena .zone { grid-column: 1 / -1; display: grid; grid-template: 28px auto / var(--a) repeat(3, var(--cw)); gap: 0 6px; justify-content: center; align-items: center; }
+  #z1 { order: 1; } #event { order: 2; } #last { order: 3; } #z0 { order: 4; } .moveset { order: 5 !important; grid-column: 1 / -1; }
+  .bench, #control { display: contents; } .bench > .card, .bench > .slot { grid-row: 2; z-index: 1; }
+  #arena .bench .tag { grid-area: 1 / 1 / 2 / 5; justify-content: flex-start; gap: 10px; margin: 0; height: 28px; } .dps { gap: 4px; } .dps i { width: 13px; height: 13px; } .backs { display: none; }
+  #arena .zone .piles { grid-area: 1 / 1 / 2 / 5; justify-self: end; flex-direction: row; gap: 12px; z-index: 2; }
+  .pile { width: auto; height: 28px; display: inline-flex; align-items: center; gap: 5px; } .pile .stack { width: 28px; height: 22px; margin: 0; font-size: 13px; border-radius: 5px; } .hole { background: radial-gradient(circle, #000 0 8px, #ffb573 9px, rgba(255, 110, 60, .3) 11px, transparent 14px), #0d0e18; }
+  #arena .zone .orbit { grid-area: 2 / 1; min-height: 0; height: auto; padding: 0; margin: 0; } .orbit .rings { width: calc(var(--a) * 1.42); height: calc(var(--a) * 1.42); }
+  .orbit .slot, .orbit .card { --w: var(--a); aspect-ratio: 4 / 5; } .slot { font-size: 11px; }
+  #arena .card, #hand .card { font-size: max(9px, calc(var(--w, var(--cw)) / 11.5)); } #arena .card .nm, #hand .card .nm { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: normal; letter-spacing: -.02em; word-spacing: 0; } #arena .card .hd, #hand .card .hd { height: 2.7em; min-height: 0; padding: .2em .45em; }
+  #arena .card .hp, #hand .card .hp { position: absolute; top: 2.5em; right: .25em; z-index: 1; font-size: 1.15em; padding: 0 .3em; border-radius: 5px; background: rgba(8, 10, 20, .82); }
+  .moves, #hand .txt, #hand .sub .ico { display: none !important; } .card .ft { padding: .3em .4em .4em; } .card .pips { flex-wrap: nowrap; white-space: nowrap; gap: 0; } .card .pips .pip + .pip { margin-left: -.22em; } .full .pips { gap: 3px; } .full .pips .pip + .pip { margin-left: 0; }
+  .card .flags { top: 2.9em; left: .2em; flex-direction: column; gap: 2px; }
+  #event, #event div { min-height: 36px; height: 36px; } #event div { padding: 0 9px; justify-content: center; font-size: 0; background: rgba(8, 9, 18, .45); } #event b { font-size: 12px; line-height: 1.15; } #event.empty div { font-size: 11px; line-height: 1.2; }
+  #last { height: 36px; min-width: 0; align-items: center; padding: 0 9px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 11.5px; line-height: 1.25; color: #c3cbe2; } #last span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .moveset { grid-template-columns: 1fr 1fr; gap: 6px; } .moveset .two { grid-column: 1 / -1; gap: 6px; } .moveset .two .btn { min-height: 36px; padding: 0 6px; } .two small { display: inline; margin-left: 6px; }
+  .atk { padding: 5px 8px; min-width: 0; grid-template-columns: auto minmax(0, 1fr) auto; align-content: center; min-height: 62px; } .atk .n { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; grid-column: 1 / 3; } .atk .d { font-size: 17px; } .atk .eff { grid-column: 2 / 4; white-space: nowrap; } .atk small { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .atk .pips { font-size: 11px; } .atk .eff { font-size: 10px; }
+  #dock { position: sticky; bottom: 0; margin-top: 5px; padding: 0 8px max(6px, env(safe-area-inset-bottom)); } #prompt { min-height: 44px; font-size: 12.5px; } #prompt .btn { flex: none; min-height: 36px; }
+  #hand { --cw: calc(var(--a) * .85); height: auto; padding: 12px 3px 4px; scrollbar-width: none; } #hand .card { aspect-ratio: 1 / 1.14; } #hand .card.sel { transform: translateY(-8px); } #hand::-webkit-scrollbar { display: none; }
+  #side { position: fixed; z-index: 30; inset: auto 0 0 0; margin: 0; height: 62dvh; border-radius: 16px 16px 0 0; background: #0e1120; box-shadow: 0 0 0 100vmax rgba(5, 6, 13, .7); visibility: hidden; transform: translateY(100%); transition: transform .2s, visibility .2s; } #side.open { visibility: visible; transform: none; }
+  #side h2 { display: flex; justify-content: space-between; align-items: center; } #log { max-height: none; }
+}
+@media (max-width: 385px) { #top h1 { display: none; } #turninfo { text-align: left; } .pile { font-size: 0; } #event.empty div { font-size: 10px; } }
 @media (max-width: 420px) { .deck span { padding: 8px 9px 10px; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
 </style>
@@ -226,7 +257,7 @@ dialog .row { display: flex; gap: 10px; margin-top: 20px; align-items: center; f
     <div id="arena"><section class="zone" id="z1" aria-label="AI side"></section><section class="zone" id="z0" aria-label="Your side"></section><section id="control" aria-label="Match controls"></section></div>
     <div id="dock"><div id="prompt" aria-live="polite"></div><div id="hand" aria-label="Your hand"></div></div>
   </main>
-  <aside id="side"><h2>Telemetry Log</h2><div id="log" role="log" tabindex="0" aria-label="Telemetry Log"></div></aside>
+  <aside id="side"><h2>Telemetry Log<button class="btn sm phone" data-act="closelog">Close</button></h2><div id="log" role="log" tabindex="0" aria-label="Telemetry Log"></div></aside>
 </div>
 <div id="fx" aria-hidden="true"></div><div id="zoom" aria-hidden="true"></div>
 <dialog id="lobby"></dialog><dialog id="rules"></dialog><dialog id="choose"></dialog><dialog id="inspect"></dialog><dialog id="result"></dialog>
@@ -1039,6 +1070,7 @@ function targets() { // uid list for the current selection or mode
 }
 
 /* ---- rendering ---- */
+const points = p => `<span class="dps" role="img" aria-label="${G.p[p].points} of 3 Discovery Points">${[0, 1, 2].map(i => `<i class="${i < G.p[p].points ? 'on' : ''}"></i>`).join('')}</span>`;
 function zoneHTML(p) {
   const pl = G.p[p], T = targets(), setup = G.phase === 'setup', pre = setup && p === 0;
   const active = pre ? ui.setup[0] && G.makeBody(handCard(ui.setup[0])) : setup ? null : pl.active, bench = pre ? ui.setup.slice(1).map(u => G.makeBody(handCard(u))) : setup ? [] : pl.bench;
@@ -1047,23 +1079,27 @@ function zoneHTML(p) {
   return `<div class="piles">
       <div class="pile" data-pile="deck${p}"><div class="stack deckback"><b>${pl.deck.length}</b></div>Deck</div>
       <button class="pile" data-act="discard" data-p="${p}" aria-label="${p ? 'AI' : 'Your'} Black Hole pile, ${pl.discard.length} cards. View."><div class="stack hole">${pl.discard.length || ''}</div>Black Hole</button></div>
-    <div class="bench"><div class="tag"><span><strong>${p ? 'AI' : 'You'}</strong> · ${DECKS[pl.deckId].name}</span>${p ? `<span>Hand ${pl.hand.length}<span class="backs">${'<i></i>'.repeat(Math.min(pl.hand.length, 10))}</span></span>` : '<span>Bench</span>'}</div>
+    <div class="bench"><div class="tag"><span><strong>${p ? 'AI' : 'You'}</strong><span class="dn"> · ${DECKS[pl.deckId].name}</span></span><span class="phone">${points(p)}</span>${p ? `<span>Hand ${pl.hand.length}<span class="backs">${'<i></i>'.repeat(Math.min(pl.hand.length, 10))}</span></span>` : '<span class="dn">Bench</span>'}</div>
       ${[0, 1, 2].map(i => bench[i] ? show(bench[i], 'Bench') : '<div class="slot">Bench</div>').join('')}</div>
     <div class="orbit" style="--rc:${color}"><svg class="rings" viewBox="0 0 100 100" aria-hidden="true"><g class="spin" style="animation-direction:${p ? 'reverse' : 'normal'}"><ellipse cx="50" cy="50" rx="50" ry="50"/><circle class="sat" cx="100" cy="50" r="1.9"/><circle class="sat" cx="14.6" cy="14.6" r="1"/></g></svg>${active ? show(active, 'Active Orbit') : '<div class="slot">Active Orbit</div>'}</div>`;
 }
+// The newest log line worth repeating on a phone, where the full log is tucked away.
+const latest = () => (G.log.findLast(l => l.tone !== 'turn' && !/ drew | ended the turn|Sphere fed/.test(l.text)) || G.log.at(-1)).text;
+const showLog = on => { $('#side').classList.toggle('open', on); if (on) { $('#log').scrollTop = $('#log').scrollHeight; $('#log').focus({ preventScroll: true }); } };
 function controlHTML() {
-  const me = G.p[0], foe = G.p[1], mine = myTurn(), dps = p => `<span class="dps" role="img" aria-label="${G.p[p].points} of 3">${[0, 1, 2].map(i => `<i class="${i < G.p[p].points ? 'on' : ''}"></i>`).join('')}</span>`;
+  const me = G.p[0], foe = G.p[1], mine = myTurn();
   const ev = G.event && CARDS[G.event.id];
   const atks = G.phase === 'setup' || !me.active ? '' : CARDS[me.active.id].attacks.map((a, i) => {
     const why = G.cur === 0 && G.phase === 'main' ? G.why({ t: 'attack', i }) : null, d = foe.active ? G.damage(0, a) : { n: a.dmg };
     return `<button class="atk" data-act="attack" data-i="${i}" ${!mine || why ? 'disabled' : ''}><span class="n">${a.name}</span><span class="d">${d.n}</span><span class="pips">${a.cost.map(c => pip(c)).join('')}</span><span class="eff ${d.weak ? 'weak' : 'res'}">${d.weak ? 'Weakness ×2' : d.resist ? 'Resisted' : ''}</span>${why || a.fx ? `<small>${why && mine ? why : attackText(a)}</small>` : ''}</button>`;
   }).join('');
   const rw = G.phase === 'main' && G.cur === 0 ? G.why({ t: 'retreat' }) : 'Not your turn.', rc = G.phase === 'setup' ? 0 : G.retreatCost(0), ph = G.phase === 'main' ? (ui.phase || 1) : -1;
-  return `<div class="score"><span>AI Discovery Points</span>${dps(1)}</div>
+  return `<div class="score"><span>AI Discovery Points</span>${points(1)}</div>
     ${ev ? `<button id="event" data-id="${ev.id}" data-act="event"><canvas width="400" height="250" data-art="${ev.id}" data-live></canvas><div><b>${ev.name}</b>${ev.text}</div></button>` : '<div id="event" class="empty"><div>Cosmic Event slot<br>No event in play</div></div>'}
+    <button id="last" class="phone" data-act="log" aria-label="Open Telemetry Log"><span>${latest()}</span></button>
     <div class="phases" aria-label="Turn phase">${['Draw', 'Main', 'Action'].map((n, i) => `<span class="${i === ph ? 'on' : ''}">${n}</span>`).join('')}</div>
     <div class="moveset">${atks}${G.phase === 'setup' ? '' : `<div class="two"><button class="btn" data-act="retreat" ${!mine || rw ? 'disabled' : ''} title="${rw || ''}">Retreat<small>${rc ? rc + ' Energy' : 'Free'}</small></button><button class="btn" data-act="end" ${mine ? '' : 'disabled'}>End turn<small>No attack</small></button></div>`}</div>
-    <div class="score"><span>Your Discovery Points</span>${dps(0)}</div>`;
+    <div class="score"><span>Your Discovery Points</span>${points(0)}</div>`;
 }
 function promptHTML() {
   const btn = (act, text, go) => `<button class="btn sm ${go ? 'go' : ''}" data-act="${act}">${text}</button>`;
@@ -1074,7 +1110,7 @@ function promptHTML() {
   if (ui.mode === 'retreat') return `<span>Choose a Benched Body to move into Active Orbit.</span>${btn('cancel', 'Cancel')}`;
   if (ui.mode === 'snipe') return `<span>Choose an enemy Benched Body for the extra damage.</span>${btn('cancel', 'Cancel')}`;
   if (ui.sel) {
-    const c = handCard(ui.sel), d = CARDS[c.id], why = G.why({ t: kindOf(c.id), uid: c.uid }), insp = canHover.matches ? '' : btn('inspect', 'View card');
+    const c = handCard(ui.sel), d = CARDS[c.id], why = G.why({ t: kindOf(c.id), uid: c.uid }), insp = canHover.matches ? '' : btn('inspect', 'View');
     if (why) return `<span class="warn">${why}</span>${insp}${btn('cancel', 'Cancel')}`;
     if (!needsTarget(c.id)) return `<span>${d.name}</span>${btn('play', d.kind === 'body' ? 'Place on Bench' : 'Play card', 1)}${insp}${btn('cancel', 'Cancel')}`;
     return `<span>Choose a highlighted Body for ${d.name}.</span>${insp}${btn('cancel', 'Cancel')}`;
@@ -1090,7 +1126,7 @@ function render() {
     return `<div class="h">${mini(c.uid, c.id, { act: 'hand', cls: ui.sel === c.uid ? 'sel' : ok ? 'can' : myTurn() || G.phase === 'setup' ? 'no' : '', label: 'In hand: ' })}</div>`;
   }).join('');
   $('#hand').scrollLeft = hs;
-  $('#turninfo').innerHTML = G.phase === 'setup' ? 'Setup' : `<span class="tn">Turn ${G.turn} · </span><b>${G.phase === 'over' ? 'Match over' : G.cur ? 'AI to play' : 'You to play'}</b>` + (G.phase === 'setup' ? '' : `<span class="tally">You ${G.p[0].points} \u00b7 AI ${G.p[1].points}</span>`);
+  $('#turninfo').innerHTML = G.phase === 'setup' ? 'Setup' : `<span class="tn">Turn ${G.turn}<span class="dn"> · </span></span><b>${G.phase === 'over' ? 'Match over' : G.cur ? 'AI to play' : 'You to play'}</b>` + (G.phase === 'setup' ? '' : `<span class="tally">You ${G.p[0].points} \u00b7 AI ${G.p[1].points}</span>`);
   const log = $('#log'); for (; logged < G.log.length; logged++) { const l = G.log[logged], e = document.createElement('p'); e.className = `${l.tone} ${l.p === 0 ? 'me' : l.p === 1 ? 'ai' : ''}`; e.textContent = l.text; log.append(e); } log.scrollTop = log.scrollHeight;
   paintStills($('#app')); hideZoom(); if (key) $(key)?.focus({ preventScroll: true });
 }
@@ -1189,6 +1225,7 @@ document.addEventListener('click', e => {
     case 'rules': return rules(); case 'new': $('#result').close(); return lobby(); case 'again': $('#result').close(); return newMatch(); case 'result': return result();
     case 'deck': myDeck = b.dataset.deck; document.querySelectorAll('.deck').forEach(d => d.setAttribute('aria-checked', d === b)); return;
     case 'start': $('#lobby').close(); return newMatch();
+    case 'log': return showLog(true); case 'closelog': showLog(false); $('#last')?.focus(); return;
     case 'mute': muted = !muted; b.querySelector('span').textContent = muted ? 'Sound off' : 'Sound on'; b.querySelector('use').setAttribute('href', muted ? '#i-mute' : '#i-sound'); b.setAttribute('aria-pressed', !muted); return;
     case 'discard': return showDiscard(+b.dataset.p); case 'event': return inspect(b.dataset.id);
     case 'unset': ui.setup = ui.setup.filter(u => u !== uid); return render();
@@ -1209,7 +1246,8 @@ document.addEventListener('click', e => {
     case 'attack': { if (!myTurn()) return; const i = +b.dataset.i, x = CARDS[G.p[0].active.id].attacks[i].fx; if (x?.snipe && G.p[1].bench.length > 1) { ui.sel = null; ui.mode = 'snipe'; ui.atk = i; return render(); } return perform({ t: 'attack', i }); }
   }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && G && !document.querySelector('dialog[open]') && (ui.sel || ui.mode)) cancel(); });
+document.addEventListener('click', e => { if (!e.target.closest('#side, #last')) showLog(false); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#side').classList.contains('open')) return showLog(false); if (e.key === 'Escape' && G && !document.querySelector('dialog[open]') && (ui.sel || ui.mode)) cancel(); });
 $('#lobby').addEventListener('cancel', e => { if (!G) e.preventDefault(); });
 /* Hover or keyboard focus shows the full card beside the pointer target. */
 const zoomEl = $('#zoom'); // moves between the page and open dialogs, so keep hold of it
