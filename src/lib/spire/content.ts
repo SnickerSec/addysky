@@ -1,4 +1,14 @@
-import type { CardDef, CosmicEventDef, EnemyDef, LoadoutDef, LoadoutId, RelicDef } from './types';
+import type {
+  AscensionTierDef,
+  CardDef,
+  CosmicEventDef,
+  DailyModifierDef,
+  DailyModifierId,
+  EnemyDef,
+  LoadoutDef,
+  LoadoutId,
+  RelicDef,
+} from './types';
 
 /* -------------------------------------------------------------------------- */
 /*                                 CARD POOL                                  */
@@ -635,6 +645,42 @@ export const LOADOUT_LIST: LoadoutDef[] = [
   EXPEDITION_LOADOUTS.redshift,
   EXPEDITION_LOADOUTS.eclipse,
 ];
+
+export const MAX_ASCENSION = 5;
+
+export const ASCENSION_TIERS: AscensionTierDef[] = [
+  { level: 0, name: 'Standard', summary: 'Base cosmic climb with standard enemy HP and prices.' },
+  { level: 1, name: 'Solar Storm', summary: 'Normal & Elite enemies gain +15% Max HP (+10% XP reward).' },
+  { level: 2, name: 'Harsh Vacuum', summary: 'Begin the expedition with −6 Max Hull (+20% XP reward).' },
+  { level: 3, name: 'Deadly Foes', summary: 'Every enemy starts combat with +1 Radiance (+30% XP reward).' },
+  { level: 4, name: 'Scarce Stardust', summary: 'Start with 50 Stardust and +15% Outpost shop prices (+40% XP).' },
+  { level: 5, name: 'Singularity', summary: 'Bosses gain +25% Max HP and an extra +1 Radiance (+50% XP).' },
+];
+
+export const DAILY_MODIFIERS: Record<DailyModifierId, DailyModifierDef> = {
+  supercharged: {
+    id: 'supercharged',
+    name: 'Supercharged Core',
+    description: 'Begin every combat with +1 Radiance, while enemies gain +12% Max HP.',
+  },
+  binary_surge: {
+    id: 'binary_surge',
+    name: 'Binary Surge',
+    description: 'Draw +1 extra card on Turn 1 of every combat and start with 120 Stardust.',
+  },
+  fragile_hull: {
+    id: 'fragile_hull',
+    name: 'Glass Observatory',
+    description: 'Start with −10 Max Hull, but earn +50% bonus AddySky XP & Gems every sector.',
+  },
+  upgraded_arsenal: {
+    id: 'upgraded_arsenal',
+    name: 'Pre-Calibrated Deck',
+    description: 'Two cards in your starting deck begin Upgraded (+).',
+  },
+};
+
+export const DAILY_MODIFIER_LIST: DailyModifierDef[] = Object.values(DAILY_MODIFIERS);
 
 /* -------------------------------------------------------------------------- */
 /*                               COSMIC RELICS                                */

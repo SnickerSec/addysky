@@ -171,7 +171,16 @@ describe('retentionStore rollover, streaks, and progression', () => {
     expect(afterCards.dailyQuests[1].progress).toBe(5);
 
     const spirePayload = {
-      career: { runsPlayed: 4, wins: 2, bestFloor: 8 },
+      career: {
+        runsPlayed: 4,
+        wins: 2,
+        bestFloor: 8,
+        maxAscensionUnlocked: 2,
+        dailyWins: 1,
+        lastDailyCompletedDate: '2026-12-16',
+        seenCardIds: ['solar_flare', 'lagrange_anchor'],
+        seenRelicIds: ['solar_sail'],
+      },
       activeRun: null,
     };
     const backup = exportStateJson(afterCards, spirePayload);
