@@ -25,7 +25,7 @@ import {
   playCard as computePlayCard,
 } from '@/lib/spire/engine';
 import type { CardDef, CardInstance, CombatState, EnemyInstance, SpireRun, Statuses } from '@/lib/spire/types';
-import { haptic, play } from '@/lib/audio';
+import { haptic, play, type Cue } from '@/lib/audio';
 import { EnemyArt } from './CosmicArt';
 import { SpireCard } from './SpireCard';
 import { CombatVfxCanvas, type CombatVfxHandle, type Point } from './CombatVfx';
@@ -116,6 +116,22 @@ function cardVfxPalette(def: CardDef): { color: string; trail: string } {
       if (def.type === 'attack') return { color: '#FB7185', trail: '#F43F5E' };
       if (def.type === 'power') return { color: '#FBBF24', trail: '#F59E0B' };
       return { color: '#818CF8', trail: '#6366F1' };
+  }
+}
+
+function cardHitCue(def: CardDef): Cue {
+  switch (def.icon) {
+    case 'gravity':
+    case 'eclipse':
+    case 'lens':
+      return 'gravity_hit';
+    case 'beam':
+    case 'prism':
+    case 'flare':
+    case 'supernova':
+      return 'beam_hit';
+    default:
+      return 'plasma_hit';
   }
 }
 
@@ -471,12 +487,18 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
     const next = computePlayCard(run, cardUid, explicitTargetUid);
     if (next === run) return;
 
+    const eff = card.upgraded ? def.upgraded : def.base;
     if (prefersReducedMotion()) {
+      if (def.type === 'attack') play(cardHitCue(def));
+      else if (def.type === 'power') play('power_activate');
+      else if (eff.block !== undefined) play('shield_up');
+      else if (eff.energy) play('gem');
+      else if (eff.applyBurn || eff.doubleBurn) play('burn_tick');
+      else play('debuff_cast');
       onPlayCard(cardUid, explicitTargetUid);
       return;
     }
 
-    const eff = card.upgraded ? def.upgraded : def.base;
     const palette = cardVfxPalette(def);
     const livingBefore = combat.enemies.filter((e) => e.hp > 0);
     const requestedUid = explicitTargetUid ?? combat.selectedTargetUid;
@@ -507,6 +529,7 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
 
     // Fire card projectiles / visual effects right as card launches
     if (def.type === 'attack' && targetsBefore.length > 0) {
+      play('whoosh');
       const hits = eff.hits ?? 1;
       targetsBefore.forEach((tgt, tIdx) => {
         const tgtPt = relativeCenter(enemyRefs.current[tgt.uid]);
@@ -523,14 +546,18 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
         }
       });
     } else if (def.type === 'power') {
+      play('power_activate');
       vfxRef.current?.powerSurge(playerCenter, palette.color);
       setPowerWaveSeq((s) => s + 1);
     } else if (eff.block !== undefined) {
+      play('shield_up');
       vfxRef.current?.shieldDome(blockCenter);
       setShieldRippleSeq((s) => s + 1);
     } else if (eff.energy) {
+      play('gem');
       vfxRef.current?.burst(energyCenter, { color: '#FBBF24', count: 16, radius: 34 });
     } else if (targetsBefore.length > 0) {
+      play('whoosh');
       // Debuff skill targeting enemy/all_enemies
       targetsBefore.forEach((tgt, tIdx) => {
         const tgtPt = relativeCenter(enemyRefs.current[tgt.uid]);
@@ -544,6 +571,8 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
           });
         }, tIdx * 40);
       });
+    } else {
+      play('card_draw');
     }
 
     // Impact beat at 140ms
@@ -554,24 +583,41 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
         if (gainedBlock > 0) spawnFloat('player', `+${gainedBlock} Block`, 'block', 0, -6);
       }
       if (eff.heal && next.hp > run.hp) {
+        play('gem');
         spawnFloat('player', `+${next.hp - run.hp} Hull`, 'heal', 40, -16);
       }
       if (eff.energy) {
         spawnFloat('player', `+${eff.energy} Energy`, 'buff', 30, -18);
+      }
+      if (eff.draw) {
+        schedule(() => play('card_draw'), 60);
       }
       if (eff.gainStrength) spawnFloat('player', `+${eff.gainStrength} Radiance`, 'buff', 20, -22);
       if (eff.gainDexterity) spawnFloat('player', `+${eff.gainDexterity} Magnetics`, 'block', 50, -26);
       if (eff.gainOrbitShield) spawnFloat('player', `+${eff.gainOrbitShield} Belt`, 'buff', 40, -24);
       if (eff.gainAccretion) spawnFloat('player', `+${eff.gainAccretion} Accretion`, 'buff', 40, -24);
 
-      // Enemy hit feedback & floating numbers
+      // Enemy hit feedback, synced audio & floating numbers
       const hits = eff.hits ?? 1;
+      const isDamageCard = eff.damageEqualsBlock || eff.damage !== undefined;
+      if (isDamageCard && targetsBefore.length > 0) {
+        const cue = cardHitCue(def);
+        for (let h = 0; h < hits; h++) {
+          schedule(() => play(cue), h * 85);
+        }
+      } else if (targetsBefore.length > 0) {
+        if (eff.applyBurn || eff.doubleBurn) play('burn_tick');
+        else if (eff.applyVulnerable || eff.applyWeak) play('debuff_cast');
+      }
+
+      let anyCollapsed = false;
       for (const prevEnemy of targetsBefore) {
         const nextEnemy = next.combat?.enemies.find((e) => e.uid === prevEnemy.uid);
         const died = winsCombat || (nextEnemy ? nextEnemy.hp <= 0 : false);
+        if (died) anyCollapsed = true;
         const enemyPt = relativeCenter(enemyRefs.current[prevEnemy.uid]);
 
-        if (eff.damageEqualsBlock || eff.damage !== undefined) {
+        if (isDamageCard) {
           const blockNow =
             combat.block + (eff.block !== undefined ? computeCardBlock(eff.block, combat.statuses) : 0);
           const baseDmg = eff.damageEqualsBlock
@@ -605,6 +651,7 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
           if (eff.applyBurn) {
             const burnTotal = eff.applyBurn + (run.relicIds.includes('wien_thermometer') ? 2 : 0);
             spawnFloat(prevEnemy.uid, `+${burnTotal} Burn`, 'burn', 90, debuffOffset);
+            if (isDamageCard) schedule(() => play('burn_tick'), 90);
             if (enemyPt) vfxRef.current?.burst(enemyPt, { color: '#FB923C', count: 14, radius: 38, ring: false });
           }
           if (eff.doubleBurn && prevEnemy.statuses.burn > 0) {
@@ -614,9 +661,12 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
         }
       }
 
+      if (anyCollapsed) {
+        schedule(() => play('enemy_collapse'), (hits - 1) * 85 + 20);
+      }
+
       if (winsCombat) {
         // Hold briefly so the player enjoys the final blow & enemy collapse before Reward/Victory opens
-        play('streak');
         haptic(45);
         setFinishingEnemies(
           combat.enemies.map((e) => (targetsBefore.some((t) => t.uid === e.uid) ? { ...e, hp: 0, block: 0 } : e)),
@@ -712,7 +762,7 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
       const hoveredEnemyUid = p.def.target === 'enemy' ? hitTestEnemy(e.clientX, e.clientY) : null;
 
       if (hoveredEnemyUid && hoveredEnemyUid !== p.lastHoveredEnemyUid) {
-        play('tap');
+        play('card_lock');
       }
       p.lastHoveredEnemyUid = hoveredEnemyUid;
 
@@ -824,7 +874,22 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
     const next = computeEndTurn(run);
     if (next === run) return;
 
+    const livingEnemies = combat.enemies.filter((e) => e.hp > 0);
+    const playerHitTotal =
+      next.phase === 'defeat'
+        ? Math.max(run.hp, next.combat?.lastPlayerHit ?? 0)
+        : (next.combat?.lastPlayerHit ?? 0);
+    const anyEnemyAttacked = livingEnemies.some((e) => e.statuses.burn < e.hp && Boolean(e.intent.damage));
+
     if (prefersReducedMotion()) {
+      if (playerHitTotal > 0) {
+        play('hull_hit');
+        haptic(35);
+      } else if (anyEnemyAttacked) {
+        play('shield_block');
+      } else {
+        play('turn_banner');
+      }
       onEndTurn();
       return;
     }
@@ -832,24 +897,17 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
     setBusy(true);
     setDiscardingHand(true);
     setTurnBanner((prev) => ({ label: 'Enemy Turn', tone: 'enemy', seq: (prev?.seq ?? 0) + 1 }));
-    play('whoosh');
+    play('card_draw');
 
     const playerCenter = relativeCenter(playerBarRef.current) ?? { x: 240, y: 310 };
     const blockCenter = relativeCenter(blockBadgeRef.current) ?? playerCenter;
 
     if (combat.statuses.orbitShield > 0) {
+      play('shield_up');
       vfxRef.current?.shieldDome(blockCenter);
       setShieldRippleSeq((s) => s + 1);
       spawnFloat('player', `+${combat.statuses.orbitShield} Belt`, 'block', 60, -8);
     }
-
-    const livingEnemies = combat.enemies.filter((e) => e.hp > 0);
-    const playerHitTotal =
-      next.phase === 'defeat'
-        ? Math.max(run.hp, next.combat?.lastPlayerHit ?? 0)
-        : (next.combat?.lastPlayerHit ?? 0);
-
-    const anyEnemyAttacked = livingEnemies.some((e) => e.statuses.burn < e.hp && Boolean(e.intent.damage));
 
     // Enemy actions beat at 210ms
     schedule(() => {
@@ -861,6 +919,7 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
 
         if (burnDmg > 0) {
           schedule(() => {
+            play(diesToBurn ? 'enemy_collapse' : 'burn_tick');
             triggerEnemyMotion(enemy.uid, diesToBurn ? 'collapse' : 'hit', diesToBurn ? undefined : 380);
             spawnFloat(enemy.uid, `-${burnDmg} Burn`, 'burn', 0, -4);
             if (enemyPt) {
@@ -880,11 +939,13 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
         schedule(() => {
           const intent = enemy.intent;
           if (intent.damage) {
+            play('whoosh');
             triggerEnemyMotion(enemy.uid, 'lunge', 440);
             if (enemyPt) {
               vfxRef.current?.enemyStrike(enemyPt, playerCenter, playerHitTotal === 0);
             }
           } else {
+            play(intent.block ? 'shield_up' : 'debuff_cast');
             triggerEnemyMotion(enemy.uid, 'buff', 480);
             if (intent.block) spawnFloat(enemy.uid, `+${intent.block} Block`, 'block', 40, -6);
             if (intent.gainStrength) spawnFloat(enemy.uid, `+${intent.gainStrength} Radiance`, 'buff', 40, -14);
@@ -896,11 +957,15 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
     // Player impact feedback at 430ms
     schedule(() => {
       if (playerHitTotal > 0) {
+        play('hull_hit');
+        haptic(40);
         setPlayerShakeSeq((s) => s + 1);
         setPlayerDamageFlashSeq((s) => s + 1);
         spawnFloat('player', `-${playerHitTotal} Hull`, 'damage', 0, -10);
         vfxRef.current?.burst(playerCenter, { color: '#FB7185', count: 24, radius: 52, ring: true });
       } else if (anyEnemyAttacked) {
+        play('shield_block');
+        haptic(18);
         setShieldRippleSeq((s) => s + 1);
         vfxRef.current?.shieldDome(blockCenter);
         spawnFloat('player', 'Blocked!', 'blocked', 0, -10);
@@ -911,6 +976,12 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
     schedule(() => {
       setDiscardingHand(false);
       setBusy(false);
+      if (next.phase === 'combat') {
+        play('turn_banner');
+        schedule(() => play('card_draw'), 60);
+        schedule(() => play('card_draw'), 120);
+        schedule(() => play('card_draw'), 180);
+      }
       onEndTurn();
     }, 680);
   };
