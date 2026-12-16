@@ -22,6 +22,11 @@ uncommitted changes alone.
 
 - Player progress lives in `localStorage`. Saves and backups made under the old AstraCase
   name must keep loading, so keep the legacy names in `src/lib/retentionStore.ts`.
+- Progress is also saved online: `src/lib/progressSync.ts` mirrors `localStorage` to
+  `/api/progress`, which needs `DATABASE_URL` (Postgres). Without it the game still works
+  and saves on the device only. New progress must go through `saveState`, `saveSpireRun` or
+  `saveSpireCareer`, and new `RetentionState` fields need a default in `createInitialState`
+  or the server drops them.
 - Fonts come from `@fontsource-variable` packages. Don't use `next/font/google`: it
   downloads fonts during the build, which has failed deploys.
 - Increase the `CACHE` version in `public/sw.js` when changing its page list or the icons.

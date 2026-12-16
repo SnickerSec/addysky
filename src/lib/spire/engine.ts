@@ -32,6 +32,7 @@ import type {
   SpireRun,
   Statuses,
 } from './types';
+import { notifyProgressSaved } from '@/lib/saveEvents';
 
 export const SPIRE_RUN_KEY = 'addysky.spire.run.v1';
 export const SPIRE_CAREER_KEY = 'addysky.spire.career.v1';
@@ -1120,6 +1121,7 @@ export function saveSpireRun(run: SpireRun | null): void {
   } catch {
     /* ignore storage errors */
   }
+  notifyProgressSaved();
 }
 
 export function loadSpireCareer(): SpireCareer {
@@ -1163,6 +1165,7 @@ export function saveSpireCareer(career: SpireCareer): void {
   } catch {
     /* ignore */
   }
+  notifyProgressSaved();
 }
 
 export function recordCareerProgress(career: SpireCareer, run: SpireRun, ended = false): SpireCareer {

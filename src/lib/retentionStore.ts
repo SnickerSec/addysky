@@ -1,5 +1,6 @@
 import type { MathMode } from '@/data/curriculum';
 import type { SpireBackupData, SpireCareer, SpireRun } from '@/lib/spire/types';
+import { notifyProgressSaved } from '@/lib/saveEvents';
 
 export type { MathMode } from '@/data/curriculum';
 
@@ -208,8 +209,7 @@ export function sanitizeLoadedState(parsed: Partial<RetentionState>, now: Date =
   };
 }
 
-export function loadState(): RetentionState {
-  const base = createInitialState();
+export function loadState(base: RetentionState = createInitialState()): RetentionState {
   if (typeof window === 'undefined') return base;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_STORAGE_KEY);
@@ -221,7 +221,7 @@ export function loadState(): RetentionState {
   }
 }
 
-function sanitizeSpireBackup(raw: unknown): SpireBackupData | undefined {
+export function sanitizeSpireBackup(raw: unknown): SpireBackupData | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const obj = raw as Record<string, unknown>;
   const rawCareer = obj.career && typeof obj.career === 'object' ? (obj.career as Partial<SpireCareer>) : null;
@@ -308,6 +308,7 @@ export function saveState(s: RetentionState): void {
   } catch {
     /* storage full or blocked (private mode) — progress stays in memory */
   }
+  notifyProgressSaved();
 }
 
 /* -------------------------------- rollover ------------------------------- */
