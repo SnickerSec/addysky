@@ -161,10 +161,6 @@ export function SpireCard({
     '--fan-rot': `${fanDeg}deg`,
     '--fan-y': `${fanY}px`,
     animationDelay: motionState === 'idle' && entrance !== 'none' ? `${entranceDelayMs}ms` : undefined,
-    transform:
-      motionState === 'idle' && (fanDeg !== 0 || fanY !== 0)
-        ? `translateY(${fanY}px) rotate(${fanDeg}deg)`
-        : undefined,
   } as CSSProperties;
 
   return (
@@ -177,11 +173,11 @@ export function SpireCard({
       style={cardStyle}
       className={`group spire-card-sheen relative flex flex-col justify-between overflow-hidden rounded-2xl border bg-gradient-to-b text-left transition-[transform,box-shadow,border-color,opacity,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${style.border} ${style.bg} ${
         compact ? 'min-h-[158px] w-full p-2.5' : 'min-h-[192px] w-[148px] shrink-0 p-3 sm:w-[162px]'
-      } ${motionClass} ${
+      } ${motionState === 'idle' ? 'spire-card-rest' : ''} ${motionClass} ${
         selected
-          ? 'z-20 -translate-y-2.5 scale-[1.03] ring-2 ring-gold shadow-[0_14px_34px_rgba(251,191,36,0.34)]'
+          ? 'spire-card-selected z-20 ring-2 ring-gold shadow-[0_14px_34px_rgba(251,191,36,0.34)]'
           : interactive
-            ? `cursor-pointer hover:z-20 hover:!-translate-y-3 hover:!rotate-0 hover:scale-[1.045] focus-visible:z-20 focus-visible:!-translate-y-3 focus-visible:!rotate-0 active:scale-[0.96] ${style.hoverBorder} ${style.hoverGlow}`
+            ? `spire-card-interactive cursor-pointer hover:z-20 focus-visible:z-20 ${style.hoverBorder} ${style.hoverGlow}`
             : motionState === 'idle'
               ? 'opacity-55 saturate-75'
               : ''

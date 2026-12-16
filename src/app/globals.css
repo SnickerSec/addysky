@@ -492,7 +492,7 @@ html {
   animation: spire-comet-glide 2.8s ease-in-out infinite;
 }
 .spire-card-draw {
-  animation: spire-card-draw 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: spire-card-draw 0.36s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 .spire-card-play {
   animation: spire-card-play 0.28s cubic-bezier(0.32, 0, 0.67, 0) forwards;
@@ -503,7 +503,20 @@ html {
   pointer-events: none;
 }
 .spire-card-reveal {
-  animation: spire-card-reveal 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: spire-card-reveal 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.spire-card-rest {
+  transform: translateY(var(--fan-y, 0px)) rotate(var(--fan-rot, 0deg));
+}
+.spire-card-interactive:hover,
+.spire-card-interactive:focus-visible {
+  transform: translateY(-14px) rotate(0deg) scale(1.05);
+}
+.spire-card-interactive:active {
+  transform: translateY(-6px) rotate(0deg) scale(0.96);
+}
+.spire-card-selected {
+  transform: translateY(-10px) rotate(0deg) scale(1.03);
 }
 .spire-enemy-hit {
   animation: spire-enemy-hit 0.42s cubic-bezier(0.22, 1, 0.36, 1);
