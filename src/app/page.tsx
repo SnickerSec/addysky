@@ -9,6 +9,7 @@ import {
   Check,
   ChevronDown,
   Compass,
+  Orbit,
   Play,
   Search,
   Sparkles,
@@ -206,7 +207,7 @@ export default function StudyPage() {
           {hydrated && state.isFirstVisit && <RestoreLink />}
 
           {/* Quick-access cosmic destinations */}
-          <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-2.5" aria-label="Explore AddySky">
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-2.5" aria-label="Explore AddySky">
             <Link
               href="/daily"
               onClick={() => play('tap')}
@@ -249,6 +250,19 @@ export default function StudyPage() {
                 <p className="text-[11px] leading-snug text-haze">11 live simulators</p>
               </div>
             </Link>
+
+            {/* A standalone page in public/, so it needs a full page load rather than <Link>. */}
+            <a
+              href="/astral-clash.html"
+              onClick={() => play('tap')}
+              className="group relative flex flex-col justify-between rounded-2xl border border-coral/35 bg-gradient-to-br from-coral/15 to-card p-3 transition hover:border-coral/70 active:scale-[0.98]"
+            >
+              <Orbit className="h-4 w-4 text-coral-soft" aria-hidden />
+              <div className="mt-2">
+                <p className="text-sm font-semibold text-white">Astral Clash</p>
+                <p className="text-[11px] leading-snug text-haze">Card battles vs. AI</p>
+              </div>
+            </a>
           </div>
 
           {/* ---------- Browse by Unit + Filter ---------- */}
