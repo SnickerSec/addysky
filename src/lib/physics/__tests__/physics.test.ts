@@ -33,6 +33,17 @@ import {
   velocityFromWavelengthKms,
 } from '../doppler';
 import {
+  binaryIntensityAt,
+  collectingAreaM2,
+  diffractionLimitArcsec,
+  effectiveResolutionArcsec,
+  inverseSquareFlux,
+  lightGatheringPower,
+  limitingMagnitude,
+  requiredApertureMeters,
+  resolutionStatus,
+} from '../optics';
+import {
   beamIntensityPct,
   daylightHours,
   eclipseStatus,
@@ -247,5 +258,35 @@ describe('habitable zones, albedo energy balance, tides, and Roche limit', () =>
     expect(roche).toBeCloseTo(2.884, 2);
     expect(isInsideRocheLimit(2.5)).toBe(true);
     expect(isInsideRocheLimit(4.0)).toBe(false);
+  });
+});
+
+describe('telescope optics, diffraction limit, and seeing', () => {
+  it('scales light-gathering power as D² and computes limiting magnitude', () => {
+    expect(collectingAreaM2(2)).toBeCloseTo(Math.PI, 5);
+    expect(lightGatheringPower(1.0, 0.25)).toBeCloseTo(16, 5);
+    expect(lightGatheringPower(6.5, 2.4)).toBeCloseTo(7.335, 2);
+    expect(limitingMagnitude(0.007)).toBeCloseTo(6.0, 3);
+    expect(limitingMagnitude(2.4)).toBeGreaterThan(18);
+    expect(inverseSquareFlux(3)).toBeCloseTo(1 / 9, 5);
+  });
+
+  it('computes Rayleigh diffraction limit, required aperture, seeing blur, and binary intensity dip', () => {
+    // Hubble (2.4 m, 0.55 µm) ≈ 0.058″; JWST (6.5 m, 2.0 µm) ≈ 0.077″
+    expect(diffractionLimitArcsec(2.4, 0.55)).toBeCloseTo(0.0577, 3);
+    expect(diffractionLimitArcsec(6.5, 2.0)).toBeCloseTo(0.0774, 3);
+    expect(requiredApertureMeters(0.08, 2.0)).toBeCloseTo(6.29, 2);
+
+    // Seeing dominates a giant ground mirror without adaptive optics
+    const effGround = effectiveResolutionArcsec(10, 0.55, 1.2);
+    expect(effGround).toBeCloseTo(1.2, 2);
+    expect(resolutionStatus(0.4, effGround)).toBe('blended');
+
+    // In space (0″ seeing), a 2.4 m mirror cleanly resolves a 0.12″ pair and shows a central dip
+    const effSpace = effectiveResolutionArcsec(2.4, 0.55, 0);
+    expect(resolutionStatus(0.12, effSpace)).toBe('resolved');
+    const center = binaryIntensityAt(0, 0.12, effSpace, 0);
+    const peak = binaryIntensityAt(0.06, 0.12, effSpace, 0);
+    expect(center).toBeLessThan(peak * 0.8);
   });
 });

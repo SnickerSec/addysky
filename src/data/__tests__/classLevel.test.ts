@@ -3,6 +3,7 @@ import { spectralClass, wienPeakNm } from '@/lib/physics/blackbody';
 import { H_ALPHA_NM, hubbleDistanceMpc, velocityFromWavelengthKms } from '@/lib/physics/doppler';
 import { extraSynodicDegrees, moonCycleDay, moonIlluminationPct, noonSunAltitudeDeg, sunMoonDiameterRatio } from '@/lib/physics/skyGeometry';
 import { equilibriumTempK, hzCenterAu, relativeTidalForce } from '@/lib/physics/habitableTides';
+import { diffractionLimitArcsec, lightGatheringPower, requiredApertureMeters } from '@/lib/physics/optics';
 import { circularVelocityKms, escapeVelocityKms } from '@/lib/physics/orbital';
 import { eventHorizonKm, lifeStages, luminosity, mainSequenceLifetimeYears, mainSequenceLuminosity, stageAt, starGroup } from '@/lib/physics/stars';
 import { transitGeometry } from '@/lib/physics/transit';
@@ -64,6 +65,14 @@ describe('Class level answers match the simulators', () => {
     within(getNode('7.2')!.content.deep_dive.question.numericTarget!.expectedValue, equilibriumTempK(1, 1, 0.1), 0.5);
     within(target('7.3').expectedValue, relativeTidalForce(3, 6), 0.5);
     within(getNode('7.3')!.content.deep_dive.question.numericTarget!.expectedValue, relativeTidalForce(3, 9), 0.5);
+  });
+  it('telescope optics, diffraction, and seeing', () => {
+    within(target('8.1').expectedValue, lightGatheringPower(1.0, 0.25), 0.5);
+    within(getNode('8.1')!.content.deep_dive.question.numericTarget!.expectedValue, lightGatheringPower(6.5, 2.4), 0.5);
+    within(target('8.2').expectedValue, diffractionLimitArcsec(2.4, 0.55), 1);
+    within(getNode('8.2')!.content.deep_dive.question.numericTarget!.expectedValue, requiredApertureMeters(0.08, 2.0), 0.5);
+    within(target('8.3').expectedValue, 2.2 / 0.55, 0.5);
+    within(getNode('8.3')!.content.deep_dive.question.numericTarget!.expectedValue, diffractionLimitArcsec(6.5, 4.4), 1);
   });
 });
 

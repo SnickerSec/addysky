@@ -345,6 +345,42 @@ describe('Starspire roguelike deckbuilder engine', () => {
     expect(run.combat!.exhaustPile.some((c) => c.uid === 'gld-1')).toBe(true);
   });
 
+  it('unlocks Deep-Field Surveyor loadout and Aperture Array card when Case 8 is completed', () => {
+    const unlocked = getAtlasSpireUnlocks(['8.1', '8.2', '8.3'], {
+      '8.1': ['intuition', 'class'],
+      '8.2': ['intuition', 'deep_dive'],
+      '8.3': ['intuition', 'class'],
+    });
+    expect(unlocked.unlockedLoadoutIds).toContain('optics');
+    expect(unlocked.masteredLoadoutIds).toContain('optics');
+    expect(unlocked.unlockedCardIds).toContain('aperture_array');
+
+    let run = createNewRun(88, {
+      loadoutId: 'optics',
+      unlockedCardIds: unlocked.unlockedCardIds,
+      mastered: true,
+    });
+    expect(run.loadoutId).toBe('optics');
+    expect(run.relicIds).toContain('binary_stabilizer');
+    expect(run.deck.some((c) => c.defId === 'dark_matter_lens' && c.upgraded)).toBe(true);
+
+    const startId = availableNodeIds(run)[0];
+    run = enterNode(run, startId);
+    const beforeEnergy = run.combat!.energy;
+    run = {
+      ...run,
+      combat: {
+        ...run.combat!,
+        hand: [{ uid: 'apt-1', defId: 'aperture_array', upgraded: false }],
+      },
+    };
+    run = playCard(run, 'apt-1');
+    expect(run.combat!.block).toBeGreaterThanOrEqual(8);
+    expect(run.combat!.energy).toBe(beforeEnergy); // costs 1, refunds 1
+    expect(run.combat!.hand.length).toBeGreaterThanOrEqual(2); // draws 2
+    expect(run.combat!.exhaustPile.some((c) => c.uid === 'apt-1')).toBe(true);
+  });
+
   it('generates deterministic Daily Seeded Runs and applies Ascension 1–5 scaling and progression', () => {
     const d1 = dailyChallengeForDate('2026-12-16');
     const d2 = dailyChallengeForDate('2026-12-16');

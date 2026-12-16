@@ -460,6 +460,20 @@ export const CARDS: Record<string, CardDef> = {
     base: { block: 10, energy: 1, draw: 1, heal: 4 },
     upgraded: { block: 14, energy: 1, draw: 2, heal: 6 },
   },
+  aperture_array: {
+    id: 'aperture_array',
+    name: 'Aperture Array',
+    type: 'skill',
+    rarity: 'rare',
+    target: 'self',
+    cost: 1,
+    exhaust: true,
+    unlockedByCase: 8,
+    icon: 'lens',
+    flavor: 'Linked mirrors gather faint photons across a vast baseline, revealing the enemy’s next move with crystal clarity.',
+    base: { block: 8, draw: 2, energy: 1 },
+    upgraded: { block: 12, draw: 3, energy: 1 },
+  },
 };
 
 export const STARTER_DECK_IDS: string[] = [
@@ -673,6 +687,31 @@ export const EXPEDITION_LOADOUTS: Record<LoadoutId, LoadoutDef> = {
     unlockedCardId: 'goldilocks_surge',
     accent: 'mint',
   },
+  optics: {
+    id: 'optics',
+    name: 'Deep-Field Surveyor',
+    title: 'Case 8 · Eyes on the Cosmos',
+    caseNumber: 8,
+    requiredNodes: ['8.1', '8.2', '8.3'],
+    summary: 'Open wide with Binary Stabilizer draw power and bend incoming strikes through Dark Matter Lensing.',
+    maxHp: 74,
+    starterRelicId: 'binary_stabilizer',
+    deckIds: [
+      'solar_flare',
+      'solar_flare',
+      'solar_flare',
+      'magnetosphere',
+      'magnetosphere',
+      'magnetosphere',
+      'magnetosphere',
+      'dark_matter_lens',
+      'redshift_beam',
+      'wien_shift',
+    ],
+    signatureCardId: 'dark_matter_lens',
+    unlockedCardId: 'aperture_array',
+    accent: 'nebula',
+  },
 };
 
 export const LOADOUT_LIST: LoadoutDef[] = [
@@ -684,6 +723,7 @@ export const LOADOUT_LIST: LoadoutDef[] = [
   EXPEDITION_LOADOUTS.redshift,
   EXPEDITION_LOADOUTS.eclipse,
   EXPEDITION_LOADOUTS.tidal,
+  EXPEDITION_LOADOUTS.optics,
 ];
 
 export const MAX_ASCENSION = 5;

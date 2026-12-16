@@ -16,10 +16,12 @@ import { DopplerStage } from './DopplerStage';
 import { SeasonsStage } from './SeasonsStage';
 import { MoonPhaseStage } from './MoonPhaseStage';
 import { HabitableTidesStage } from './HabitableTidesStage';
+import { TelescopeOpticsStage } from './TelescopeOpticsStage';
 import { describeLife, describeStar } from '@/lib/physics/stars';
 import { describeDoppler } from '@/lib/physics/doppler';
 import { describeMoonEclipse, describeSeasons } from '@/lib/physics/skyGeometry';
 import { describeHabitableTides } from '@/lib/physics/habitableTides';
+import { describeOptics } from '@/lib/physics/optics';
 import { play } from '@/lib/audio';
 import { SLIDERS, type SimParams, type SliderDef } from './sliders';
 
@@ -78,12 +80,22 @@ export function SimStage({ type, params, realStars }: { type: SimulatorType; par
     }),
     [params.starLuminosity, params.planetDistance, params.albedo, params.moonDistance],
   );
+  const telescopeOptics = useMemo(
+    () => ({
+      aperture: params.aperture ?? 2.4,
+      wavelengthUm: params.wavelengthUm ?? 0.55,
+      separation: params.separation ?? 0.15,
+      seeing: params.seeing ?? 0,
+    }),
+    [params.aperture, params.wavelengthUm, params.separation, params.seeing],
+  );
   if (type === 'hr_diagram') return <HrStage params={hr} realStars={realStars} />;
   if (type === 'stellar_life') return <LifeStageView params={life} />;
   if (type === 'doppler_redshift') return <DopplerStage params={doppler} />;
   if (type === 'seasons_tilt') return <SeasonsStage params={seasons} />;
   if (type === 'moon_eclipses') return <MoonPhaseStage params={moonEclipses} />;
   if (type === 'habitable_tides') return <HabitableTidesStage params={habitableTides} />;
+  if (type === 'telescope_optics') return <TelescopeOpticsStage params={telescopeOptics} />;
   if (type === 'orbital_sandbox') return <OrbitalStage params={orbital} />;
   if (type === 'stellar_spectra') return <SpectraStage params={spectra} />;
   // Remount when a target dip appears or goes away, so the light curve starts on the right scale.
@@ -108,6 +120,14 @@ export function describeOutcome(type: SimulatorType, p: SimParams): string {
       planetDistance: p.planetDistance ?? 1,
       albedo: p.albedo ?? 0.3,
       moonDistance: p.moonDistance ?? 6,
+    });
+  }
+  if (type === 'telescope_optics') {
+    return describeOptics({
+      aperture: p.aperture ?? 2.4,
+      wavelengthUm: p.wavelengthUm ?? 0.55,
+      separation: p.separation ?? 0.15,
+      seeing: p.seeing ?? 0,
     });
   }
   return describeTransit({

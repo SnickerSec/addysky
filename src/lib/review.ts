@@ -4,6 +4,7 @@ import { C_KMS, H_ALPHA_NM, HUBBLE_H0, hubbleDistanceMpc, observedWavelengthNm }
 import { circularVelocityKms, escapeVelocityKms } from './physics/orbital';
 import { moonCycleDay, moonIlluminationPct, moonPhaseNameFromAngle, noonSunAltitudeDeg } from './physics/skyGeometry';
 import { hzCenterAu, relativeTidalForce } from './physics/habitableTides';
+import { diffractionLimitArcsec, lightGatheringPower } from './physics/optics';
 import { eventHorizonKm, luminosity } from './physics/stars';
 import { hashString, mulberry32 } from './retentionStore';
 
@@ -291,6 +292,45 @@ export function generateProceduralQuestions(seed: string): ReviewQuestion[] {
     explanation: tPick.closer
       ? `Moving ${tPick.factor}× closer multiplies tides by ${tPick.factor}³ = ${tRatio}×.`
       : `Moving ${tPick.factor}× farther reduces tides by 1 / ${tPick.factor}³ = 1/${tRatio}.`,
+  });
+
+  // 13. Telescope light-gathering area scaling (node 8.1)
+  const apCases = [
+    { dSmall: 0.2, dBig: 0.6, wrong: ['3× more light', '6× more light', '27× more light'] },
+    { dSmall: 0.25, dBig: 1.0, wrong: ['4× more light', '8× more light', '64× more light'] },
+    { dSmall: 0.5, dBig: 2.5, wrong: ['5× more light', '10× more light', '125× more light'] },
+    { dSmall: 2.0, dBig: 10.0, wrong: ['5× more light', '10× more light', '50× more light'] },
+  ];
+  const apPick = apCases[Math.floor(rng() * apCases.length)];
+  const apGain = Math.round(lightGatheringPower(apPick.dBig, apPick.dSmall));
+  out.push({
+    id: `proc-aperture-${seed}-${apPick.dSmall}-${apPick.dBig}`,
+    nodeId: '8.1',
+    sky: true,
+    prompt: `How much more starlight does a ${apPick.dBig} m telescope mirror gather than a ${apPick.dSmall} m mirror?`,
+    options: [`${apGain}× more light`, ...apPick.wrong],
+    correct: 0,
+    explanation: `Light-gathering power scales as mirror area (D₁/D₂)² = (${apPick.dBig}/${apPick.dSmall})² = ${apGain}×.`,
+  });
+
+  // 14. Rayleigh diffraction limit in space (node 8.2)
+  const diffCases = [
+    { d: 1.0, lam: 0.55, wrong: ['0.55″', '1.38″', '0.014″'] },
+    { d: 2.4, lam: 0.55, wrong: ['0.24″', '0.55″', '0.006″'] },
+    { d: 6.5, lam: 2.0, wrong: ['0.77″', '2.00″', '0.008″'] },
+    { d: 0.5, lam: 0.55, wrong: ['0.028″', '1.10″', '2.77″'] },
+  ];
+  const diffPick = diffCases[Math.floor(rng() * diffCases.length)];
+  const thetaDiff = diffractionLimitArcsec(diffPick.d, diffPick.lam);
+  const thetaLabel = thetaDiff < 0.1 ? `${thetaDiff.toFixed(3)}″` : `${thetaDiff.toFixed(2)}″`;
+  out.push({
+    id: `proc-diffraction-${seed}-${diffPick.d}-${diffPick.lam}`,
+    nodeId: '8.2',
+    sky: true,
+    prompt: `A ${diffPick.d} m space telescope observes at wavelength λ = ${diffPick.lam} µm. Using θ = 0.2516 × λ/D, its Rayleigh diffraction limit is closest to…`,
+    options: [thetaLabel, ...diffPick.wrong],
+    correct: 0,
+    explanation: `θ = 0.2516 × ${diffPick.lam} / ${diffPick.d} ≈ ${thetaLabel}. Wider mirrors or shorter wavelengths give sharper resolution.`,
   });
 
   return out;

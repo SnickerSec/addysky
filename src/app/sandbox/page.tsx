@@ -18,6 +18,7 @@ import {
   Sparkles,
   Sun,
   SunDim,
+  Telescope,
 } from 'lucide-react';
 import { CURRICULUM, type SimulatorType } from '@/data/curriculum';
 import {
@@ -53,6 +54,7 @@ const TABS: Array<{ id: SimulatorType; label: string; Icon: typeof Orbit; subtit
   { id: 'seasons_tilt', label: 'Seasons', Icon: Sun, subtitle: 'Axial tilt, solar declination, beam angle & daylight hours' },
   { id: 'moon_eclipses', label: 'Moon', Icon: Moon, subtitle: 'Lunar phases & 5° orbital inclination eclipse alignment' },
   { id: 'habitable_tides', label: 'Habitable', Icon: Globe2, subtitle: 'Habitable zones, albedo energy balance, tidal bulges & Roche limit' },
+  { id: 'telescope_optics', label: 'Optics', Icon: Telescope, subtitle: 'Aperture light gathering (D²), Rayleigh diffraction (1.22λ/D) & seeing' },
 ];
 
 const PRESETS: Record<SimulatorType, Preset[]> = {
@@ -262,6 +264,33 @@ const PRESETS: Record<SimulatorType, Preset[]> = {
       params: { starLuminosity: 1.0, planetDistance: 1.0, albedo: 0.3, moonDistance: 2.3 },
     },
   ],
+  telescope_optics: [
+    {
+      name: 'Hubble (2.4 m Visible)',
+      note: 'Zero atmospheric seeing in orbit lets Hubble hit 0.058″ sharpness and split ultra-tight binary stars.',
+      params: { aperture: 2.4, wavelengthUm: 0.55, separation: 0.09, seeing: 0 },
+    },
+    {
+      name: 'JWST (6.5 m Infrared)',
+      note: 'Huge 6.5 m gold mirror collects 7.3× Hubble’s light and compensates for longer 2.0 µm infrared diffraction.',
+      params: { aperture: 6.5, wavelengthUm: 2.0, separation: 0.11, seeing: 0 },
+    },
+    {
+      name: 'Backyard 8″ Dob (0.2 m)',
+      note: 'Collects ~816× your eye’s light, but turbulent 1.2″ backyard air limits fine detail.',
+      params: { aperture: 0.2, wavelengthUm: 0.55, separation: 1.8, seeing: 1.2 },
+    },
+    {
+      name: 'Keck on Mauna Kea (10 m)',
+      note: 'Giant 10 m light bucket sees ultra-faint galaxies, yet 0.55″ summit air blurs stars without adaptive optics.',
+      params: { aperture: 10, wavelengthUm: 0.55, separation: 0.35, seeing: 0.55 },
+    },
+    {
+      name: 'ELT 30 m + Adaptive Optics',
+      note: 'Laser adaptive optics shrinks seeing near 0.015″ — splitting 0.025″ pairs down to 24th magnitude!',
+      params: { aperture: 30, wavelengthUm: 0.8, separation: 0.025, seeing: 0.015 },
+    },
+  ],
 };
 
 const DEFAULT_PARAMS_BY_SIM: Record<SimulatorType, SimParams> = {
@@ -274,6 +303,7 @@ const DEFAULT_PARAMS_BY_SIM: Record<SimulatorType, SimParams> = {
   seasons_tilt: { ...PRESETS.seasons_tilt[0].params },
   moon_eclipses: { ...PRESETS.moon_eclipses[0].params },
   habitable_tides: { ...PRESETS.habitable_tides[0].params },
+  telescope_optics: { ...PRESETS.telescope_optics[0].params },
 };
 
 export default function SandboxPage() {
@@ -289,6 +319,7 @@ export default function SandboxPage() {
     seasons_tilt: 0,
     moon_eclipses: 0,
     habitable_tides: 0,
+    telescope_optics: 0,
   });
   const [allParams, setAllParams] = useState<Record<SimulatorType, SimParams>>(() => ({
     orbital_sandbox: { ...DEFAULT_PARAMS_BY_SIM.orbital_sandbox },
@@ -300,6 +331,7 @@ export default function SandboxPage() {
     seasons_tilt: { ...DEFAULT_PARAMS_BY_SIM.seasons_tilt },
     moon_eclipses: { ...DEFAULT_PARAMS_BY_SIM.moon_eclipses },
     habitable_tides: { ...DEFAULT_PARAMS_BY_SIM.habitable_tides },
+    telescope_optics: { ...DEFAULT_PARAMS_BY_SIM.telescope_optics },
   }));
   const [shareState, setShareState] = useState<'idle' | 'copied' | 'error'>('idle');
   const shareTimerRef = useRef<number | undefined>(undefined);

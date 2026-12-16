@@ -776,4 +776,168 @@ export const CLASS_CONTENT: Record<string, ClassContent> = {
       },
     ],
   },
+  '8.1': {
+    briefing:
+      'A telescope’s light-gathering power depends on the surface area of its primary mirror or lens: A = π(D/2)². Comparing two telescopes simplifies neatly to the square of their diameter ratio: LGP₁ / LGP₂ = (D₁ / D₂)².',
+    missionGoal: 'Calculate how many times more starlight a 1.0 m observatory mirror collects than a 0.25 m backyard telescope.',
+    formulaReveal:
+      'Light-Gathering Power Ratio:\nLGP₁ / LGP₂ = (D₁ / D₂)²\n\nFor 1.0 m vs 0.25 m:\n(1.0 / 0.25)² = 4² = 16× more light!',
+    setup: { defaults: { aperture: 1.0, wavelengthUm: 0.55, separation: 1.5, seeing: 0 }, locked: ['wavelengthUm', 'separation', 'seeing'] },
+    question: {
+      prompt: 'A 1.0 m observatory mirror is 4 times wider than a 0.25 m backyard telescope. How many times more light does the 1.0 m mirror collect?',
+      numericTarget: { unit: '×', expectedValue: 16, tolerancePercent: 2 },
+      consequenceFeedback: {
+        too_low: '4× is the diameter ratio — square it (4²) to get the collecting AREA ratio!',
+        too_high: 'Square the diameter ratio (1.0 ÷ 0.25 = 4): 4 × 4 = 16.',
+        correct: '16× more starlight! That lets the 1.0 m mirror reach stars 3 full magnitudes fainter in the same exposure time.',
+      },
+    },
+    example: {
+      problem: 'How many times more light does a 30 cm mirror gather than a 10 cm refractor?',
+      steps: ['Find the diameter ratio: 30 / 10 = 3.', 'Square the ratio: 3² = 9.'],
+      answer: '9× as much light.',
+    },
+    hints: [
+      'Light-gathering power is proportional to mirror area, A ∝ D².',
+      'Divide the larger diameter by the smaller: 1.0 / 0.25 = 4.',
+      'Square that number: 4² = 4 × 4.',
+    ],
+    practice: [
+      {
+        prompt: 'A 10 m Keck mirror is 5× wider than a 2 m telescope. How many times more light does Keck collect?',
+        numeric: { value: 25, unit: '×', tolerancePercent: 2 },
+        solution: '(10 / 2)² = 5² = 25× more light.',
+      },
+      {
+        prompt: 'By the inverse-square law of light (F ∝ 1/d²), if a star were moved 3× farther away, to what fraction (as a decimal, e.g. 0.25) would its brightness drop?',
+        numeric: { value: 0.111, unit: '×', tolerancePercent: 5 },
+        solution: '1 / 3² = 1/9 ≈ 0.111 (one-ninth as bright).',
+      },
+      {
+        prompt: 'Why do modern giant research telescopes use curved mirrors (reflectors) instead of giant glass lenses (refractors)?',
+        choices: {
+          options: [
+            'Mirrors can be supported from behind, avoid chromatic aberration, and don’t absorb infrared/UV light',
+            'Lenses cannot focus starlight in space',
+            'Mirrors double the speed of light',
+            'Refractors only work during the daytime',
+          ],
+          correct: 0,
+        },
+        solution: 'Large glass lenses sag under their own weight when held only by their edges, split colors (chromatic aberration), and absorb UV/IR wavelengths.',
+      },
+    ],
+  },
+  '8.2': {
+    briefing:
+      'Waves of light diffracting past a circular mirror aperture set a fundamental sharpness limit — the Rayleigh criterion: θ (arcsec) = 1.22 × (λ / D) × 206,265 ≈ 0.2516 × λ_µm / D_m. Smaller θ means sharper detail!',
+    missionGoal: 'Compute the Hubble Space Telescope’s diffraction limit (in arcseconds) at visible green light λ = 0.55 µm with its D = 2.4 m mirror.',
+    formulaReveal:
+      'Rayleigh Diffraction Limit:\nθ = 0.2516 × λ_µm / D_m\n\nFor Hubble (D = 2.4 m, λ = 0.55 µm):\nθ = 0.2516 × 0.55 / 2.4 ≈ 0.058″',
+    setup: { defaults: { aperture: 2.4, wavelengthUm: 0.55, separation: 0.08, seeing: 0 }, locked: ['seeing'] },
+    question: {
+      prompt: 'Using θ = 0.2516 × λ_µm / D_m, what is Hubble’s diffraction limit (in arcseconds) at λ = 0.55 µm with D = 2.4 m?',
+      numericTarget: { unit: '″', expectedValue: 0.058, tolerancePercent: 4 },
+      consequenceFeedback: {
+        too_low: 'Multiply 0.2516 × 0.55 ≈ 0.1384, then divide by 2.4 m.',
+        too_high: 'Remember to divide by 2.4 m: 0.1384 / 2.4 is about 0.058 arcseconds!',
+        correct: '0.058″! That’s sharp enough to distinguish two fireflies 10 meters apart from 35 kilometers away.',
+      },
+    },
+    example: {
+      problem: 'Find the diffraction limit of a 0.50 m space telescope at λ = 0.55 µm.',
+      steps: ['Multiply 0.2516 × 0.55 = 0.1384.', 'Divide by D = 0.50 m: 0.1384 / 0.50 ≈ 0.277″.'],
+      answer: 'About 0.28 arcseconds.',
+    },
+    hints: [
+      'Use θ = 0.2516 × λ_µm / D_m.',
+      'Numerator: 0.2516 × 0.55 ≈ 0.1384.',
+      'Divide 0.1384 by Hubble’s 2.4 m aperture.',
+    ],
+    practice: [
+      {
+        prompt: 'What is the diffraction limit (in arcseconds) of a 1.0 m space telescope at λ = 0.55 µm?',
+        numeric: { value: 0.138, unit: '″', tolerancePercent: 4 },
+        solution: 'θ = 0.2516 × 0.55 / 1.0 ≈ 0.138″.',
+      },
+      {
+        prompt: 'What is the diffraction limit (in arcseconds) of JWST (D = 6.5 m) at near-infrared λ = 2.0 µm?',
+        numeric: { value: 0.077, unit: '″', tolerancePercent: 4 },
+        solution: 'θ = 0.2516 × 2.0 / 6.5 ≈ 0.077″.',
+      },
+      {
+        prompt: 'How does switching from red light (0.65 µm) to blue light (0.45 µm) affect a space telescope’s diffraction limit?',
+        choices: {
+          options: [
+            'Resolution gets sharper (smaller θ) because shorter wavelengths diffract less',
+            'Resolution gets blurrier (larger θ)',
+            'Wavelength has no effect on diffraction',
+            'The mirror collects half as much light',
+          ],
+          correct: 0,
+        },
+        solution: 'Since θ ∝ λ / D, shorter (bluer) wavelengths produce smaller Airy disks and finer angular resolution.',
+      },
+    ],
+  },
+  '8.3': {
+    briefing:
+      'Two obstacles challenge astronomers: Earth’s turbulent air (“seeing”) blurs visible images to ~0.5″–1.5″, and longer infrared/radio wavelengths diffract more strongly (θ ∝ λ / D). Matching visible sharpness at a longer wavelength requires scaling up the mirror diameter in direct proportion to λ.',
+    missionGoal: 'Determine how many times wider an infrared telescope (λ = 2.2 µm) must be than a visible telescope (λ = 0.55 µm) to achieve the exact same angular resolution.',
+    formulaReveal:
+      'For equal diffraction limit θ:\nλ_IR / D_IR = λ_vis / D_vis  ⇒  D_IR / D_vis = λ_IR / λ_vis\n\n2.2 µm / 0.55 µm = 4× wider mirror!',
+    setup: { defaults: { aperture: 4.0, wavelengthUm: 2.2, separation: 0.14, seeing: 0 }, locked: ['separation', 'seeing'] },
+    question: {
+      prompt: 'Infrared light at λ = 2.2 µm has 4× the wavelength of visible light at λ = 0.55 µm. How many times wider must an infrared mirror be to match a visible mirror’s diffraction limit?',
+      numericTarget: { unit: '×', expectedValue: 4, tolerancePercent: 2 },
+      consequenceFeedback: {
+        too_low: 'Check the ratio λ_IR / λ_vis = 2.2 / 0.55 — D must increase by that exact same factor!',
+        too_high: 'Diffraction limit scales linearly with λ / D (not squared): 2.2 / 0.55 = 4×.',
+        correct: '4× wider! And at radio wavelengths (centimeters long), astronomers link dishes across entire continents (interferometry) to simulate a planet-sized aperture.',
+      },
+    },
+    example: {
+      problem: 'A telescope observes at λ = 1.65 µm instead of 0.55 µm. How much wider must its mirror be for equal sharpness?',
+      steps: ['Take the wavelength ratio: 1.65 / 0.55 = 3.', 'Mirror diameter scales linearly with λ, so D must be 3× wider.'],
+      answer: '3× wider.',
+    },
+    hints: [
+      'The Rayleigh limit is θ ∝ λ / D.',
+      'To keep θ constant when λ increases, D must increase by the same factor.',
+      'Compute 2.2 ÷ 0.55.',
+    ],
+    practice: [
+      {
+        prompt: 'A ground telescope has a diffraction limit of 0.03″, but sits under 1.20″ atmospheric seeing. Using θ_eff = √(θ_diff² + θ_seeing²), what is its effective resolution in arcseconds?',
+        numeric: { value: 1.2, unit: '″', tolerancePercent: 3 },
+        solution: '√(0.03² + 1.20²) = √1.4409 ≈ 1.20″ — atmospheric seeing completely dominates!',
+      },
+      {
+        prompt: 'What technology lets giant ground telescopes like Keck and VLT cancel atmospheric twinkling in real time?',
+        choices: {
+          options: [
+            'Adaptive optics — laser guide stars and deformable mirrors flexing hundreds of times per second',
+            'Heating the telescope dome to match the Sun',
+            'Pointing the telescope only at the horizon',
+            'Replacing the mirror with a tinted glass filter',
+          ],
+          correct: 0,
+        },
+        solution: 'Adaptive optics measures wavefront distortion from a laser guide star and bends a thin mirror up to 1,000 times per second to restore near-space sharpness.',
+      },
+      {
+        prompt: 'Why must X-ray and far-infrared observatories like Chandra and JWST be placed in space?',
+        choices: {
+          options: [
+            'Earth’s atmosphere absorbs almost all X-rays and most infrared light before they reach the ground',
+            'X-rays only travel in a vacuum and stop at clouds',
+            'Space is warmer for infrared detectors',
+            'Ground telescopes cannot point south of the equator',
+          ],
+          correct: 0,
+        },
+        solution: 'Water vapor blocks most infrared bands and upper-atmosphere ozone/oxygen block X-rays and UV, leaving only narrow optical and radio “windows” at the ground.',
+      },
+    ],
+  },
 };
