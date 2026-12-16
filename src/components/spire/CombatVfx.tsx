@@ -10,9 +10,10 @@ export interface Point {
 export interface CombatVfxHandle {
   launchBolt: (from: Point, to: Point, opts?: { color?: string; trail?: string; duration?: number; impactParticles?: number }) => void;
   burst: (at: Point, opts?: { color?: string; count?: number; radius?: number; ring?: boolean }) => void;
+  supernova: (at: Point, color?: string) => void;
   shieldDome: (at: Point) => void;
   powerSurge: (at: Point, color?: string) => void;
-  enemyStrike: (from: Point, to: Point, blocked: boolean) => void;
+  enemyStrike: (from: Point, to: Point, blocked: boolean, heavy?: boolean) => void;
 }
 
 interface Spark {
@@ -299,6 +300,16 @@ export const CombatVfxCanvas = forwardRef<CombatVfxHandle>(function CombatVfxCan
       spawnBurstInternal(at, opts.color ?? '#FBBF24', opts.count ?? 22, opts.radius ?? 46, opts.ring ?? true);
       ensureLoop();
     },
+    supernova(at, color = '#FBBF24') {
+      if (reducedMotion()) return;
+      spawnBurstInternal(at, color, 42, 78, true);
+      spawnBurstInternal(at, '#FB7185', 22, 54, false);
+      ringsRef.current.push(
+        { x: at.x, y: at.y, life: 0, max: 0.68, r0: 10, r1: 145, color, lineWidth: 4 },
+        { x: at.x, y: at.y, life: 0, max: 0.82, r0: 18, r1: 185, color: '#FDE68A', lineWidth: 2 },
+      );
+      ensureLoop();
+    },
     shieldDome(at) {
       if (reducedMotion()) return;
       ringsRef.current.push(
@@ -344,19 +355,33 @@ export const CombatVfxCanvas = forwardRef<CombatVfxHandle>(function CombatVfxCan
       }
       ensureLoop();
     },
-    enemyStrike(from, to, blocked) {
+    enemyStrike(from, to, blocked, heavy = false) {
       if (reducedMotion()) return;
+      const spread = heavy ? 85 : 50;
       boltsRef.current.push({
         from,
         to,
-        ctrl: { x: (from.x + to.x) / 2 + (Math.random() - 0.5) * 50, y: (from.y + to.y) / 2 },
+        ctrl: { x: (from.x + to.x) / 2 + (Math.random() - 0.5) * spread, y: (from.y + to.y) / 2 },
         life: 0,
-        max: 0.2,
-        color: blocked ? '#38BDF8' : '#FB7185',
+        max: heavy ? 0.22 : 0.2,
+        color: blocked ? '#38BDF8' : heavy ? '#FBBF24' : '#FB7185',
         trail: '#FB7185',
-        impactParticles: blocked ? 18 : 26,
+        impactParticles: blocked ? (heavy ? 24 : 18) : heavy ? 36 : 26,
         impacted: false,
       });
+      if (heavy) {
+        boltsRef.current.push({
+          from,
+          to,
+          ctrl: { x: (from.x + to.x) / 2 - (Math.random() - 0.5) * 90, y: (from.y + to.y) / 2 - 24 },
+          life: 0,
+          max: 0.25,
+          color: blocked ? '#7DD3FC' : '#FB7185',
+          trail: '#FBBF24',
+          impactParticles: 20,
+          impacted: false,
+        });
+      }
       ensureLoop();
     },
   }));

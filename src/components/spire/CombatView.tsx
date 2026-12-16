@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import {
+  Crown,
   Flame,
   Heart,
   HelpCircle,
@@ -368,6 +369,12 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
   const [playerDamageFlashSeq, setPlayerDamageFlashSeq] = useState(0);
   const [shieldRippleSeq, setShieldRippleSeq] = useState(0);
   const [powerWaveSeq, setPowerWaveSeq] = useState(0);
+  const [arenaShakeSeq, setArenaShakeSeq] = useState(0);
+  const [introBanner, setIntroBanner] = useState<{
+    tier: 'boss' | 'elite';
+    title: string;
+    subtitle: string;
+  } | null>(null);
   const [finishingEnemies, setFinishingEnemies] = useState<EnemyInstance[] | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
 
@@ -415,6 +422,23 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
   useEffect(() => {
     seenHandRef.current = new Set(combat.hand.map((c) => `${combat.turn}:${c.uid}`));
   }, [combat.hand, combat.turn]);
+
+  // Show dramatic non-blocking entrance banner for Cosmic Boss & Elite encounters on Turn 1
+  useEffect(() => {
+    if (combat.turn !== 1 || (combat.tier !== 'boss' && combat.tier !== 'elite')) return;
+    if (prefersReducedMotion()) return;
+    const lead = combat.enemies[0];
+    if (!lead) return;
+    setIntroBanner({
+      tier: combat.tier,
+      title: combat.enemies.length > 1 ? combat.enemies.map((e) => e.name).join(' & ') : lead.name,
+      subtitle: lead.subtitle,
+    });
+    const id = schedule(() => setIntroBanner(null), 1700);
+    return () => window.clearTimeout(id);
+    // Intentionally run once on encounter mount (CombatView is keyed per encounter)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Show turn banner and reset combo pitch escalation when turn increments
   useEffect(() => {
@@ -616,6 +640,7 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
       }
 
       let anyCollapsed = false;
+      let heavyHitTriggered = false;
       for (const prevEnemy of targetsBefore) {
         const nextEnemy = next.combat?.enemies.find((e) => e.uid === prevEnemy.uid);
         const died = winsCombat || (nextEnemy ? nextEnemy.hp <= 0 : false);
@@ -629,6 +654,8 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
             ? blockNow
             : (eff.damage ?? 0) + (eff.bonusIfBurn && prevEnemy.statuses.burn > 0 ? eff.bonusIfBurn : 0);
           const perHit = computeCardDamage(baseDmg, combat.statuses, prevEnemy.statuses);
+          const isHeavy = perHit * hits >= 14 || (died && prevEnemy.tier !== 'normal');
+          if (isHeavy) heavyHitTriggered = true;
 
           for (let h = 0; h < hits; h++) {
             schedule(() => {
@@ -636,7 +663,11 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
               triggerEnemyMotion(prevEnemy.uid, died && h === hits - 1 ? 'collapse' : 'hit', died ? undefined : 420);
               spawnFloat(prevEnemy.uid, `-${perHit}`, 'damage', 0, h * -10);
               if (died && h === hits - 1 && enemyPt) {
-                vfxRef.current?.burst(enemyPt, { color: '#FBBF24', count: 34, radius: 68, ring: true });
+                if (prevEnemy.tier === 'boss' || prevEnemy.tier === 'elite') {
+                  vfxRef.current?.supernova(enemyPt, prevEnemy.tier === 'boss' ? '#FBBF24' : '#FB923C');
+                } else {
+                  vfxRef.current?.burst(enemyPt, { color: '#FBBF24', count: 34, radius: 68, ring: true });
+                }
               }
             }, h * 85);
           }
@@ -666,13 +697,17 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
         }
       }
 
+      if (heavyHitTriggered) {
+        setArenaShakeSeq((s) => s + 1);
+      }
+
       if (anyCollapsed) {
         schedule(() => play('enemy_collapse'), (hits - 1) * 85 + 20);
       }
 
       if (winsCombat) {
         // Hold briefly so the player enjoys the final blow & enemy collapse before Reward/Victory opens
-        haptic(45);
+        haptic(combat.tier === 'boss' ? 65 : 45);
         setFinishingEnemies(
           combat.enemies.map((e) => (targetsBefore.some((t) => t.uid === e.uid) ? { ...e, hp: 0, block: 0 } : e)),
         );
@@ -681,7 +716,7 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
           setFinishingEnemies(null);
           setBusy(false);
           onPlayCard(cardUid, explicitTargetUid);
-        }, 540);
+        }, combat.tier === 'boss' ? 660 : 540);
       } else {
         setPlayingCardUid(null);
         setBusy(false);
@@ -952,7 +987,7 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
             play('whoosh');
             triggerEnemyMotion(enemy.uid, 'lunge', 440);
             if (enemyPt) {
-              vfxRef.current?.enemyStrike(enemyPt, playerCenter, playerHitTotal === 0);
+              vfxRef.current?.enemyStrike(enemyPt, playerCenter, playerHitTotal === 0, enemy.tier !== 'normal');
             }
           } else {
             play(intent.block ? 'shield_up' : 'debuff_cast');
@@ -968,11 +1003,14 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
     schedule(() => {
       if (playerHitTotal > 0) {
         play('hull_hit');
-        haptic(40);
+        haptic(combat.tier === 'boss' ? 58 : 40);
         setPlayerShakeSeq((s) => s + 1);
         setPlayerDamageFlashSeq((s) => s + 1);
+        if (combat.tier === 'boss' || combat.tier === 'elite' || playerHitTotal >= 12) {
+          setArenaShakeSeq((s) => s + 1);
+        }
         spawnFloat('player', `-${playerHitTotal} Hull`, 'damage', 0, -10);
-        vfxRef.current?.burst(playerCenter, { color: '#FB7185', count: 24, radius: 52, ring: true });
+        vfxRef.current?.burst(playerCenter, { color: '#FB7185', count: combat.tier === 'boss' ? 32 : 24, radius: 56, ring: true });
       } else if (anyEnemyAttacked) {
         play('shield_block');
         haptic(18);
@@ -1033,14 +1071,38 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
       {/* ---------- Enemy Arena ---------- */}
       <section
         aria-label="Enemies"
-        className="relative overflow-hidden rounded-3xl border border-card-line bg-gradient-to-b from-[#0E1326] via-[#0B0F1E] to-card p-4 max-md:rounded-2xl max-md:p-2"
+        className={`relative overflow-hidden rounded-3xl border bg-gradient-to-b p-4 max-md:rounded-2xl max-md:p-2 ${
+          combat.tier === 'boss'
+            ? 'border-gold/50 from-[#1C0F24] via-[#120D22] to-card shadow-[0_0_40px_rgba(251,191,36,0.12)]'
+            : combat.tier === 'elite'
+              ? 'border-orange-400/40 from-[#1B1228] via-[#101024] to-card shadow-[0_0_32px_rgba(251,146,60,0.1)]'
+              : 'border-card-line from-[#0E1326] via-[#0B0F1E] to-card'
+        } ${
+          arenaShakeSeq > 0 ? (arenaShakeSeq % 2 === 0 ? 'spire-arena-shake' : 'spire-arena-shake-alt') : ''
+        }`}
       >
+        {/* Boss / Elite ambient pulsing nebula aura */}
+        {combat.tier !== 'normal' && (
+          <div
+            aria-hidden
+            className="spire-boss-aura pointer-events-none absolute inset-0"
+            style={{
+              background:
+                combat.tier === 'boss'
+                  ? 'radial-gradient(ellipse 68% 60% at 50% 42%, rgba(251,191,36,0.16), rgba(251,113,133,0.1) 45%, transparent 75%)'
+                  : 'radial-gradient(ellipse 65% 58% at 50% 42%, rgba(251,146,60,0.14), rgba(129,140,248,0.09) 48%, transparent 76%)',
+            }}
+          />
+        )}
+
         {/* Ambient twinkling starfield */}
         <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
           {ARENA_STARS.map((st, i) => (
             <span
               key={i}
-              className="spire-twinkle absolute rounded-full bg-white/80"
+              className={`spire-twinkle absolute rounded-full ${
+                combat.tier === 'boss' ? 'bg-gold-soft/85' : combat.tier === 'elite' ? 'bg-orange-200/80' : 'bg-white/80'
+              }`}
               style={
                 {
                   left: st.left,
@@ -1054,6 +1116,33 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
             />
           ))}
         </div>
+
+        {/* Dramatic non-blocking Boss / Elite entrance ribbon */}
+        {introBanner && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-1/2 z-40 flex -translate-y-1/2 justify-center px-3"
+          >
+            <div
+              className={`spire-boss-intro flex flex-col items-center rounded-2xl border px-6 py-3 text-center backdrop-blur-md ${
+                introBanner.tier === 'boss'
+                  ? 'border-gold/75 bg-ink-900/90 shadow-[0_0_48px_rgba(251,191,36,0.42)]'
+                  : 'border-orange-400/70 bg-ink-900/90 shadow-[0_0_38px_rgba(251,146,60,0.36)]'
+              }`}
+            >
+              <span
+                className={`inline-flex items-center gap-1.5 font-mono text-[10px] font-black uppercase tracking-[0.26em] ${
+                  introBanner.tier === 'boss' ? 'text-gold' : 'text-orange-300'
+                }`}
+              >
+                {introBanner.tier === 'boss' ? <Crown className="h-3.5 w-3.5" /> : <Flame className="h-3.5 w-3.5" />}
+                {introBanner.tier === 'boss' ? 'Cosmic Boss' : 'Elite Anomaly'}
+              </span>
+              <p className="mt-0.5 font-display text-xl font-bold text-white sm:text-2xl">{introBanner.title}</p>
+              <p className="text-xs text-slate-300">{introBanner.subtitle}</p>
+            </div>
+          </div>
+        )}
 
         {/* Turn transition banner */}
         {turnBanner && (
@@ -1180,6 +1269,19 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
                   </div>
                 )}
 
+                {enemy.tier !== 'normal' && !dead && (
+                  <span
+                    className={`absolute left-2 top-2 inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-mono text-[9px] font-black uppercase tracking-wider max-md:hidden ${
+                      enemy.tier === 'boss'
+                        ? 'bg-gold/20 text-gold ring-1 ring-gold/40'
+                        : 'bg-orange-500/20 text-orange-200 ring-1 ring-orange-400/40'
+                    }`}
+                  >
+                    {enemy.tier === 'boss' ? <Crown className="h-2.5 w-2.5" /> : <Flame className="h-2.5 w-2.5" />}
+                    {enemy.tier}
+                  </span>
+                )}
+
                 {targeted && !dead && (
                   <span className="absolute right-2 top-2 inline-flex items-center gap-0.5 rounded-full bg-gold/20 px-1.5 py-0.5 text-[10px] font-bold text-gold spire-target-tag max-md:right-1 max-md:top-10 max-md:px-1 max-md:py-1">
                     <Target className="h-3 w-3" /> <span className="max-md:hidden">Target</span>
@@ -1193,6 +1295,16 @@ export function CombatView({ run, combat, onSelectTarget, onPlayCard, onEndTurn,
                 )}
 
                 <div className="spire-enemy-art relative my-1">
+                  {enemy.tier !== 'normal' && !dead && (
+                    <span
+                      aria-hidden
+                      className={`pointer-events-none absolute -inset-1.5 rounded-full border border-dashed ${
+                        enemy.tier === 'boss'
+                          ? 'spire-spin-slow border-gold/45 shadow-[0_0_24px_rgba(251,191,36,0.28)]'
+                          : 'spire-spin-reverse border-orange-400/40 shadow-[0_0_18px_rgba(251,146,60,0.22)]'
+                      }`}
+                    />
+                  )}
                   <EnemyArt art={enemy.art} size={enemy.tier === 'boss' ? 112 : 88} dead={dead} />
                   {slash > 0 && (
                     <span
