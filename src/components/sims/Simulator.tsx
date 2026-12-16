@@ -168,7 +168,7 @@ export function SimControls({ type, params, locked, setParam, onInspect }: Contr
                   <span className="font-mono text-xs font-bold">{el.short}</span>
                   {el.label}
                   {on && (
-                    <span className="ml-0.5 rounded-full bg-black/20 px-1.5 text-[10px] tabular-nums">
+                    <span className="ml-0.5 rounded-full bg-black/20 px-1.5 text-xs tabular-nums">
                       {Math.round(strength * 100)}%
                     </span>
                   )}
@@ -177,7 +177,7 @@ export function SimControls({ type, params, locked, setParam, onInspect }: Contr
             })}
           </div>
           {ELEMENTS.filter((e) => (params[`el_${e.id}`] ?? 0) > 0).length > 0 && (
-            <ul className="mt-3 space-y-1.5 text-[12px] leading-snug text-haze">
+            <ul className="mt-3 space-y-1.5 text-xs leading-snug text-haze">
               {ELEMENTS.filter((e) => (params[`el_${e.id}`] ?? 0) > 0).map((e) => (
                 <li key={e.id}>
                   <span className="font-semibold" style={{ color: e.color }}>

@@ -112,6 +112,7 @@ export default function DailySkyPage() {
               key={questions[idx].id}
               question={questions[idx]}
               salt={today}
+              focusOnMount
               onAnswered={(ok) => setResults((r) => [...r, { id: questions[idx].id, nodeId: questions[idx].nodeId, correct: ok }])}
               continueLabel={() => (idx < questions.length - 1 ? 'Next question' : 'See results')}
               onContinue={() => {
@@ -141,15 +142,15 @@ export default function DailySkyPage() {
             <div className="mt-4 grid grid-cols-3 gap-2">
               <div className="rounded-2xl bg-gold/10 p-3">
                 <p className="font-display text-xl text-gold">+{reward.xpGained}</p>
-                <p className="text-[10px] uppercase text-haze">XP</p>
+                <p className="text-xs uppercase text-haze">XP</p>
               </div>
               <div className="rounded-2xl bg-sky-400/10 p-3">
                 <p className="font-display text-xl text-sky-200">+{reward.gemsGained}</p>
-                <p className="text-[10px] uppercase text-haze">Gems</p>
+                <p className="text-xs uppercase text-haze">Gems</p>
               </div>
               <div className="rounded-2xl bg-orange-500/10 p-3">
                 <p className="font-display text-xl text-orange-300">{state.streakCount}</p>
-                <p className="text-[10px] uppercase text-haze">{reward.streakExtended ? 'Streak +1' : 'Streak safe'}</p>
+                <p className="text-xs uppercase text-haze">{reward.streakExtended ? 'Streak +1' : 'Streak safe'}</p>
               </div>
             </div>
           </div>

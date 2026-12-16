@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   BOOST_COST,
   LEGACY_STORAGE_KEY,
-  MAX_CHARGES,
   SHIELD_COST,
   STORAGE_KEY,
   buyBoost,
@@ -15,9 +14,8 @@ import {
   finishDailySky,
   importStateJson,
   loadState,
-  loseCharge,
+  recordMiss,
   repairStreak,
-  restoreCharges,
   rollover,
   sanitizeLoadedState,
   saveState,
@@ -65,7 +63,7 @@ describe('retentionStore rollover, streaks, and progression', () => {
     const first = completeInvestigation(s, '1.1', 40, false, 'intuition');
     expect(first.summary.firstClear).toBe(true);
     expect(first.summary.firstModeClear).toBe(true);
-    expect(first.summary.bothModesMastered).toBe(false);
+    expect(first.summary.mastered).toBe(false);
     expect(first.summary.xpGained).toBe(40);
     expect(first.state.completedModes['1.1']).toEqual(['intuition']);
 
@@ -73,20 +71,15 @@ describe('retentionStore rollover, streaks, and progression', () => {
     const second = completeInvestigation(first.state, '1.1', 40, false, 'deep_dive');
     expect(second.summary.firstClear).toBe(false);
     expect(second.summary.firstModeClear).toBe(true);
-    expect(second.summary.bothModesMastered).toBe(true);
+    expect(second.summary.mastered).toBe(true);
     expect(second.summary.xpGained).toBe(Math.round(40 * 0.75) * 2); // 30 * 2x boost
     expect(second.state.completedModes['1.1']).toEqual(['intuition', 'deep_dive']);
   });
 
-  it('handles charges, calibration restore, shop purchases, and Daily Sky rewards', () => {
+  it('handles missed concepts, shop purchases, and Daily Sky rewards', () => {
     let s = createInitialState();
-    s = loseCharge(s, '1.1');
-    expect(s.charges).toBe(MAX_CHARGES - 1);
+    s = recordMiss(s, '1.1');
     expect(s.missedConcepts).toContain('1.1');
-
-    s = restoreCharges(s, '1.1');
-    expect(s.charges).toBe(MAX_CHARGES);
-    expect(s.missedConcepts).not.toContain('1.1');
 
     s = { ...s, gems: SHIELD_COST + BOOST_COST, nebulaShields: 1 };
     const afterShield = buyShield(s)!;
@@ -100,6 +93,29 @@ describe('retentionStore rollover, streaks, and progression', () => {
     const daily = finishDailySky(afterBoost, 3, [], ['1.1']);
     expect(daily.xpGained).toBe((3 * 5 + 15) * 2); // 2x boost active
     expect(daily.gemsGained).toBe(14);
+    expect(daily.state.missedConcepts).not.toContain('1.1');
+  });
+
+  it('keeps the Class level through a reload and counts it toward mastery', () => {
+    const first = completeInvestigation(createInitialState(), '1.1', 40, false, 'class').state;
+    const reloaded = sanitizeLoadedState(JSON.parse(JSON.stringify(first)));
+    expect(reloaded.mathMode).toBe('class');
+    expect(reloaded.completedModes['1.1']).toEqual(['class']);
+    expect(completeInvestigation(reloaded, '1.1', 40, false, 'deep_dive').summary.mastered).toBe(true);
+  });
+
+  it('drops league notices and the charges quest from older saves', () => {
+    const old = {
+      xp: 310,
+      charges: 0,
+      notices: [{ kind: 'league_result', id: 'x' }],
+      dailyQuests: [{ id: 'solve_4_charges', label: '', target: 1, progress: 0, claimed: false, gemReward: 10 }],
+    };
+    const s = sanitizeLoadedState(old as unknown as Parameters<typeof sanitizeLoadedState>[0]);
+    expect(s.xp).toBe(310);
+    expect(s.notices).toEqual([]);
+    expect(s.dailyQuests.length).toBeGreaterThan(0);
+    expect(s.dailyQuests.some((q) => q.id === 'solve_4_charges')).toBe(false);
   });
 
   it('claims completed quests only once', () => {

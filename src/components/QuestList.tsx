@@ -56,7 +56,7 @@ export function QuestList({ quests, from, onClaim }: Props) {
                 style={{ width: `${pct}%` }}
               />
             </div>
-            <p className="mt-1 text-right font-mono text-[11px] text-haze">
+            <p className="mt-1 text-right font-mono text-xs text-haze">
               {Math.min(progress, q.target)}/{q.target}
             </p>
           </li>

@@ -162,7 +162,7 @@ export default function SandboxPage() {
                   play('toggle');
                   setSim(id);
                 }}
-                className={`flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold transition ${
+                className={`flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold transition min-[360px]:px-3 ${
                   on ? 'bg-gold text-ink' : 'text-haze hover:text-white'
                 }`}
               >
@@ -176,7 +176,7 @@ export default function SandboxPage() {
 
       <div className="lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-6">
         {/* Stage */}
-        <div className="sticky top-[calc(var(--hud-h)+var(--safe-top))] z-20 -mx-2 bg-ink px-2 pb-2 pt-1 lg:order-2 lg:top-[calc(var(--hud-h)+24px)] lg:mx-0 lg:self-start lg:p-0">
+        <div className="sim-pinned sticky top-[calc(var(--hud-h)+var(--safe-top))] z-20 -mx-2 bg-ink px-2 pb-2 pt-1 lg:order-2 lg:top-[calc(var(--hud-h)+24px)] lg:mx-0 lg:self-start lg:p-0">
           <div className="relative h-[42dvh] overflow-hidden rounded-3xl border border-white/10 bg-ink-900 shadow-[0_20px_60px_rgba(0,0,0,0.45)] lg:h-[calc(100dvh-var(--hud-h)-120px)]">
             <SimStage type={sim} params={params} />
           </div>
@@ -219,7 +219,7 @@ export default function SandboxPage() {
 
           <section className="rounded-3xl border border-card-line bg-card p-4">
             <div className="mb-4">
-              <h2 className="text-xs font-bold uppercase tracking-widest text-haze">Unlocked instruments</h2>
+              <h2 className="text-xs font-bold uppercase tracking-widest text-haze">Instrument controls</h2>
               <p className="mt-0.5 text-xs text-slate-400">{tabMeta.subtitle}</p>
             </div>
             <SimControls

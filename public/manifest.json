@@ -19,7 +19,7 @@
   "shortcuts": [
     { "name": "Starspire Deckbuilder", "url": "/spire", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Daily Sky", "url": "/daily", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Observatory Lab", "url": "/sandbox", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Starlight League", "url": "/league", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Sky Atlas", "url": "/atlas", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Observatory Lab", "url": "/sandbox", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

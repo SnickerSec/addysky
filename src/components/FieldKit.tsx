@@ -117,10 +117,10 @@ export function FieldKit() {
 
       <h3 className="mb-2 mt-6 text-xs font-bold uppercase tracking-widest text-haze">Settings</h3>
       <div className="space-y-2.5">
-        <div className="flex items-center justify-between rounded-2xl border border-card-line p-3">
+        <div className="space-y-3 rounded-2xl border border-card-line p-3">
           <div>
-            <p className="text-sm font-medium text-white">Math Dial</p>
-            <p className="text-xs text-haze">Switch anytime — progress is kept.</p>
+            <p className="text-sm font-medium text-white">Math level</p>
+            <p className="text-xs text-haze">Class is intro college level. Intuition skips the math, and Deep Dive adds more.</p>
           </div>
           <MathDial />
         </div>
@@ -262,7 +262,7 @@ function ShopItem(props: {
         }`}
       >
         {props.cta}
-        <span className="flex items-center gap-0.5 font-mono text-[10px]">
+        <span className="flex items-center gap-0.5 font-mono text-xs">
           <Gem className="h-3 w-3" />
           {props.cost}
         </span>

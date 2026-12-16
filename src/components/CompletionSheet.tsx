@@ -1,11 +1,12 @@
 'use client';
 
-import { ArrowRight, Award, Flame, Gem, Map, Sparkles, Zap } from 'lucide-react';
+import { ArrowRight, Award, Flame, Gem, Map, PencilLine, Sparkles, Zap } from 'lucide-react';
 import { BottomSheet } from './BottomSheet';
 import { QuestList } from './QuestList';
 import { RollingNumber } from './RollingNumber';
 import { formatCountdown, useNow, useStore } from './StoreProvider';
-import { nextAvailableNode, type InvestigationNode } from '@/data/curriculum';
+import { nextInvestigation, type InvestigationNode } from '@/data/curriculum';
+import { topicForNode } from '@/data/units';
 import type { CompletionSummary } from '@/lib/retentionStore';
 
 interface Props {
@@ -13,34 +14,37 @@ interface Props {
   node: InvestigationNode;
   summary: CompletionSummary;
   onClose: () => void;
+  /** Offered when this level has practice problems. */
+  onPractice?: () => void;
   onNext: (nodeId: string | null) => void;
 }
 
-export function CompletionSheet({ open, node, summary, onClose, onNext }: Props) {
+export function CompletionSheet({ open, node, summary, onClose, onPractice, onNext }: Props) {
   const { state, claimQuest } = useStore();
   const now = useNow(1000);
-  const next = nextAvailableNode(state.completedNodeIds, node.id);
+  const next = nextInvestigation(state.completedNodeIds, node.id);
+  const nextTitle = next && (topicForNode(next.id)?.title ?? next.title);
   const boostLeft = summary.boostExpiresAt ? summary.boostExpiresAt - now : 0;
   const boostOn = boostLeft > 0;
 
   return (
-    <BottomSheet open={open} onClose={onClose}>
+    <BottomSheet open={open} onClose={onClose} label="Investigation complete">
       <div className="text-center">
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">
-          {summary.bothModesMastered && summary.firstModeClear ? 'Case mastered in both modes' : 'Investigation complete'}
+          {summary.mastered && summary.firstModeClear ? 'Case mastered' : 'Investigation complete'}
         </p>
         <h2 className="mt-1 font-display text-3xl text-white">{node.title}</h2>
         {summary.firstClear ? (
           <p className="mt-1 text-sm text-haze">
             A new star ignites in <b className="text-gold">{node.constellationName}</b> — collector card unlocked: {node.featuredStar}.
           </p>
-        ) : summary.bothModesMastered && summary.firstModeClear ? (
+        ) : summary.mastered && summary.firstModeClear ? (
           <p className="mt-1 inline-flex items-center justify-center gap-1.5 text-sm text-gold-soft">
-            <Award className="h-4 w-4 text-gold" /> Both Intuition and Deep Dive conquered!
+            <Award className="h-4 w-4 text-gold" /> Solved at two different levels!
           </p>
         ) : (
           <p className="mt-1 text-sm text-haze">
-            Tip: flip the Math Dial to {summary.mode === 'intuition' ? 'Deep Dive' : 'Intuition'} to master both sides of this case.
+            Solve this at a second level to master it.
           </p>
         )}
       </div>
@@ -51,19 +55,19 @@ export function CompletionSheet({ open, node, summary, onClose, onNext }: Props)
           <p className="mt-1 font-display text-2xl text-gold">
             +<RollingNumber value={open ? summary.xpGained : 0} duration={1000} />
           </p>
-          <p className="text-[10px] uppercase tracking-wider text-haze">XP</p>
+          <p className="text-xs uppercase tracking-wider text-haze">XP</p>
         </div>
         <div className="rounded-2xl bg-sky-400/10 p-3 text-center">
           <Gem className="mx-auto h-5 w-5 text-sky-300" />
           <p className="mt-1 font-display text-2xl text-sky-200">
             +<RollingNumber value={open ? summary.gemsGained : 0} duration={1000} />
           </p>
-          <p className="text-[10px] uppercase tracking-wider text-haze">Gems</p>
+          <p className="text-xs uppercase tracking-wider text-haze">Gems</p>
         </div>
         <div className="rounded-2xl bg-orange-500/10 p-3 text-center">
           <Flame className={`mx-auto h-5 w-5 fill-orange-400 text-orange-400 ${summary.streakExtended ? 'animate-flicker' : ''}`} />
           <p className="mt-1 font-display text-2xl text-orange-300">{summary.streakCount}</p>
-          <p className="text-[10px] uppercase tracking-wider text-haze">{summary.streakExtended ? 'Streak +1!' : 'Day streak'}</p>
+          <p className="text-xs uppercase tracking-wider text-haze">{summary.streakExtended ? 'Streak +1!' : 'Day streak'}</p>
         </div>
       </div>
 
@@ -87,12 +91,17 @@ export function CompletionSheet({ open, node, summary, onClose, onNext }: Props)
       <QuestList quests={state.dailyQuests} from={open ? summary.questsBefore : undefined} onClaim={claimQuest} />
 
       <div className="mt-5 space-y-2">
+        {onPractice && (
+          <button onClick={onPractice} className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-mint px-4 text-base font-bold text-ink active:scale-[0.99]">
+            <PencilLine className="h-5 w-5" /> Try the practice problems
+          </button>
+        )}
         {next ? (
           <button
             onClick={() => onNext(next.id)}
             className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gold px-4 text-base font-bold text-ink shadow-[0_8px_30px_rgba(251,191,36,0.35)] active:scale-[0.99]"
           >
-            Next case: {next.title} <ArrowRight className="h-5 w-5" />
+            Next: {nextTitle} <ArrowRight className="h-5 w-5" />
           </button>
         ) : (
           <p className="rounded-2xl bg-mint/10 p-3 text-center text-sm text-mint-soft">

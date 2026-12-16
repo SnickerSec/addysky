@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 // Fonts ship with the app so builds never depend on reaching Google Fonts.
+import '@fontsource-variable/dancing-script';
 import '@fontsource-variable/fraunces';
 import '@fontsource-variable/jetbrains-mono';
 import '@fontsource-variable/plus-jakarta-sans';

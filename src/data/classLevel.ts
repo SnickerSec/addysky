@@ -1,0 +1,275 @@
+import type { ModeContent } from './curriculum';
+
+/**
+ * "Class" level: intro college astronomy with algebra and square roots, but no calculus.
+ * The worked example never uses the same numbers as the question it prepares her for.
+ */
+export interface WorkedExample {
+  problem: string;
+  steps: string[];
+  answer: string;
+}
+
+export interface PracticeProblem {
+  prompt: string;
+  solution: string;
+  /** Exactly one of `numeric` or `choices` is set. */
+  numeric?: { value: number; unit: string; tolerancePercent: number };
+  choices?: { options: string[]; correct: number };
+}
+
+export interface ClassContent extends ModeContent {
+  /** Simulator setup when the class question needs a different one from the node's default. */
+  setup?: { defaults: Record<string, number>; locked: string[] };
+  example: WorkedExample;
+  /** Shown one at a time, from a nudge to nearly the whole method. */
+  hints: string[];
+  practice: PracticeProblem[];
+}
+
+export const CLASS_CONTENT: Record<string, ClassContent> = {
+  '1.1': {
+    briefing:
+      'An orbit is circular when gravity bends the planet’s path by just the right amount. The farther out a planet is, the weaker the pull, so the slower it needs to move. Comparing with Earth saves you from using G and the Sun’s mass in kilograms.',
+    missionGoal: 'This planet is 4 AU from a Sun-like star. Calculate its circular speed, then set the slider to check it.',
+    formulaReveal:
+      'v = √(GM / r)\n\nCompared with Earth:\nv = 29.8 km/s × √(M / r)\n\nM = star’s mass in Suns (M☉)\nr = distance in AU',
+    setup: { defaults: { starMass: 1, distance: 4, velocity: 25 }, locked: ['starMass', 'distance'] },
+    question: {
+      prompt: 'What speed gives a circular orbit 4 AU from a star with the Sun’s mass?',
+      numericTarget: { unit: 'km/s', expectedValue: 14.89, tolerancePercent: 3, simParam: 'velocity' },
+      consequenceFeedback: {
+        too_low: 'Too slow, so gravity pulls the planet inward onto an ellipse. Check that you divided 29.8 by √4, not by 4.',
+        too_high: 'Too fast, so the planet swings outward onto a stretched ellipse. Planets farther out move more slowly than Earth’s 29.8 km/s.',
+        correct: '29.8 × √(1/4) = 29.8 × ½ = 14.9 km/s. At four times Earth’s distance, the planet moves at half Earth’s speed.',
+      },
+    },
+    example: {
+      problem: 'Mars orbits 1.52 AU from the Sun. About how fast does it move?',
+      steps: ['Start with v = 29.8 × √(M / r).', 'The star is the Sun, so M = 1. The distance is r = 1.52.', '√(1 / 1.52) = √0.658 = 0.811', 'v = 29.8 × 0.811'],
+      answer: 'v ≈ 24.2 km/s, slower than Earth because Mars is farther out.',
+    },
+    hints: ['Should a planet farther from the Sun than Earth move faster or slower than 29.8 km/s?', 'Use v = 29.8 × √(M / r) with M = 1 and r = 4.', '√(1/4) = ½, so you need half of 29.8.'],
+    practice: [
+      {
+        prompt: 'Jupiter is 5.2 AU from the Sun. What is its orbital speed?',
+        numeric: { value: 13.07, unit: 'km/s', tolerancePercent: 3 },
+        solution: 'v = 29.8 × √(1 / 5.2) = 29.8 × 0.439 ≈ 13.1 km/s.',
+      },
+      {
+        prompt: 'A planet orbits 1 AU from a star with 4 times the Sun’s mass. What is its circular speed?',
+        numeric: { value: 59.6, unit: 'km/s', tolerancePercent: 3 },
+        solution: 'v = 29.8 × √(4 / 1) = 29.8 × 2 = 59.6 km/s. A heavier star pulls harder, so the planet must move faster.',
+      },
+      {
+        prompt: 'Planet B is 9 times farther from its star than planet A. How does B’s circular speed compare with A’s?',
+        choices: { options: ['9 times faster', '3 times slower', '9 times slower', 'The same'], correct: 1 },
+        solution: 'Speed depends on 1/√r. Since √9 = 3, planet B moves at one-third of planet A’s speed.',
+      },
+    ],
+  },
+  '1.2': {
+    briefing:
+      'Escape speed is the least speed needed to leave and never fall back. At any distance it is √2, or about 1.41, times the circular speed there. It also gets smaller as you move away from the star.',
+    missionGoal: 'This probe starts 2.25 AU from a Sun-like star. Calculate its escape speed, then set the slider to check it.',
+    formulaReveal:
+      'v_esc = √(2GM / r) = √2 × v_circ\n\nCompared with Earth’s orbit:\nv_esc = 42.1 km/s × √(M / r)\n\nM in Suns, r in AU',
+    setup: { defaults: { starMass: 1, distance: 2.25, velocity: 20 }, locked: ['starMass', 'distance'] },
+    question: {
+      prompt: 'What is the minimum speed to escape from 2.25 AU?',
+      numericTarget: { unit: 'km/s', expectedValue: 28.08, tolerancePercent: 3, simParam: 'velocity' },
+      consequenceFeedback: {
+        too_low: 'Not fast enough, so the probe climbs, slows and falls back. If you used 29.8 in the formula, that’s for circular orbits. Escape uses 42.1.',
+        too_high: 'It escapes, but with speed left over, so this isn’t the minimum. Check that you divided 42.1 by √2.25.',
+        correct: '42.1 ÷ √2.25 = 42.1 ÷ 1.5 ≈ 28.1 km/s. That is just enough to keep coasting outward forever.',
+      },
+    },
+    example: {
+      problem: 'What speed would a probe need to escape the Sun starting from Jupiter’s distance, 5.2 AU?',
+      steps: ['Start with v_esc = 42.1 × √(M / r).', 'M = 1 and r = 5.2.', '√(1 / 5.2) = √0.192 = 0.439', 'v_esc = 42.1 × 0.439'],
+      answer: 'v_esc ≈ 18.5 km/s, less than half of what it takes from Earth’s orbit.',
+    },
+    hints: ['Will the escape speed at 2.25 AU be higher or lower than 42.1 km/s, the value at 1 AU?', 'Use v_esc = 42.1 × √(M / r) with M = 1 and r = 2.25.', '√2.25 = 1.5, so divide 42.1 by 1.5.'],
+    practice: [
+      {
+        prompt: 'Mercury’s circular orbital speed is 47.9 km/s. What is the Sun’s escape speed at that same distance?',
+        numeric: { value: 67.74, unit: 'km/s', tolerancePercent: 2 },
+        solution: 'v_esc = √2 × v_circ = 1.414 × 47.9 ≈ 67.7 km/s.',
+      },
+      {
+        prompt: 'What is the escape speed 1 AU from a star with 4 times the Sun’s mass?',
+        numeric: { value: 84.2, unit: 'km/s', tolerancePercent: 3 },
+        solution: 'v_esc = 42.1 × √(4 / 1) = 42.1 × 2 = 84.2 km/s.',
+      },
+      {
+        prompt: 'A comet 1 AU from the Sun is moving at 38 km/s. What will it do?',
+        choices: { options: ['Escape the solar system', 'Stay in orbit around the Sun', 'Stop and hover', 'Move in a perfect circle'], correct: 1 },
+        solution: 'Escape speed at 1 AU is 42.1 km/s, so 38 km/s isn’t enough. It’s also above the circular speed of 29.8 km/s, so the orbit is a stretched ellipse.',
+      },
+    ],
+  },
+  '2.1': {
+    briefing:
+      'A star’s light is brightest at one wavelength, called its peak. Hotter stars peak at shorter, bluer wavelengths. Wien’s law turns that peak into a surface temperature, so you can measure a star’s heat from its light alone.',
+    missionGoal: 'A star’s light peaks at 400 nm. Calculate its temperature, then set the slider to check it.',
+    formulaReveal:
+      'Wien’s law\nλ_peak = 2,900,000 / T\nT = 2,900,000 / λ_peak\n\nλ_peak in nanometers (nm), T in kelvin (K)\n\nStefan–Boltzmann law\nEnergy per square meter ∝ T⁴',
+    question: {
+      prompt: 'What is the surface temperature of a star that peaks at 400 nm?',
+      numericTarget: { unit: 'K', expectedValue: 7244, tolerancePercent: 3, simParam: 'temperature' },
+      consequenceFeedback: {
+        too_low: 'Too cool, so the peak sits at a longer, redder wavelength than 400 nm. Divide 2,900,000 by the wavelength.',
+        too_high: 'Too hot, so the peak sits at a shorter, bluer wavelength than 400 nm. Divide 2,900,000 by the wavelength.',
+        correct: '2,900,000 ÷ 400 = 7,250 K. That’s hotter than the Sun (about 5,800 K), so the peak is bluer than the Sun’s 500 nm.',
+      },
+    },
+    example: {
+      problem: 'A cool red star peaks at 1,000 nm. What is its surface temperature?',
+      steps: ['Use T = 2,900,000 / λ_peak.', 'λ_peak = 1,000 nm', 'T = 2,900,000 / 1,000'],
+      answer: 'T = 2,900 K, about half the Sun’s temperature. Its peak is in the infrared.',
+    },
+    hints: ['The Sun peaks near 500 nm at about 5,800 K. Is a star that peaks at 400 nm hotter or cooler?', 'Use T = 2,900,000 / λ_peak.', 'Work out 2,900,000 ÷ 400.'],
+    practice: [
+      {
+        prompt: 'A star’s surface is 10,000 K. At what wavelength does its light peak?',
+        numeric: { value: 290, unit: 'nm', tolerancePercent: 3 },
+        solution: 'λ_peak = 2,900,000 / 10,000 = 290 nm, which is ultraviolet.',
+      },
+      {
+        prompt: 'Your body is about 310 K. At what wavelength do you glow most strongly?',
+        numeric: { value: 9350, unit: 'nm', tolerancePercent: 3 },
+        solution: 'λ_peak = 2,900,000 / 310 ≈ 9,350 nm. That’s infrared, which is why thermal cameras can see people in the dark.',
+      },
+      {
+        prompt: 'Star A is twice as hot as star B. How much more energy does each square meter of star A give off?',
+        choices: { options: ['2 times', '4 times', '8 times', '16 times'], correct: 3 },
+        solution: 'Energy per square meter depends on T⁴, and 2⁴ = 16.',
+      },
+    ],
+  },
+  '2.2': {
+    briefing:
+      'Astronomers sort stars by the dark lines in their spectra, from hottest to coolest: O, B, A, F, G, K, M. Most stars are made of nearly the same stuff. Their lines differ mainly because temperature controls which atoms can absorb light.',
+    missionGoal: 'Use Wien’s law to find the star’s temperature, then use its lines to confirm the type. Try it in the simulator.',
+    formulaReveal:
+      'Type   Temperature      Strongest clues\nO      over 30,000 K    ionized helium\nB      10,000–30,000    helium\nA      7,500–10,000     strongest hydrogen\nF      6,000–7,500      hydrogen fading\nG      5,200–6,000      ionized calcium\nK      3,700–5,200      metals\nM      under 3,700      molecules\n\nT = 2,900,000 / λ_peak',
+    setup: { defaults: { temperature: 12000, el_hydrogen: 1, el_helium: 1, el_calcium: 1, el_sodium: 1 }, locked: [] },
+    question: {
+      prompt: 'A star’s light peaks at 520 nm. It has strong calcium lines and weak hydrogen lines. What type is it?',
+      options: ['B', 'A', 'G', 'M'],
+      correctOption: 2,
+      consequenceFeedback: {
+        B: 'A B star is over 10,000 K, so it would peak in the ultraviolet, below 290 nm. It would also show helium lines.',
+        A: 'An A star has the strongest hydrogen lines of any type, but this star’s hydrogen lines are weak. Work out its temperature first.',
+        G: '2,900,000 ÷ 520 ≈ 5,580 K, which is type G. Strong calcium and weak hydrogen fit too. The Sun is also a G star.',
+        M: 'An M star is below 3,700 K, so it would peak in the infrared, beyond 780 nm.',
+        correct: 'Temperature and spectral lines both point to type G.',
+      },
+    },
+    example: {
+      problem: 'A star peaks at 320 nm and has very strong hydrogen lines. What type is it?',
+      steps: ['Find the temperature: T = 2,900,000 / 320 ≈ 9,060 K.', 'That falls in the 7,500–10,000 K range, which is type A.', 'Check the lines: hydrogen is strongest in A stars, so it fits.'],
+      answer: 'Type A, like Vega and Sirius.',
+    },
+    hints: ['Start with the 520 nm peak. Which law turns that into a temperature?', 'T = 2,900,000 ÷ 520.', 'That’s about 5,600 K. Find the type whose range includes it.'],
+    practice: [
+      {
+        prompt: 'Which list goes from hottest to coolest?',
+        choices: { options: ['A, B, F, G, K, M, O', 'O, B, A, F, G, K, M', 'M, K, G, F, A, B, O', 'O, A, B, G, F, K, M'], correct: 1 },
+        solution: 'It’s O, B, A, F, G, K, M. Many students remember it as “Oh Be A Fine Girl/Guy, Kiss Me.”',
+      },
+      {
+        prompt: 'Betelgeuse’s light peaks at about 830 nm. What type is it?',
+        choices: { options: ['A', 'G', 'K', 'M'], correct: 3 },
+        solution: 'T = 2,900,000 / 830 ≈ 3,490 K. That’s below 3,700 K, so it’s type M.',
+      },
+      {
+        prompt: 'O stars contain plenty of hydrogen. Why are their hydrogen lines weak?',
+        choices: { options: ['They used up all their hydrogen', 'They’re so hot that most hydrogen has lost its electron', 'Hydrogen only absorbs light in cool stars', 'Helium covers up the hydrogen'], correct: 1 },
+        solution: 'Hydrogen needs its electron to absorb light and make these lines. In an O star, most hydrogen is ionized, so the electron is gone.',
+      },
+    ],
+  },
+  '3.1': {
+    briefing:
+      'When a planet crosses in front of its star, it blocks a small part of the light. The fraction blocked is the planet’s area divided by the star’s area. Area depends on radius squared, so the dip does too.',
+    missionGoal: 'Calculate the dip for a Neptune-size planet. Then set the planet radius to 3.9 and read the dip to check it.',
+    formulaReveal:
+      'dip = (R_planet / R_star)²\n\nMultiply by 100 to get a percentage.\n\nThe Sun’s radius is 109 Earth radii (R⊕).',
+    // No 1% reference line here: it belongs to the Intuition question.
+    setup: { defaults: { planetRadius: 3, starRadius: 1, inclination: 90, orbitalDistance: 0.05, ghostDepth: 0 }, locked: ['starRadius', 'orbitalDistance'] },
+    question: {
+      prompt: 'A planet with a radius of 3.9 Earth radii crosses a Sun-size star. How big is the dip, as a percentage?',
+      numericTarget: { unit: '%', expectedValue: 0.128, tolerancePercent: 5 },
+      consequenceFeedback: {
+        too_low: 'That’s too small. If you got about 0.00128, that’s the fraction, so multiply it by 100 to get a percentage.',
+        too_high: 'That’s too big. If you got about 3.6, you found the radius ratio as a percentage. Square the ratio before multiplying by 100.',
+        correct: '(3.9 / 109)² = 0.0358² = 0.00128, or 0.128%. The star only fades by about one part in 800.',
+      },
+    },
+    example: {
+      problem: 'Jupiter’s radius is 11.2 Earth radii. How big a dip would it make crossing the Sun?',
+      steps: ['Divide the radii: 11.2 / 109 = 0.103', 'Square it: 0.103² = 0.0106', 'Multiply by 100 to get a percentage.'],
+      answer: 'About 1.06%, so the Sun would look roughly 1% dimmer.',
+    },
+    hints: ['The star is Sun-size. How many Earth radii is that?', 'Divide 3.9 by 109, then square the answer.', '0.0358² = 0.00128. Now turn that into a percentage.'],
+    practice: [
+      {
+        prompt: 'How big a dip would Earth make crossing the Sun? Answer as a percentage.',
+        numeric: { value: 0.00842, unit: '%', tolerancePercent: 6 },
+        solution: '(1 / 109)² = 0.0000842, or about 0.0084%. That’s why Earth-size planets are so hard to find.',
+      },
+      {
+        prompt: 'The same planet crosses a star with half the radius. What happens to the dip?',
+        choices: { options: ['It’s half as deep', 'It stays the same', 'It’s twice as deep', 'It’s four times as deep'], correct: 3 },
+        solution: 'Halving the star’s radius doubles the ratio R_planet / R_star. Squaring that gives 2² = 4 times the dip.',
+      },
+      {
+        prompt: 'Planet B and its star are both twice as big as planet A and its star. How do the dips compare?',
+        choices: { options: ['They’re the same', 'B’s is twice as deep', 'B’s is four times as deep', 'A’s is twice as deep'], correct: 0 },
+        solution: 'The dip depends only on the ratio of the radii. Doubling both leaves the ratio, and the dip, unchanged.',
+      },
+    ],
+  },
+  '3.2': {
+    briefing:
+      'Transits repeat once per orbit, so the time between dips is the planet’s period. Kepler’s third law turns that period into a distance. It works in this simple form for stars with the Sun’s mass, using years and AU.',
+    missionGoal: 'This planet’s dips repeat every 88 days. Calculate its orbital distance, then set the slider to check it.',
+    formulaReveal:
+      'Kepler’s third law (star with the Sun’s mass)\nP² = a³\na = ∛(P²)\n\nP = period in years (days ÷ 365.25)\na = distance in AU\n\nPlanet’s size from the dip\nR_planet = R_star × √dip',
+    question: {
+      prompt: 'How far from its star is a planet with an 88-day period?',
+      numericTarget: { unit: 'AU', expectedValue: 0.387, tolerancePercent: 4, simParam: 'orbitalDistance' },
+      simChecks: { mustTransit: true },
+      consequenceFeedback: {
+        too_low: 'Too close, so the planet would go around in less than 88 days. If you got about 0.24, that’s the period in years. You still need to square it and take the cube root.',
+        too_high: 'Too far, so the planet would take longer than 88 days. Check that you squared P first and then took the cube root.',
+        no_transit: 'The orbit is tilted, so the planet misses the star and there’s no dip. Set the inclination back near 90°.',
+        correct: 'P = 88 / 365.25 = 0.241 years. P² = 0.0580, and its cube root is 0.387 AU. That’s the same distance as Mercury.',
+      },
+    },
+    example: {
+      problem: 'A planet’s dips repeat every 45.7 days. How far is it from its Sun-like star?',
+      steps: ['Change days to years: 45.7 / 365.25 = 0.125 years', 'Square it: P² = 0.125² = 0.0156', 'Set that equal to a³ and take the cube root: a = ∛0.0156'],
+      answer: 'a = 0.25 AU. You can check it: 0.25³ = 0.0156.',
+    },
+    hints: ['Kepler’s law here needs the period in years, not days.', 'P = 88 / 365.25 = 0.241 years. Now square it.', 'P² = 0.0580. The cube root is a little less than 0.4, because 0.4³ = 0.064.'],
+    practice: [
+      {
+        prompt: 'A planet orbits a Sun-like star at 4 AU. What is its period in years?',
+        numeric: { value: 8, unit: 'years', tolerancePercent: 2 },
+        solution: 'P² = 4³ = 64, so P = √64 = 8 years.',
+      },
+      {
+        prompt: 'A planet makes a 0.49% dip in the light of a Sun-size star. What is the planet’s radius in Earth radii?',
+        numeric: { value: 7.63, unit: 'R⊕', tolerancePercent: 3 },
+        solution: 'As a fraction, 0.49% is 0.0049. √0.0049 = 0.07, and 0.07 × 109 ≈ 7.6 Earth radii.',
+      },
+      {
+        prompt: 'A telescope sees equal dips from one planet on days 3, 15 and 27. What is its period in days?',
+        numeric: { value: 12, unit: 'days', tolerancePercent: 1 },
+        solution: 'The dips are 15 − 3 = 12 and 27 − 15 = 12 days apart, so the period is 12 days.',
+      },
+    ],
+  },
+};

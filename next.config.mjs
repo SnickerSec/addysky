@@ -1,6 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  async redirects() {
+    // Old bookmarks and installed-app shortcuts.
+    return [{ source: '/league', destination: '/', permanent: false }];
+  },
   async headers() {
     return [
       {

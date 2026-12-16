@@ -133,7 +133,7 @@ export function SpectraStage({ params }: { params: SpectraParams }) {
     ctx.fillStyle = 'rgba(255,255,255,0.025)';
     ctx.fillRect(X(380), padT, X(750) - X(380), ph);
     ctx.fillStyle = 'rgba(148,163,184,0.55)';
-    ctx.font = '600 9px ui-sans-serif, system-ui';
+    ctx.font = '600 12px ui-sans-serif, system-ui';
     ctx.textAlign = 'center';
     ctx.fillText('UV', (padL + X(380)) / 2, padT + 10);
     ctx.fillText('VISIBLE', (X(380) + X(750)) / 2, padT + 10);
@@ -165,7 +165,7 @@ export function SpectraStage({ params }: { params: SpectraParams }) {
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = 'rgba(56,189,248,0.9)';
-      ctx.font = '600 9px ui-monospace, monospace';
+      ctx.font = '600 12px ui-monospace, monospace';
       ctx.textAlign = 'center';
       ctx.fillText('Sun 5,772 K', X(502), Y(1) + 12);
     }
@@ -202,7 +202,7 @@ export function SpectraStage({ params }: { params: SpectraParams }) {
     // Wien peak marker
     const peak = wienPeakNm(T);
     ctx.fillStyle = '#FBBF24';
-    ctx.font = '600 10px ui-monospace, monospace';
+    ctx.font = '600 12px ui-monospace, monospace';
     if (peak >= L_MIN && peak <= L_MAX) {
       const px = X(peak);
       ctx.strokeStyle = 'rgba(251,191,36,0.7)';
@@ -220,7 +220,7 @@ export function SpectraStage({ params }: { params: SpectraParams }) {
     }
 
     // element labels for visible lines (using real spectral line names + horizontal de-collision)
-    ctx.font = '700 9px ui-sans-serif, system-ui';
+    ctx.font = '700 12px ui-sans-serif, system-ui';
     ctx.textAlign = 'center';
     const candidates: Array<{ x: number; y: number; text: string; color: string; alpha: number; priority: number }> = [];
     for (const el of ELEMENTS) {
@@ -278,9 +278,9 @@ export function SpectraStage({ params }: { params: SpectraParams }) {
 
     // x axis labels
     ctx.fillStyle = 'rgba(148,163,184,0.9)';
-    ctx.font = '10px ui-monospace, monospace';
+    ctx.font = '12px ui-monospace, monospace';
     ctx.textAlign = 'center';
-    for (let l = 200; l <= 1000; l += 200) ctx.fillText(String(l), X(l), by + bandH + 13);
+    for (let l = 200; l <= (w < 480 ? 800 : 1000); l += 200) ctx.fillText(String(l), X(l), by + bandH + 13);
     ctx.textAlign = 'right';
     ctx.fillText('1200 nm', padL + pw, by + bandH + 13);
     ctx.save();
@@ -326,7 +326,7 @@ export function SpectraStage({ params }: { params: SpectraParams }) {
           type="button"
           onClick={() => setCompareSun((c) => !c)}
           aria-pressed={compareSun}
-          className={`flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold backdrop-blur-md transition ${
+          className={`flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-semibold backdrop-blur-md transition ${
             compareSun
               ? 'border-sky-400/50 bg-sky-400/20 text-sky-200'
               : 'border-white/10 bg-black/50 text-slate-300 hover:bg-white/10 hover:text-white'

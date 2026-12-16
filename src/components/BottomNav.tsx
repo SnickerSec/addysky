@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Compass, Map, Swords, Telescope, Trophy } from 'lucide-react';
+import { BookOpen, Compass, Map, Swords, Telescope } from 'lucide-react';
 import { useStore } from './StoreProvider';
 import { dateKey } from '@/lib/retentionStore';
 import { play } from '@/lib/audio';
@@ -12,11 +12,11 @@ export function BottomNav() {
   const { state } = useStore();
   const skyDue = state.dailySkyDate !== dateKey();
   const tabs = [
-    { href: '/atlas', label: 'Atlas', Icon: Map, dot: false, match: (p: string) => p.startsWith('/atlas') || p.startsWith('/case') },
+    { href: '/', label: 'Study', Icon: BookOpen, dot: false, match: (p: string) => p === '/' || p.startsWith('/start') || p.startsWith('/case') },
+    { href: '/atlas', label: 'Atlas', Icon: Map, dot: false, match: (p: string) => p.startsWith('/atlas') },
     { href: '/spire', label: 'Spire', Icon: Swords, dot: false, match: (p: string) => p.startsWith('/spire') },
     { href: '/daily', label: 'Daily', Icon: Telescope, dot: skyDue, match: (p: string) => p.startsWith('/daily') },
     { href: '/sandbox', label: 'Lab', Icon: Compass, dot: false, match: (p: string) => p.startsWith('/sandbox') },
-    { href: '/league', label: 'League', Icon: Trophy, dot: false, match: (p: string) => p.startsWith('/league') },
   ];
   return (
     <nav
@@ -30,8 +30,9 @@ export function BottomNav() {
             <Link
               key={href}
               href={href}
+              aria-current={on ? 'page' : undefined}
               onClick={() => play('tap')}
-              className={`relative flex min-h-11 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+              className={`relative flex min-h-11 flex-col items-center justify-center gap-0.5 text-xs font-medium ${
                 on ? 'text-gold' : 'text-haze'
               }`}
             >
@@ -40,6 +41,7 @@ export function BottomNav() {
                 {dot && <span className="absolute right-2 top-0.5 h-2 w-2 rounded-full bg-coral ring-2 ring-ink" />}
               </span>
               {label}
+              {dot && <span className="sr-only">, new today</span>}
             </Link>
           );
         })}

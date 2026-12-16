@@ -5,7 +5,7 @@ import { hashString, mulberry32 } from './retentionStore';
 
 /**
  * Generates deterministic, parameterized astronomy questions from a seed so Daily Sky
- * and Calibration Review stay fresh beyond the static review bank.
+ * and Streak Repair stay fresh beyond the static review bank.
  */
 export function generateProceduralQuestions(seed: string): ReviewQuestion[] {
   const rng = mulberry32(hashString('proc:' + seed));

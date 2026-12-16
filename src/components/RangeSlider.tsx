@@ -16,6 +16,17 @@ interface Props {
   hint?: string;
 }
 
+/** Unit symbols spelled out, because screen readers skip or garble them. */
+const SPOKEN_UNIT: Record<string, string> = {
+  'km/s': 'kilometers per second',
+  AU: 'astronomical units',
+  K: 'kelvin',
+  'M☉': 'solar masses',
+  'R☉': 'solar radii',
+  'R⊕': 'Earth radii',
+  '°': 'degrees',
+};
+
 export function RangeSlider({ label, value, min, max, step, unit, onChange, format, locked, accent = '#FBBF24', hint }: Props) {
   const pct = ((value - min) / (max - min)) * 100;
   const shown = format ? format(value) : value.toString();
@@ -40,6 +51,7 @@ export function RangeSlider({ label, value, min, max, step, unit, onChange, form
         value={value}
         disabled={locked}
         aria-label={label}
+        aria-valuetext={`${shown} ${SPOKEN_UNIT[unit] ?? unit}`}
         onChange={(e) => onChange(Number(e.target.value))}
         style={
           {
@@ -48,7 +60,7 @@ export function RangeSlider({ label, value, min, max, step, unit, onChange, form
           } as React.CSSProperties
         }
       />
-      {hint && <p className="mt-1 text-[11px] leading-snug text-haze">{hint}</p>}
+      {hint && <p className="mt-1 text-xs leading-snug text-haze">{hint}</p>}
     </label>
   );
 }

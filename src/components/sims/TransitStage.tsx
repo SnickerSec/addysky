@@ -117,14 +117,14 @@ export function TransitStage({ params }: { params: TransitStageParams }) {
       ctx.stroke();
     } else {
       ctx.fillStyle = 'rgba(147,197,253,0.85)';
-      ctx.font = '600 11px ui-sans-serif, system-ui';
+      ctx.font = '600 12px ui-sans-serif, system-ui';
       ctx.textAlign = 'center';
       ctx.fillText(`▼ planet passes ${g.impact.toFixed(1)} R★ below the disk`, cx, sceneH - 8);
     }
 
     // ---- light curve plot
     const top = sceneH + 8;
-    const padL = 46;
+    const padL = 54;
     const padR = 10;
     const plotH = h - top - 24;
     const pw = w - padL - padR;
@@ -145,7 +145,7 @@ export function TransitStage({ params }: { params: TransitStageParams }) {
 
     // y ticks
     ctx.fillStyle = 'rgba(148,163,184,0.9)';
-    ctx.font = '10px ui-monospace, monospace';
+    ctx.font = '12px ui-monospace, monospace';
     ctx.textAlign = 'right';
     const ticks = [1, 1 - depthSpan / 2, 1 - depthSpan / 1.35];
     for (const f of ticks) {
@@ -172,7 +172,7 @@ export function TransitStage({ params }: { params: TransitStageParams }) {
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.fillStyle = 'rgba(251,191,36,0.85)';
-        ctx.font = '600 9px ui-monospace, monospace';
+        ctx.font = '600 12px ui-monospace, monospace';
         ctx.textAlign = 'right';
         ctx.fillText(`target ${(refDepth * 100).toFixed(1)}% dip`, padL + pw - 4, ry - 4);
       }
@@ -264,7 +264,7 @@ export function TransitStage({ params }: { params: TransitStageParams }) {
           type="button"
           onClick={() => setSpeedIdx((i) => (i + 1) % SPEEDS.length)}
           aria-label={`Transit playback speed ${speed}x`}
-          className="h-7 rounded-lg px-1.5 font-mono text-[11px] font-semibold text-slate-200 transition hover:bg-white/10 hover:text-white"
+          className="h-7 rounded-lg px-1.5 font-mono text-xs font-semibold text-slate-200 transition hover:bg-white/10 hover:text-white"
         >
           {speed}×
         </button>
@@ -273,7 +273,7 @@ export function TransitStage({ params }: { params: TransitStageParams }) {
           onClick={() => setFixedScale((f) => !f)}
           aria-pressed={fixedScale}
           title={fixedScale ? 'Y-axis scale locked so depth changes visibly' : 'Y-axis auto-scales to current dip'}
-          className={`flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold transition ${
+          className={`flex h-7 items-center gap-1 rounded-lg px-2 text-xs font-semibold transition ${
             fixedScale ? 'bg-gold/20 text-gold-soft' : 'text-slate-300 hover:bg-white/10 hover:text-white'
           }`}
         >
@@ -285,7 +285,7 @@ export function TransitStage({ params }: { params: TransitStageParams }) {
           onClick={() => setLimbDarkening((l) => !l)}
           aria-pressed={limbDarkening}
           title="Toggle stellar limb darkening (curved U-bottom vs uniform disk)"
-          className={`flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold transition ${
+          className={`flex h-7 items-center gap-1 rounded-lg px-2 text-xs font-semibold transition ${
             limbDarkening ? 'bg-nebula/25 text-nebula-soft' : 'text-slate-300 hover:bg-white/10 hover:text-white'
           }`}
         >

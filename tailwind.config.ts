@@ -14,12 +14,20 @@ const config: Config = {
         haze: '#94A3B8',
       },
       fontFamily: {
+        brand: ['"Dancing Script Variable"', 'cursive'],
         display: ['"Fraunces Variable"', '"Iowan Old Style"', '"Palatino Linotype"', 'Palatino', 'Georgia', 'serif'],
         sans: ['"Plus Jakarta Sans Variable"', 'ui-sans-serif', 'system-ui', '-apple-system', '"Segoe UI"', 'Roboto', 'sans-serif'],
         mono: ['"JetBrains Mono Variable"', 'ui-monospace', '"SF Mono"', 'Menlo', 'Consolas', 'monospace'],
       },
       keyframes: {
         shake: {
+          '0%,100%': { transform: 'translateX(0)' },
+          '20%': { transform: 'translateX(-8px)' },
+          '40%': { transform: 'translateX(7px)' },
+          '60%': { transform: 'translateX(-5px)' },
+          '80%': { transform: 'translateX(3px)' },
+        },
+        shakeAlt: {
           '0%,100%': { transform: 'translateX(0)' },
           '20%': { transform: 'translateX(-8px)' },
           '40%': { transform: 'translateX(7px)' },
@@ -51,6 +59,7 @@ const config: Config = {
       },
       animation: {
         shake: 'shake 0.45s ease-in-out',
+        shakeAlt: 'shakeAlt 0.45s ease-in-out',
         rise: 'rise 0.5s cubic-bezier(0.2,0.8,0.2,1) both',
         sheet: 'sheet 0.38s cubic-bezier(0.2,0.9,0.25,1) both',
         fade: 'fade 0.3s ease-out both',

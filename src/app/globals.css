@@ -39,6 +39,17 @@ a {
   touch-action: manipulation;
 }
 
+/* Keep focused and scrolled-to elements clear of the fixed bars and the pinned simulation. */
+html {
+  scroll-padding-top: calc(var(--hud-h) + var(--safe-top) + 16px);
+  scroll-padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + 16px);
+}
+@media (max-width: 1023px) {
+  html:has(.sim-pinned) {
+    scroll-padding-top: calc(var(--hud-h) + var(--safe-top) + 42dvh + 32px);
+  }
+}
+
 /* ---------- thumb-friendly range slider (28px thumb) ---------- */
 .addysky-range {
   -webkit-appearance: none;
@@ -95,6 +106,15 @@ a {
 }
 .addysky-range:focus-visible::-webkit-slider-thumb {
   box-shadow: 0 0 0 2px var(--accent), 0 0 0 6px rgba(251, 191, 36, 0.35);
+}
+
+.addysky-range:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 2px var(--accent), 0 0 0 6px rgba(251, 191, 36, 0.35);
+}
+
+:where(a, button, input, summary):focus-visible {
+  outline: 3px solid #fde68a;
+  outline-offset: 2px;
 }
 
 .no-scrollbar::-webkit-scrollbar {
