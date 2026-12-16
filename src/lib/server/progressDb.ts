@@ -7,6 +7,8 @@ export interface StoredProgress {
   revision: number;
   /** The player has a passkey, so other devices can reach this save. */
   protected: boolean;
+  /** The last revision that was a deliberate reset or restored backup. */
+  replacedAt: number | null;
 }
 
 export interface StoredPasskey {
@@ -47,6 +49,7 @@ const SCHEMA = `
     created_at timestamptz NOT NULL DEFAULT now(),
     last_seen_at timestamptz NOT NULL DEFAULT now()
   );
+  ALTER TABLE player_progress ADD COLUMN IF NOT EXISTS replaced_at integer;
   CREATE TABLE IF NOT EXISTS player_devices (
     id_hash text PRIMARY KEY,
     player text REFERENCES player_progress(id_hash) ON DELETE CASCADE,
@@ -113,8 +116,11 @@ async function findPlayer(q: Pool | PoolClient, id: string): Promise<string | nu
   return rows[0] ? rows[0].player : own;
 }
 
+/** Stops creating and deleting the same save at once. Held until the transaction ends. */
+const lockPlayer = (c: PoolClient, player: string) => c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [player]);
+
 const READ = `UPDATE player_progress SET last_seen_at = now() WHERE id_hash = $1
-  RETURNING save, revision, EXISTS (SELECT 1 FROM player_passkeys WHERE player = $1) AS protected`;
+  RETURNING save, revision, replaced_at AS "replacedAt", EXISTS (SELECT 1 FROM player_passkeys WHERE player = $1) AS protected`;
 
 export async function readProgress(id: string): Promise<StoredProgress | 'deleted' | null> {
   const p = await db();
@@ -134,6 +140,7 @@ export async function writeProgress(
   id: string,
   save: ProgressSave,
   baseRevision: number | null,
+  replace: boolean,
   mayCreate: () => boolean,
 ): Promise<WriteResult> {
   const p = await db();
@@ -142,23 +149,27 @@ export async function writeProgress(
   const json = JSON.stringify(save);
   if (baseRevision !== null) {
     const { rows } = await p.query<{ revision: number }>(
-      `UPDATE player_progress SET save = $2, revision = revision + 1, last_seen_at = now()
+      `UPDATE player_progress SET save = $2, revision = revision + 1, last_seen_at = now(),
+         replaced_at = CASE WHEN $4 THEN revision + 1 ELSE replaced_at END
        WHERE id_hash = $1 AND revision = $3 RETURNING revision`,
-      [player, json, baseRevision],
+      [player, json, baseRevision, replace],
     );
     if (rows[0]) return { kind: 'saved', revision: rows[0].revision };
   }
   const existing = (await p.query<StoredProgress>(READ, [player])).rows[0];
   if (existing) return { kind: 'conflict', current: existing };
   if (!mayCreate()) return { kind: 'limited' };
-  const { rowCount } = await p.query(
-    'INSERT INTO player_progress (id_hash, save) VALUES ($1, $2) ON CONFLICT DO NOTHING',
-    [player, json],
-  );
-  if (rowCount) return { kind: 'saved', revision: 1 };
-  const current = (await p.query<StoredProgress>(READ, [player])).rows[0];
-  if (!current) throw new Error('Progress disappeared while saving');
-  return { kind: 'conflict', current };
+  return transaction(async (c): Promise<WriteResult> => {
+    await lockPlayer(c, player);
+    // The save may have been deleted from another device while this request was running.
+    if ((await findPlayer(c, id)) !== player) return { kind: 'deleted' };
+    const { rowCount } = await c.query(
+      'INSERT INTO player_progress (id_hash, save) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+      [player, json],
+    );
+    if (rowCount) return { kind: 'saved', revision: 1 };
+    return { kind: 'conflict', current: (await c.query<StoredProgress>(READ, [player])).rows[0] };
+  });
 }
 
 /** Deletes the save and its passkeys, and stops the player's other devices uploading it again. */
@@ -167,15 +178,17 @@ export function deleteProgress(id: string): Promise<void> {
     const own = hashId(id);
     const player = await findPlayer(c, id);
     if (player) {
-      const { rowCount } = await c.query('SELECT 1 FROM player_devices WHERE player = $1', [player]);
+      await lockPlayer(c, player);
       await c.query('UPDATE player_devices SET player = NULL, changed_at = now() WHERE player = $1', [player]);
-      if (rowCount) {
-        // The browser that created the save has no device row of its own until now.
-        await c.query('INSERT INTO player_devices (id_hash) VALUES ($1) ON CONFLICT DO NOTHING', [player]);
-      }
+      // Also mark the browser that created the save, and this one: if it never hears back, its next
+      // upload must not bring the save back.
+      await c.query(
+        `INSERT INTO player_devices (id_hash) SELECT unnest($1::text[])
+         ON CONFLICT (id_hash) DO UPDATE SET player = NULL, changed_at = now()`,
+        [Array.from(new Set([player, own]))],
+      );
       await c.query('DELETE FROM player_progress WHERE id_hash = $1', [player]);
     }
-    await c.query('DELETE FROM player_devices WHERE id_hash = $1', [own]);
   });
 }
 
@@ -184,7 +197,9 @@ export function deleteProgress(id: string): Promise<void> {
 export type ChallengePurpose = 'register' | 'sign-in';
 
 export async function saveChallenge(id: string, purpose: ChallengePurpose, challenge: string): Promise<void> {
-  await (await db()).query(
+  const p = await db();
+  await p.query('DELETE FROM passkey_challenges WHERE expires_at < now()');
+  await p.query(
     `INSERT INTO passkey_challenges VALUES ($1, $2, $3, now() + interval '5 minutes')
      ON CONFLICT (id_hash, purpose) DO UPDATE SET challenge = EXCLUDED.challenge, expires_at = EXCLUDED.expires_at`,
     [hashId(id), purpose, challenge],

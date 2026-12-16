@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hasProgress, mergeSaves, normalizeSave, type ProgressSave } from '@/lib/progressSave';
-import { EMPTY_META, createProgressSync, parseMeta, type SyncMeta, type SyncStatus } from '@/lib/progressSync';
-import { createInitialState, dateKey, shiftKey, type RetentionState } from '@/lib/retentionStore';
+import { EMPTY_META, createProgressSync, parseMeta, withoutCountingAsPlay, type SyncMeta, type SyncStatus } from '@/lib/progressSync';
+import { createInitialState, dateKey, hashString, rollover, shiftKey, type RetentionState } from '@/lib/retentionStore';
 import { passkeyName } from '@/lib/passkeyClient';
+import { createNewRun } from '@/lib/spire/engine';
+import { isValidRun } from '@/lib/spire/validRun';
 import { createRateLimiter } from '@/lib/server/rateLimit';
 
 const NO_CAREER = { runsPlayed: 0, wins: 0, bestFloor: 0 };
@@ -17,7 +19,10 @@ const played = (xp: number, patch: Partial<RetentionState> = {}) => save({ isFir
 function fakeServer() {
   const s = {
     cookie: false,
-    row: null as null | { save: ProgressSave; revision: number },
+    row: null as null | { save: ProgressSave; revision: number; replacedAt?: number | null },
+    /** Saves the next upload, but the reply never arrives. */
+    loseReply: false,
+    onPut: null as null | (() => void),
     down: false,
     status: 0,
     puts: 0,
@@ -28,7 +33,7 @@ function fakeServer() {
       if (init.method === 'GET') {
         if (!s.cookie) s.row = null;
         s.cookie = true;
-        return json({ save: s.row?.save ?? null, revision: s.row?.revision ?? null });
+        return json({ save: s.row?.save ?? null, revision: s.row?.revision ?? null, replacedAt: s.row?.replacedAt ?? null });
       }
       if (init.method === 'DELETE') {
         s.cookie = false;
@@ -39,7 +44,13 @@ function fakeServer() {
       if (!s.cookie) return json({}, 428);
       const body = JSON.parse(init.body as string);
       if (s.row && s.row.revision !== body.baseRevision) return json(s.row, 409);
-      s.row = { save: body.save, revision: (s.row?.revision ?? 0) + 1 };
+      const revision = (s.row?.revision ?? 0) + 1;
+      s.row = { save: body.save, revision, replacedAt: body.replace ? revision : s.row?.replacedAt };
+      s.onPut?.();
+      if (s.loseReply) {
+        s.loseReply = false;
+        throw new TypeError('Failed to fetch');
+      }
       return json({ revision: s.row.revision });
     }) as typeof fetch,
   };
@@ -56,6 +67,7 @@ function browser(server: ReturnType<typeof fakeServer>, local: ProgressSave, met
   b.sync = createProgressSync({
     read: () => b.local,
     apply: (s) => void (b.local = s),
+    fingerprint: () => hashString(JSON.stringify(b.local)),
     readMeta: () => b.meta,
     writeMeta: (m) => void (b.meta = m),
     fetch: server.fetch,
@@ -265,6 +277,144 @@ describe('two devices sharing a save', () => {
   });
 });
 
+describe('a second device that was left idle', () => {
+  const run = (floor: number, patch = {}) => ({ ...createNewRun(7), floor, ...patch });
+  const tomorrow = new Date(Date.now() + 86_400_000);
+
+  async function idlePair(start: ProgressSave) {
+    const server = fakeServer();
+    const phone = browser(server, start);
+    await phone.sync.sync();
+    const laptop = browser(server, save());
+    await laptop.sync.sync();
+    return { server, phone, laptop };
+  }
+  const newDay = (b: ReturnType<typeof browser>) =>
+    withoutCountingAsPlay(
+      { fingerprint: () => hashString(JSON.stringify(b.local)), readMeta: () => b.meta, writeMeta: (m) => void (b.meta = m) },
+      () => void (b.local = { ...b.local, state: rollover(b.local.state, tomorrow) }),
+    );
+
+  it.each([
+    ['a longer climb', played(500, { gems: 60 }), { activeRun: run(7) }],
+    ['a purchase', played(500, { gems: 10, nebulaShields: 2 }), {}],
+    ['a new nickname', played(500, { profile: { nickname: 'New Name', icon: 'sun' } }), {}],
+  ])('takes %s from the other device after midnight', async (_name, next, spire) => {
+    const start = played(500, { gems: 60, profile: { nickname: 'Old Name', icon: 'moon' } });
+    const { server, phone, laptop } = await idlePair({ ...start, spire: { career: NO_CAREER, activeRun: run(2) } });
+    phone.local = { ...next, spire: { ...phone.local.spire, ...spire } };
+    await phone.sync.sync();
+    const puts = server.puts;
+    newDay(laptop);
+    const reopened = browser(server, laptop.local, laptop.meta);
+    await reopened.sync.sync();
+    expect(reopened.local).toEqual(phone.local);
+    expect(server.puts).toBe(puts);
+  });
+
+  it('cannot undo a reset, even with unsaved play of its own', async () => {
+    const { server, phone, laptop } = await idlePair(played(500));
+    phone.sync.replaceOnline();
+    phone.local = save();
+    await phone.sync.sync();
+    laptop.local = played(520);
+    await laptop.sync.sync();
+    expect(laptop.local.state.xp).toBe(0);
+    expect(server.row?.save.state.xp).toBe(0);
+  });
+
+  it('keeps the run that got further when a reply was lost', async () => {
+    const { server, phone, laptop } = await idlePair(played(500));
+    laptop.local = { ...played(500), spire: { career: NO_CAREER, activeRun: run(3) } };
+    server.loseReply = true;
+    await laptop.sync.sync(true);
+    const picked = browser(server, phone.local, phone.meta);
+    await picked.sync.sync();
+    picked.local = { ...played(500), spire: { career: NO_CAREER, activeRun: run(6) } };
+    await picked.sync.sync();
+    const reopened = browser(server, laptop.local, laptop.meta);
+    await reopened.sync.sync();
+    expect(reopened.local.spire.activeRun?.floor).toBe(6);
+    expect(server.row?.save.spire.activeRun?.floor).toBe(6);
+  });
+});
+
+describe('interrupted changes', () => {
+  it('still resets when the reset happens during an upload and another device saves first', async () => {
+    const server = fakeServer();
+    const b = browser(server, played(100));
+    await b.sync.sync();
+    b.local = played(110);
+    server.onPut = () => {
+      server.onPut = null;
+      b.sync.replaceOnline();
+      b.local = save();
+    };
+    await b.sync.sync();
+    server.row = { save: played(150), revision: server.row!.revision + 1 };
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(b.local.state.xp).toBe(0);
+    expect(server.row?.save.state.xp).toBe(0);
+  });
+
+  it('lets a backup restored before the first check win', async () => {
+    const server = fakeServer();
+    server.cookie = true;
+    server.row = { save: played(900), revision: 4 };
+    server.down = true;
+    const b = browser(server, save());
+    await b.sync.sync();
+    b.sync.replaceOnline();
+    b.local = played(300);
+    server.down = false;
+    await b.sync.sync();
+    expect(server.row?.save.state.xp).toBe(300);
+  });
+
+  it('never overwrites the protected save when sign-in is cut off', async () => {
+    const server = fakeServer();
+    const b = browser(server, played(25));
+    await b.sync.sync();
+    const revision = b.meta.revision!;
+    await b.sync
+      .signIn(async () => {
+        server.row = { save: played(900), revision }; // The server switched saves, then the page died.
+        server.down = true;
+        throw new Error('cut off');
+      })
+      .catch(() => undefined);
+    server.down = false;
+    const reopened = browser(server, played(30), b.meta);
+    await reopened.sync.sync();
+    expect(reopened.local.state.xp).toBe(900);
+    expect(server.row?.save.state.xp).toBe(900);
+  });
+
+  it('turns saving back on when the browser still has the ID of a deleted save', async () => {
+    const server = fakeServer();
+    const b = browser(server, played(90), { ...EMPTY_META, off: true });
+    const real = server.fetch;
+    let gone = true;
+    const c = createProgressSync({
+      read: () => b.local,
+      apply: (s) => void (b.local = s),
+      fingerprint: () => hashString(JSON.stringify(b.local)),
+      readMeta: () => b.meta,
+      writeMeta: (m) => void (b.meta = m),
+      lock: (job) => job(),
+      onStatus: (s) => void (b.status = s),
+      fetch: (async (url: string, init: RequestInit) => {
+        if (!gone) return real(url, init);
+        gone = false;
+        return new Response('{}', { status: 410 });
+      }) as typeof fetch,
+    });
+    await c.turnOn();
+    expect(b.status).toBe('saved');
+    expect(server.row?.save.state.xp).toBe(90);
+  });
+});
+
 describe('signing in with a passkey', () => {
   const remote = (s: ProgressSave) => ({ save: s, revision: 7, protected: true });
 
@@ -315,6 +465,21 @@ describe('mergeSaves', () => {
     expect(mergeSaves(local, remote).state).toMatchObject({ streakCount: 13, bestStreak: 13, lastActiveDate: today });
   });
 
+  it('keeps a live streak from the save with less XP', () => {
+    const laptop = played(900, { streakCount: 10, bestStreak: 10, nebulaShields: 0, lastActiveDate: shiftKey(today, -4) });
+    const phone = played(850, { streakCount: 14, bestStreak: 14, lastActiveDate: today });
+    for (const m of [mergeSaves(laptop, phone), mergeSaves(phone, laptop)]) {
+      expect(m.state).toMatchObject({ xp: 900, streakCount: 14, bestStreak: 14, lastActiveDate: today, brokenStreak: null });
+    }
+  });
+
+  it('keeps a run started on the other device, but not one finished here', () => {
+    const run = createNewRun(7);
+    const started = save({ xp: 5 }, { activeRun: run });
+    expect(mergeSaves(save({ xp: 9 }), started).spire.activeRun).toEqual(run);
+    expect(mergeSaves(save({ xp: 9 }, { career: { ...NO_CAREER, runsPlayed: 1 } }), started).spire.activeRun).toBeNull();
+  });
+
   it('takes gems from the save that is ahead', () => {
     expect(mergeSaves(played(10, { gems: 40 }), played(400, { gems: 3 })).state.gems).toBe(3);
   });
@@ -344,7 +509,34 @@ describe('normalizeSave', () => {
     for (const bad of [null, 'x', [], {}, { state: null }, { state: { xp: 1 } }, { state: { xp: 'a', completedNodeIds: [] } }]) {
       expect(normalizeSave(bad)).toBeNull();
     }
-    expect(normalizeSave({ state: { xp: 1, completedNodeIds: [], dailyQuests: [null] } })).toBeNull();
+    expect(normalizeSave({ state: { xp: 1, completedNodeIds: [], dailyQuests: [null] } })?.state.xp).toBe(1);
+  });
+
+  it('repairs damaged fields and keeps the rest', () => {
+    const out = normalizeSave({
+      state: {
+        xp: 70,
+        completedNodeIds: ['a'],
+        lastActiveDate: 5,
+        xpBoostExpiresAt: 'soon',
+        brokenStreak: { count: 'x' },
+        soundEnabled: 'yes',
+        notices: [null, { kind: 'streak_broken' }],
+        dailyQuests: [{ id: 'daily_sky', label: {}, target: 1, progress: 0, claimed: false, gemReward: 5 }],
+      },
+      spire: { career: {}, activeRun: { deck: [], map: [], phase: 'combat' } },
+    })!;
+    expect(out.state).toMatchObject({ xp: 70, lastActiveDate: null, xpBoostExpiresAt: null, brokenStreak: null, soundEnabled: true, notices: [] });
+    expect(out.state.dailyQuests.every((q) => typeof q.label === 'string')).toBe(true);
+    expect(out.spire.activeRun).toBeNull();
+  });
+
+  it('accepts real runs, with or without newer optional fields', () => {
+    const run = createNewRun(3);
+    expect(isValidRun(JSON.parse(JSON.stringify(run)))).toBe(true);
+    const { loadoutId: _l, ascension: _a, unlockedCardIds: _u, ...older } = run;
+    expect(isValidRun(older)).toBe(true);
+    expect(isValidRun({ ...run, deck: [{ uid: 'x', defId: 'constructor', upgraded: false }] })).toBe(false);
   });
 
   it('drops unknown fields and survives a round trip', () => {

@@ -31,6 +31,10 @@ uncommitted changes alone.
   another domain makes every player's passkey stop working.
 - Several devices can share one online save. Anything that deliberately lowers progress, like a
   reset, must call `replaceOnline()` first or a merge with another device will undo it.
+- Automatic changes to saved progress, like the new-day rollover, must go through
+  `commitQuietly`. If they count as play, an idle device overwrites newer progress.
+- `src/lib/spire/validRun.ts` drops runs it doesn't recognise. Removing a card, relic, enemy or
+  loadout from the game ends any saved run that uses it.
 - Fonts come from `@fontsource-variable` packages. Don't use `next/font/google`: it
   downloads fonts during the build, which has failed deploys.
 - Increase the `CACHE` version in `public/sw.js` when changing its page list or the icons.

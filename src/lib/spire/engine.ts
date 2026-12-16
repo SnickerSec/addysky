@@ -33,6 +33,7 @@ import type {
   Statuses,
 } from './types';
 import { notifyProgressSaved } from '@/lib/saveEvents';
+import { isValidRun } from './validRun';
 
 export const SPIRE_RUN_KEY = 'addysky.spire.run.v1';
 export const SPIRE_CAREER_KEY = 'addysky.spire.career.v1';
@@ -1105,9 +1106,8 @@ export function loadSpireRun(): SpireRun | null {
   try {
     const raw = window.localStorage.getItem(SPIRE_RUN_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as SpireRun;
-    if (!parsed || !Array.isArray(parsed.deck) || !Array.isArray(parsed.map)) return null;
-    return parsed;
+    const parsed: unknown = JSON.parse(raw);
+    return isValidRun(parsed) ? parsed : null;
   } catch {
     return null;
   }

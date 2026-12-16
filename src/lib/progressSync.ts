@@ -1,4 +1,3 @@
-import { hashString } from '@/lib/retentionStore';
 import { hasProgress, mergeSaves, normalizeSave, type ProgressSave } from '@/lib/progressSave';
 
 /*
@@ -34,6 +33,8 @@ export type SyncStatus = 'checking' | 'empty' | 'saving' | 'saved' | 'local' | '
 export interface SyncDeps {
   read: () => ProgressSave;
   apply: (save: ProgressSave) => void;
+  /** Changes whenever the stored progress does. */
+  fingerprint: () => number;
   readMeta: () => SyncMeta;
   writeMeta: (meta: SyncMeta) => void;
   fetch: typeof fetch;
@@ -61,12 +62,12 @@ export function parseMeta(raw: string | null): SyncMeta {
   }
 }
 
-const fingerprint = (save: ProgressSave) => hashString(JSON.stringify(save));
-
 interface Remote {
   save: ProgressSave;
   revision: number;
   protected: boolean;
+  /** The last revision that was a deliberate reset or restored backup. */
+  replacedAt: number | null;
 }
 
 class SyncError extends Error {
@@ -83,6 +84,8 @@ export function createProgressSync(deps: SyncDeps) {
   let retryMs = RETRY_MIN_MS;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let retrying = false;
+  /** Saving was just turned back on, so an ID left over from a deleted save isn't a reason to stop. */
+  let startingOver = false;
 
   const status = (s: SyncStatus) => !stopped && deps.onStatus(s, deps.readMeta());
 
@@ -100,11 +103,11 @@ export function createProgressSync(deps: SyncDeps) {
     return res;
   };
 
-  const parseRemote = (body: { save?: unknown; revision?: unknown; protected?: unknown }): Remote | null => {
+  const parseRemote = (body: { save?: unknown; revision?: unknown; protected?: unknown; replacedAt?: unknown }): Remote | null => {
     if (body.save == null) return null;
     const save = normalizeSave(body.save);
     if (!save || typeof body.revision !== 'number') throw new SyncError();
-    return { save, revision: body.revision, protected: body.protected === true };
+    return { save, revision: body.revision, protected: body.protected === true, replacedAt: typeof body.replacedAt === 'number' ? body.replacedAt : null };
   };
 
   const reconcile = (remote: Remote | null) => {
@@ -122,12 +125,14 @@ export function createProgressSync(deps: SyncDeps) {
       return;
     }
     const local = deps.read();
-    const unchanged = meta.hash !== null ? fingerprint(local) === meta.hash : !hasProgress(local);
+    // Another device reset or restored since this one last synced: merging would undo that.
+    const replaced = meta.revision !== null && remote.replacedAt !== null && remote.replacedAt > meta.revision;
+    const unchanged = replaced || (meta.hash !== null ? deps.fingerprint() === meta.hash : !hasProgress(local));
     deps.apply(unchanged ? remote.save : mergeSaves(local, remote.save));
     deps.writeMeta({
       ...meta,
       revision: remote.revision,
-      hash: unchanged ? fingerprint(deps.read()) : null,
+      hash: unchanged ? deps.fingerprint() : null,
       savedAt: Date.now(),
       protected: remote.protected,
     });
@@ -136,7 +141,8 @@ export function createProgressSync(deps: SyncDeps) {
   /** The player deleted their online data from another device. Keep this copy, but don't upload it. */
   const deletedElsewhere = () => {
     checked = false;
-    deps.writeMeta({ ...EMPTY_META, off: true });
+    if (!startingOver) deps.writeMeta({ ...EMPTY_META, off: true });
+    startingOver = false;
   };
 
   const check = async () => {
@@ -146,6 +152,7 @@ export function createProgressSync(deps: SyncDeps) {
     const remote = parseRemote(await res.json());
     if (stopped) return;
     reconcile(remote);
+    startingOver = false;
     checked = true;
     checkedAt = Date.now();
   };
@@ -158,10 +165,11 @@ export function createProgressSync(deps: SyncDeps) {
       if (!checked) await check();
       if (stopped) return;
       if (deps.readMeta().off) return status('off');
+      if (!checked) continue;
 
       const meta = deps.readMeta();
       const local = deps.read();
-      const hash = fingerprint(local);
+      const hash = deps.fingerprint();
       if (hash === meta.hash) {
         if (meta.replace) deps.writeMeta({ ...meta, replace: false });
         return status('saved');
@@ -169,7 +177,7 @@ export function createProgressSync(deps: SyncDeps) {
       if (meta.revision === null && !hasProgress(local)) return status('empty');
 
       status('saving');
-      const res = await request('PUT', JSON.stringify({ save: local, baseRevision: meta.revision }), closing);
+      const res = await request('PUT', JSON.stringify({ save: local, baseRevision: meta.revision, replace: meta.replace }), closing);
       if (res.status === 409) {
         const remote = parseRemote(await res.json());
         if (stopped) return;
@@ -180,8 +188,10 @@ export function createProgressSync(deps: SyncDeps) {
         checked = false; // The cookie is gone: ask for a new one, then save again.
       } else if (res.ok) {
         const { revision } = (await res.json()) as { revision: number };
-        deps.writeMeta({ ...meta, revision, hash, savedAt: Date.now(), replace: false });
-        if (fingerprint(deps.read()) !== hash) schedule(SAVE_DELAY_MS);
+        const changedSince = deps.fingerprint() !== hash;
+        // A reset made during the upload still has to replace the online copy.
+        deps.writeMeta({ ...meta, revision, hash, savedAt: Date.now(), replace: changedSince && deps.readMeta().replace });
+        if (changedSince) schedule(SAVE_DELAY_MS);
         return status('saved');
       } else {
         throw new SyncError(res.status === 400 || res.status === 413);
@@ -233,7 +243,7 @@ export function createProgressSync(deps: SyncDeps) {
     /** Call when the player resets or restores a backup, so a merge can't undo it. */
     replaceOnline: () => {
       const meta = deps.readMeta();
-      if (!meta.off && meta.revision !== null) deps.writeMeta({ ...meta, replace: true });
+      if (!meta.off) deps.writeMeta({ ...meta, replace: true });
     },
     setProtected: (on: boolean) => {
       deps.writeMeta({ ...deps.readMeta(), protected: on });
@@ -245,6 +255,11 @@ export function createProgressSync(deps: SyncDeps) {
      */
     signIn: async (verify: () => Promise<unknown>): Promise<void> => {
       await deps.lock(async () => {
+        // If this is interrupted after the server switches saves, the next visit must merge rather
+        // than trust a revision number that belonged to the old save.
+        const { off, protected: isProtected } = deps.readMeta();
+        deps.writeMeta({ ...EMPTY_META, off, protected: isProtected });
+        checked = false;
         const remote = parseRemote((await verify()) as Parameters<typeof parseRemote>[0]);
         if (!remote) throw new SyncError();
         const local = deps.read();
@@ -256,6 +271,9 @@ export function createProgressSync(deps: SyncDeps) {
         checked = true;
         checkedAt = Date.now();
         gaveUp = false;
+      }).catch((e) => {
+        void sync(); // Still unsure which save this browser uses, so check.
+        throw e;
       });
       await sync();
     },
@@ -281,6 +299,7 @@ export function createProgressSync(deps: SyncDeps) {
     turnOn: () => {
       deps.writeMeta(EMPTY_META);
       checked = false;
+      startingOver = true;
       gaveUp = false;
       status('checking');
       return sync();
@@ -290,4 +309,19 @@ export function createProgressSync(deps: SyncDeps) {
       clearTimer();
     },
   };
+}
+
+/**
+ * Runs an automatic change, such as the new-day rollover, without it counting as play. Otherwise an
+ * idle device would look as if it had unsaved progress, and merge over what another device did.
+ */
+export function withoutCountingAsPlay(
+  deps: Pick<SyncDeps, 'fingerprint' | 'readMeta' | 'writeMeta'>,
+  change: () => void,
+): void {
+  const before = deps.fingerprint();
+  change();
+  const after = deps.fingerprint();
+  const meta = deps.readMeta();
+  if (after !== before && meta.hash === before) deps.writeMeta({ ...meta, hash: after });
 }

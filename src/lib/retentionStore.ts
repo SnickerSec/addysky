@@ -1,5 +1,6 @@
 import type { MathMode } from '@/data/curriculum';
-import type { SpireBackupData, SpireCareer, SpireRun } from '@/lib/spire/types';
+import { isValidRun } from '@/lib/spire/validRun';
+import type { SpireBackupData, SpireCareer } from '@/lib/spire/types';
 import { notifyProgressSaved } from '@/lib/saveEvents';
 import { sanitizeProfile, type PlayerProfile } from '@/lib/profile';
 
@@ -164,6 +165,25 @@ export function createInitialState(now: Date = new Date()): RetentionState {
   };
 }
 
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const asDate = (v: unknown): string | null => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+
+function isQuest(q: unknown): q is DailyQuest {
+  return (
+    isObject(q) &&
+    typeof q.id === 'string' &&
+    typeof q.label === 'string' &&
+    typeof q.claimed === 'boolean' &&
+    [q.target, q.progress, q.gemReward].every(Number.isFinite)
+  );
+}
+
+function isNotice(n: unknown): n is Notice {
+  if (!isObject(n) || typeof n.id !== 'string') return false;
+  return (n.kind === 'shield_used' && Number.isFinite(n.shields)) || (n.kind === 'streak_broken' && Number.isFinite(n.lost));
+}
+
+/** Repairs a saved state field by field, so one damaged value can't crash the app or cost the rest. */
 export function sanitizeLoadedState(parsed: Partial<RetentionState>, now: Date = new Date()): RetentionState {
   const base = createInitialState(now);
   const completedNodeIds = Array.isArray(parsed.completedNodeIds)
@@ -188,7 +208,7 @@ export function sanitizeLoadedState(parsed: Partial<RetentionState>, now: Date =
     }
   }
   // Saves from before the league and charges were removed may still carry their notices and quest.
-  const dailyQuests = Array.isArray(parsed.dailyQuests) ? parsed.dailyQuests.filter((q) => q.id !== 'solve_4_charges') : [];
+  const dailyQuests = Array.isArray(parsed.dailyQuests) ? parsed.dailyQuests.filter((q) => isQuest(q) && q.id !== 'solve_4_charges') : [];
   return {
     ...base,
     ...parsed,
@@ -210,7 +230,17 @@ export function sanitizeLoadedState(parsed: Partial<RetentionState>, now: Date =
       ? parsed.missedConcepts.filter((id): id is string => typeof id === 'string').slice(-12)
       : [],
     dailyQuests: dailyQuests.length > 0 ? dailyQuests : base.dailyQuests,
-    notices: Array.isArray(parsed.notices) ? parsed.notices.filter((n) => n.kind === 'shield_used' || n.kind === 'streak_broken') : [],
+    notices: Array.isArray(parsed.notices) ? parsed.notices.filter(isNotice) : [],
+    isFirstVisit: typeof parsed.isFirstVisit === 'boolean' ? parsed.isFirstVisit : base.isFirstVisit,
+    soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : base.soundEnabled,
+    lastActiveDate: asDate(parsed.lastActiveDate),
+    questDate: asDate(parsed.questDate),
+    dailySkyDate: asDate(parsed.dailySkyDate),
+    xpBoostExpiresAt: Number.isFinite(parsed.xpBoostExpiresAt) ? (parsed.xpBoostExpiresAt as number) : null,
+    brokenStreak:
+      isObject(parsed.brokenStreak) && Number.isFinite(parsed.brokenStreak.count) && asDate(parsed.brokenStreak.date)
+        ? parsed.brokenStreak
+        : null,
   };
 }
 
@@ -259,15 +289,8 @@ export function sanitizeSpireBackup(raw: unknown): SpireBackupData | undefined {
       ? { seenRelicIds: rawCareer.seenRelicIds.filter((id): id is string => typeof id === 'string') }
       : {}),
   };
-  const candidateRun = obj.activeRun as Partial<SpireRun> | null | undefined;
-  const activeRun =
-    candidateRun &&
-    typeof candidateRun === 'object' &&
-    Array.isArray(candidateRun.deck) &&
-    Array.isArray(candidateRun.map) &&
-    typeof candidateRun.phase === 'string'
-      ? (candidateRun as SpireRun)
-      : null;
+  const candidateRun = obj.activeRun;
+  const activeRun = isValidRun(candidateRun) ? candidateRun : null;
   return { career, activeRun };
 }
 
