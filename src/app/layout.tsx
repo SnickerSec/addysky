@@ -1,12 +1,14 @@
 import type { Metadata, Viewport } from 'next';
-import { Dancing_Script, Fraunces, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
+import { Fraunces, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 import { StoreProvider } from '@/components/StoreProvider';
 import { AppShell } from '@/components/AppShell';
 
-const brandFont = Dancing_Script({
-  subsets: ['latin'],
-  weight: ['700'],
+// Shooting Stars by Misti's Fonts (freeware): https://www.fontspace.com/shooting-stars-font-f16584
+const brandFont = localFont({
+  src: '../fonts/ShootingStars.ttf',
+  weight: '400',
   variable: '--font-brand',
   display: 'swap',
 });
