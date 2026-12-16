@@ -84,7 +84,7 @@ export const SLIDERS: Record<SimulatorType, SliderDef[]> = {
       min: 0,
       max: 360,
       step: 5,
-      unit: '°',
+      unit: '',
       format: (v) => `${Math.round(v)}° (${orbitSeasonLabel(v)})`,
     },
     {

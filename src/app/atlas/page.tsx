@@ -47,7 +47,7 @@ export default function AtlasPage() {
         </div>
       </section>
 
-      <div className="mb-6 grid gap-3 md:grid-cols-2">
+      <div className="mb-6 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
         {state.brokenStreak && (
           <button
             onClick={() => setUi({ repairOpen: true })}

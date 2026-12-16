@@ -135,21 +135,21 @@ export default function DailySkyPage() {
                   </p>
                 </div>
               </div>
-              <div className="grid flex-1 grid-cols-2 gap-2 text-xs sm:max-w-[230px] sm:ml-auto">
+              <div className="grid flex-1 grid-cols-2 gap-2 text-xs sm:ml-auto sm:max-w-[264px]">
                 <div className="rounded-2xl border border-card-line bg-black/25 p-2.5">
                   <p className="text-[10px] uppercase text-haze">
                     {moon.daysToFullMoon === 0 ? 'Peak phase' : 'Next Full Moon'}
                   </p>
-                  <p className="mt-0.5 font-mono text-sm font-bold text-gold-soft">
+                  <p className="mt-0.5 whitespace-nowrap font-mono text-sm font-bold text-gold-soft">
                     {moon.daysToFullMoon === 0 ? 'Tonight!' : `${moon.daysToFullMoon}d`}
                   </p>
                 </div>
                 <div className="rounded-2xl border border-card-line bg-black/25 p-2.5">
                   <p className="text-[10px] uppercase text-haze">{seasonInfo.season} Sky</p>
-                  <p className="mt-0.5 font-mono text-sm font-bold text-nebula-soft">
+                  <p className="mt-0.5 whitespace-nowrap font-mono text-sm font-bold text-nebula-soft">
                     {seasonInfo.nextEvent.daysAway === 0
                       ? seasonInfo.nextEvent.name
-                      : `${seasonInfo.nextEvent.daysAway}d to ${seasonInfo.nextEvent.dateLabel}`}
+                      : `${seasonInfo.nextEvent.daysAway}d · ${seasonInfo.nextEvent.dateLabel}`}
                   </p>
                 </div>
               </div>
