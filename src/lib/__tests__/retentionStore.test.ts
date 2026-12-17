@@ -25,11 +25,36 @@ import {
   recordPracticeAnswer,
   finishPracticeSet,
   sanitizePractice,
+  sanitizeReadings,
+  recordReadingOpened,
+  setReadingRead,
   rollover,
   sanitizeLoadedState,
   saveState,
   shiftKey,
 } from '../retentionStore';
+
+describe('readings', () => {
+  it('remembers opening a reading without marking it read', () => {
+    let s = recordReadingOpened(createInitialState(), '4-2-the-seasons', new Date(1000));
+    expect(s.readings['4-2-the-seasons']).toEqual({ openedAt: 1000, read: false, readChangedAt: null });
+    s = setReadingRead(s, '4-2-the-seasons', true, new Date(2000));
+    s = recordReadingOpened(s, '4-2-the-seasons', new Date(3000));
+    // Opening it again later doesn't undo the tick.
+    expect(s.readings['4-2-the-seasons']).toEqual({ openedAt: 3000, read: true, readChangedAt: 2000 });
+    s = setReadingRead(s, '4-2-the-seasons', false, new Date(4000));
+    expect(s.readings['4-2-the-seasons'].read).toBe(false);
+    // Reading progress doesn't count toward the streak.
+    expect(s.activeDays).toEqual([]);
+  });
+
+  it('drops damaged entries when loading', () => {
+    expect(
+      sanitizeReadings({ a: { openedAt: 5, read: 'yes' }, b: { read: true }, c: 4, d: { readChangedAt: 9, read: true } }),
+    ).toEqual({ a: { openedAt: 5, read: false, readChangedAt: null }, d: { openedAt: null, read: true, readChangedAt: 9 } });
+    expect(sanitizeLoadedState({}).readings).toEqual({});
+  });
+});
 
 describe('practice answers', () => {
   it('keeps the latest answer to each question', () => {

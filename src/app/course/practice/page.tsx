@@ -15,7 +15,8 @@ import {
   type PracticeQuestion,
   type PracticeSet,
 } from '@/data/uaPractice';
-import { readingSection, readingUrl } from '@/data/units';
+import { readingSection } from '@/data/units';
+import { ReadingLink } from '@/components/ReadingLink';
 import { play } from '@/lib/audio';
 
 interface Session {
@@ -175,15 +176,13 @@ function Results({
                       Activity
                     </Link>
                   )}
-                  <a
-                    href={readingUrl(r)}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <ReadingLink
+                    reading={r}
                     aria-label={`Read about ${topic?.title ?? r}, OpenStax section ${readingSection(r)}, opens in a new tab`}
                     className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-slate-500 px-3 text-xs font-semibold text-slate-200 hover:border-white"
                   >
                     <BookOpen className="h-3.5 w-3.5" aria-hidden /> Read {readingSection(r)}
-                  </a>
+                  </ReadingLink>
                 </li>
               );
             })}

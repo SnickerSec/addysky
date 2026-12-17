@@ -8,7 +8,8 @@ import { ClusterLab } from '@/components/labs/ClusterLab';
 import { SunspotLab } from '@/components/labs/SunspotLab';
 import { MilkyWayLab } from '@/components/labs/MilkyWayLab';
 import { GalaxyLab } from '@/components/labs/GalaxyLab';
-import { readingSection, readingUrl } from '@/data/units';
+import { readingSection } from '@/data/units';
+import { ReadingLink } from '@/components/ReadingLink';
 
 const ACTIVITIES = [
   {
@@ -89,14 +90,12 @@ export default function LabsPage() {
           <div className="mt-3">
             <Body />
           </div>
-          <a
-            href={readingUrl(reading)}
-            target="_blank"
-            rel="noopener noreferrer"
+          <ReadingLink
+            reading={reading}
             className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-nebula-soft hover:text-white"
           >
             <BookOpen className="h-4 w-4" aria-hidden /> Read OpenStax {readingSection(reading)}
-          </a>
+          </ReadingLink>
         </section>
       ))}
     </div>
