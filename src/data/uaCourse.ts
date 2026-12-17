@@ -15,7 +15,17 @@ export interface CourseModule {
   readings: string[];
   /** Something to know about this week, like a quiz. */
   note?: string;
+  /** Hands-on activities in the app that match this lab: a /course/labs activity or a Free Lab simulator. */
+  activities?: LabActivity[];
 }
+
+export interface LabActivity {
+  label: string;
+  href: string;
+}
+
+const sim = (label: string, id: string): LabActivity => ({ label: `${label} simulator`, href: `/sandbox?sim=${id}` });
+const lab = (label: string, id: string): LabActivity => ({ label, href: `/course/labs#${id}` });
 
 export interface Course {
   code: string;
@@ -226,21 +236,25 @@ export const AY102: Course = {
       title: 'The sky',
       summary: 'Find your way around the celestial sphere and follow the Sun’s yearly path.',
       readings: ['2-1-the-sky-above', '4-2-the-seasons'],
+      activities: [sim('Seasons', 'seasons_tilt')],
     },
     {
       title: 'Lenses and telescopes',
       summary: 'How lenses focus light, and why a bigger telescope sees fainter and sharper.',
       readings: ['6-1-telescopes', '5-1-the-behavior-of-light'],
+      activities: [sim('Telescope', 'telescope_optics')],
     },
     {
       title: 'Spectra and the solar spectrum',
       summary: 'Spread light into its colors and identify elements from their lines.',
       readings: ['5-3-spectroscopy-in-astronomy', '5-5-formation-of-spectral-lines', '5-2-the-electromagnetic-spectrum'],
+      activities: [sim('Star spectra', 'stellar_spectra')],
     },
     {
       title: 'Lunar surface',
       summary: 'Maria, highlands and craters, and dating a surface by counting craters.',
       readings: ['9-2-the-lunar-surface', '9-3-impact-craters', '4-5-phases-and-motions-of-the-moon'],
+      activities: [lab('Count craters to date the Moon’s surface', 'craters'), sim('Moon phases', 'moon_eclipses')],
       note: 'Quiz 1 is this week. It covers Labs 1–3.',
     },
     {
@@ -252,16 +266,19 @@ export const AY102: Course = {
       title: 'Parallax',
       summary: 'Measure how far away a star is from how it shifts against the background.',
       readings: ['19-2-surveying-the-stars'],
+      activities: [lab('Measure a star’s parallax', 'parallax')],
     },
     {
       title: 'The H-R diagram',
       summary: 'Compare how bright stars are, sort them O B A F G K M, and place them on the H-R diagram.',
       readings: ['17-1-the-brightness-of-stars', '17-3-the-spectra-of-stars-and-brown-dwarfs', '18-4-the-h-r-diagram'],
+      activities: [sim('H-R diagram', 'hr_diagram')],
     },
     {
       title: 'Distribution of clusters in the galaxy',
       summary: 'Use where globular clusters sit to find the center of our galaxy.',
       readings: ['22-2-star-clusters', '25-1-the-architecture-of-the-galaxy'],
+      activities: [lab('Find the galaxy’s center from globular clusters', 'clusters')],
       note: 'Quiz 2 is this week. It covers Labs 4–7.',
     },
     {
@@ -278,11 +295,13 @@ export const AY102: Course = {
       title: 'Galactic redshifts and cosmology',
       summary: 'Measure redshifts and find how fast galaxies move away.',
       readings: ['5-6-the-doppler-effect', '26-5-the-expanding-universe', '26-4-the-extragalactic-distance-scale'],
+      activities: [sim('Doppler and redshift', 'doppler_redshift')],
     },
     {
       title: 'The orbital motion of planets',
       summary: 'Retrograde motion, Kepler’s laws and Newton’s gravity.',
       readings: ['2-2-ancient-astronomy', '3-1-the-laws-of-planetary-motion', '3-2-newtons-great-synthesis'],
+      activities: [sim('Kepler orbit', 'kepler_orbits')],
       note: 'Quiz 3 is this week and isn’t optional. It covers Labs 8–11. This lab is the optional make-up: doing it can replace one missed lab score.',
     },
   ],
