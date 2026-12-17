@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { ArrowRight, BookOpen, Check, ChevronDown, ExternalLink, FlaskConical, GraduationCap, HelpCircle, Play, Target } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, ChevronDown, ExternalLink, FlaskConical, GraduationCap, HelpCircle, Info, Play, Target } from 'lucide-react';
 import { useStore } from '@/components/StoreProvider';
 import { TopicRow, isDone, isTopicMastered } from '@/components/TopicRow';
 import { UA_COURSES, courseTopics, topicByReading, type Course } from '@/data/uaCourse';
@@ -12,10 +12,12 @@ import { StudyPlanCard } from '@/components/StudyPlanCard';
 import { readingSection } from '@/data/units';
 import { ReadingLink } from '@/components/ReadingLink';
 import { play } from '@/lib/audio';
+import { BottomSheet } from '@/components/BottomSheet';
 
 export default function CoursePage() {
   const { state } = useStore();
   const [code, setCode] = useState<Course['code']>(UA_COURSES[0].code);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const course = UA_COURSES.find((c) => c.code === code) ?? UA_COURSES[0];
   const completed = state.completedNodeIds;
   const isLab = course.code === 'AY 102';
@@ -29,10 +31,26 @@ export default function CoursePage() {
   return (
     <div className="mx-auto max-w-2xl px-4 pb-8 pt-5 md:pt-8">
       <section className="rounded-3xl border border-[#9e1b32]/50 bg-gradient-to-b from-[#9e1b32]/20 via-card to-card p-5">
-        <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.2em] text-coral-soft">
-          <GraduationCap className="h-4 w-4" aria-hidden /> University of Alabama
-        </p>
-        <h1 className="mt-1 font-display text-3xl text-white">Course guide</h1>
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.2em] text-coral-soft">
+              <GraduationCap className="h-4 w-4" aria-hidden /> University of Alabama
+            </p>
+            <h1 className="mt-1 font-display text-3xl text-white">Course guide</h1>
+          </div>
+          {/* Course facts for the selected tab: credits, catalog description, study tips. */}
+          <button
+            type="button"
+            onClick={() => {
+              play('tap');
+              setAboutOpen(true);
+            }}
+            aria-label={`About ${course.code}: credits and course details`}
+            className="-mr-2 -mt-1 grid h-11 w-11 shrink-0 place-items-center rounded-full text-haze transition hover:bg-white/10 hover:text-white"
+          >
+            <Info className="h-5 w-5" aria-hidden />
+          </button>
+        </div>
         <p className="mt-2 text-sm leading-relaxed text-slate-300">
           AY 101 is the lecture and AY 102 is the lab that goes with it. Here is every topic they cover, in course order, with a free
           reading and an activity where there is one.
@@ -61,61 +79,58 @@ export default function CoursePage() {
         </div>
       </section>
 
+      <BottomSheet open={aboutOpen} onClose={() => setAboutOpen(false)} title={`About ${course.code}`}>
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-haze">
+          {course.name} · {course.credits}
+        </p>
+        <div className="mt-2">
+          <p className="text-sm leading-relaxed text-slate-300">{course.catalog}</p>
+          <ul className="mt-3 list-disc space-y-1 pl-5 text-sm leading-relaxed text-slate-300 marker:text-haze">
+            {course.details.map((d) => (
+              <li key={d}>{d}</li>
+            ))}
+          </ul>
+          <p className="mt-3 flex gap-2 text-sm leading-relaxed text-slate-300">
+            {isLab ? (
+              <>
+                <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-mint" aria-hidden />
+                <span>
+                  Every lab below has a hands-on activity: try it before the lab. Six are{' '}
+                  <Link href="/course/labs" className="font-semibold text-mint underline underline-offset-2">
+                    lab activities
+                  </Link>{' '}
+                  that work like the lab’s own exercises, and the rest open the matching simulator in the Free Lab. The{' '}
+                  <b className="text-white">Class</b> level practice problems are good prep for the lab quizzes. Your own section’s syllabus is in UA’s{' '}
+                  <a href="https://syllabi.ua.edu/front/#/Browse" target="_blank" rel="noopener noreferrer" className="font-semibold text-mint underline underline-offset-2">
+                    syllabus repository
+                  </a>
+                  .
+                </span>
+              </>
+            ) : (
+              <>
+                <GraduationCap className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden />
+                <span>
+                  AY 101 uses very little math, so the <b className="text-white">Intuition</b> level of each activity matches it best. Try{' '}
+                  <b className="text-white">Class</b> level when you want practice problems. For exam prep, see{' '}
+                  <a
+                    href="https://pages.astronomy.ua.edu/keel/ay101/hints.html"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-gold underline underline-offset-2"
+                  >
+                    how to study for AY 101, from a UA astronomy professor
+                  </a>
+                  .
+                </span>
+              </>
+            )}
+          </p>
+        </div>
+      </BottomSheet>
+
       <div role="tabpanel" aria-label={`${course.code} ${course.name}`}>
         <StudyPlanCard course={course} />
-        {/* Course facts, closed by default so the study plan and modules come first. */}
-        <details className="group mt-4 rounded-3xl border border-card-line bg-card">
-          <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-3xl px-4 py-2 [&::-webkit-details-marker]:hidden">
-            <span className="min-w-0 flex-1 text-sm font-semibold text-white">
-              About {course.code} <span className="font-normal text-haze">· {course.credits}</span>
-            </span>
-            <ChevronDown className="h-5 w-5 shrink-0 text-haze transition group-open:rotate-180" aria-hidden />
-          </summary>
-          <div className="border-t border-card-line px-4 pb-4 pt-3">
-            <p className="text-sm leading-relaxed text-slate-300">{course.catalog}</p>
-            <ul className="mt-3 list-disc space-y-1 pl-5 text-sm leading-relaxed text-slate-300 marker:text-haze">
-              {course.details.map((d) => (
-                <li key={d}>{d}</li>
-              ))}
-            </ul>
-            <p className="mt-3 flex gap-2 text-sm leading-relaxed text-slate-300">
-              {isLab ? (
-                <>
-                  <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-mint" aria-hidden />
-                  <span>
-                    Every lab below has a hands-on activity: try it before the lab. Six are{' '}
-                    <Link href="/course/labs" className="font-semibold text-mint underline underline-offset-2">
-                      lab activities
-                    </Link>{' '}
-                    that work like the lab’s own exercises, and the rest open the matching simulator in the Free Lab. The{' '}
-                    <b className="text-white">Class</b> level practice problems are good prep for the lab quizzes. Your own section’s syllabus is in UA’s{' '}
-                    <a href="https://syllabi.ua.edu/front/#/Browse" target="_blank" rel="noopener noreferrer" className="font-semibold text-mint underline underline-offset-2">
-                      syllabus repository
-                    </a>
-                    .
-                  </span>
-                </>
-              ) : (
-                <>
-                  <GraduationCap className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden />
-                  <span>
-                    AY 101 uses very little math, so the <b className="text-white">Intuition</b> level of each activity matches it best. Try{' '}
-                    <b className="text-white">Class</b> level when you want practice problems. For exam prep, see{' '}
-                    <a
-                      href="https://pages.astronomy.ua.edu/keel/ay101/hints.html"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-semibold text-gold underline underline-offset-2"
-                    >
-                      how to study for AY 101, from a UA astronomy professor
-                    </a>
-                    .
-                  </span>
-                </>
-              )}
-            </p>
-          </div>
-        </details>
 
         <Link
           href="/course/practice"
