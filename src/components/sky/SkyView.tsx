@@ -1,0 +1,657 @@
+'use client';
+
+import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Camera, CameraOff, Compass, Hand, MapPin, X } from 'lucide-react';
+import { CONSTELLATIONS, STARS, STAR_CONSTELLATIONS, STAR_LABELS } from '@/data/skyCatalog';
+import {
+  blendView,
+  bodyHorizontal,
+  localSiderealTime,
+  project,
+  skyVector,
+  toHorizontal,
+  turnView,
+  viewAngles,
+  viewFromAngles,
+  viewFromDevice,
+  type BodyId,
+  type Horizontal,
+  type Vec3,
+  type View,
+} from '@/lib/sky';
+import { play } from '@/lib/audio';
+
+/** Used until she shares her location: the University of Alabama. */
+const DEFAULT_PLACE = { lat: 33.2098, lon: -87.5692, label: 'Tuscaloosa' };
+/** About what a phone's main camera covers top to bottom, held upright. */
+const CAMERA_FOV = 62;
+const STAR_COUNT = STARS.length / 4;
+
+const BODIES: Array<{ id: BodyId; name: string; color: string; size: number; fact: string }> = [
+  { id: 'sun', name: 'Sun', color: '#FBBF24', size: 9, fact: 'Never look at it directly, and never through binoculars or a telescope.' },
+  { id: 'moon', name: 'Moon', color: '#E2E8F0', size: 8, fact: 'About 384,000 km away. It rises about 50 minutes later each day.' },
+  { id: 'mercury', name: 'Mercury', color: '#CBD5E1', size: 3.5, fact: 'Never far from the Sun, so look low in twilight.' },
+  { id: 'venus', name: 'Venus', color: '#FEF3C7', size: 5, fact: 'The brightest thing in the night sky after the Moon. Its thick clouds reflect sunlight.' },
+  { id: 'mars', name: 'Mars', color: '#FB923C', size: 4, fact: 'Its reddish color comes from iron oxide, rust, in its dust.' },
+  { id: 'jupiter', name: 'Jupiter', color: '#FDE68A', size: 4.5, fact: 'Binoculars held steady show up to four of its moons in a line.' },
+  { id: 'saturn', name: 'Saturn', color: '#FCD34D', size: 4, fact: 'A small telescope shows its rings.' },
+];
+
+const CON_NAMES = new Map(CONSTELLATIONS.map((c) => [c.id, c.name]));
+const LABEL_BY_STAR = new Map(STAR_LABELS.map(([i, name, desig]) => [i, { name, desig }]));
+const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+
+type Mode = 'drag' | 'sensor';
+type Picked = { kind: 'star'; index: number } | { kind: 'body'; id: BodyId };
+
+interface Sky {
+  stars: Float64Array;
+  segments: Float64Array;
+  labels: Array<{ name: string; v: Vec3 }>;
+  bodies: Array<{ id: BodyId; v: Vec3; h: Horizontal }>;
+  sunAlt: number;
+}
+
+function computeSky(date: Date, lat: number, lon: number): Sky {
+  const lst = localSiderealTime(date, lon);
+  const stars = new Float64Array(STAR_COUNT * 3);
+  for (let i = 0; i < STAR_COUNT; i++) {
+    const v = skyVector(toHorizontal(STARS[i * 4], STARS[i * 4 + 1], lat, lst));
+    stars.set(v, i * 3);
+  }
+  const segs: number[] = [];
+  for (const c of CONSTELLATIONS) {
+    for (const line of c.lines) {
+      for (let k = 0; k + 3 < line.length; k += 2) {
+        segs.push(...skyVector(toHorizontal(line[k], line[k + 1], lat, lst)), ...skyVector(toHorizontal(line[k + 2], line[k + 3], lat, lst)));
+      }
+    }
+  }
+  const labels = CONSTELLATIONS.map((c) => ({ name: c.name, v: skyVector(toHorizontal(c.label[0], c.label[1], lat, lst)) }));
+  const bodies = BODIES.map((b) => {
+    const h = bodyHorizontal(b.id, date, lat, lon);
+    return { id: b.id, h, v: skyVector(h) };
+  });
+  return { stars, segments: Float64Array.from(segs), labels, bodies, sunAlt: bodies[0].h.alt };
+}
+
+function starColor(bv: number): string {
+  if (bv < 0) return '#AFC3FF';
+  if (bv < 0.3) return '#E6ECFF';
+  if (bv < 0.6) return '#FFF8EC';
+  if (bv < 1.0) return '#FFE9C7';
+  if (bv < 1.4) return '#FFD3A1';
+  return '#FFBE85';
+}
+
+function compassWord(az: number): string {
+  return ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'][Math.round(az / 45) % 8];
+}
+
+export function SkyView() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [place, setPlace] = useState(DEFAULT_PLACE);
+  const [now, setNow] = useState<Date | null>(null);
+  const [mode, setMode] = useState<Mode>('drag');
+  const [camera, setCamera] = useState(false);
+  const [picked, setPicked] = useState<Picked | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [aim, setAim] = useState<Horizontal>({ az: 180, alt: 25 });
+
+  const view = useRef<View>(viewFromAngles(180, 25));
+  const target = useRef<View | null>(null);
+  const drag = useRef({ az: 180, alt: 25 });
+  const offset = useRef(0);
+  const fov = useRef(70);
+  const sky = useRef<Sky | null>(null);
+  const pickedRef = useRef<Picked | null>(null);
+  const modeRef = useRef<Mode>('drag');
+  const stream = useRef<MediaStream | null>(null);
+  const dirty = useRef(true);
+
+  pickedRef.current = picked;
+  modeRef.current = mode;
+
+  // Positions change slowly: work them out every 30 seconds.
+  useEffect(() => {
+    const tick = () => setNow(new Date());
+    tick();
+    const id = window.setInterval(tick, 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+  useEffect(() => {
+    if (!now) return;
+    sky.current = computeSky(now, place.lat, place.lon);
+    dirty.current = true;
+  }, [now, place]);
+
+  const draw = useCallback(() => {
+    const canvas = canvasRef.current;
+    const s = sky.current;
+    if (!canvas || !s) return;
+    const dpr = window.devicePixelRatio || 1;
+    const W = canvas.clientWidth;
+    const H = canvas.clientHeight;
+    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const v = modeRef.current === 'sensor' ? turnView(view.current, offset.current) : view.current;
+    const focal = H / 2 / Math.tan(((fov.current / 2) * Math.PI) / 180);
+    const cx = W / 2;
+    const cy = H / 2;
+    const P = (p: Vec3) => project(v, p, cx, cy, focal);
+    const zoom = Math.min(2, Math.max(0.8, 70 / fov.current));
+    const onCamera = !!stream.current;
+
+    if (!onCamera) {
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#03050C');
+      g.addColorStop(1, '#0B1022');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // The ground, drawn in patches so it works at any tilt.
+    ctx.fillStyle = onCamera ? 'rgba(6, 12, 8, 0.25)' : 'rgba(10, 20, 14, 0.92)';
+    const bands = [0, -10, -25, -45, -70, -89.9];
+    ctx.beginPath();
+    for (let az = 0; az < 360; az += 6) {
+      for (let b = 0; b < bands.length - 1; b++) {
+        const corners = [
+          P(skyVector({ alt: bands[b], az })),
+          P(skyVector({ alt: bands[b], az: az + 6 })),
+          P(skyVector({ alt: bands[b + 1], az: az + 6 })),
+          P(skyVector({ alt: bands[b + 1], az })),
+        ];
+        if (corners.some((c) => !c)) continue;
+        corners.forEach((c, i) => (i ? ctx.lineTo(c![0], c![1]) : ctx.moveTo(c![0], c![1])));
+        ctx.closePath();
+      }
+    }
+    // One fill for every patch, so no seams show between them.
+    ctx.fill('nonzero');
+
+    // Constellation figures.
+    ctx.lineWidth = 1;
+    for (let i = 0; i < s.segments.length; i += 6) {
+      const a = P([s.segments[i], s.segments[i + 1], s.segments[i + 2]]);
+      const b = P([s.segments[i + 3], s.segments[i + 4], s.segments[i + 5]]);
+      if (!a || !b || Math.hypot(a[0] - b[0], a[1] - b[1]) > W * 1.5) continue;
+      const below = s.segments[i + 2] < 0 && s.segments[i + 5] < 0;
+      ctx.strokeStyle = below ? 'rgba(129, 140, 248, 0.12)' : 'rgba(129, 140, 248, 0.45)';
+      ctx.beginPath();
+      ctx.moveTo(a[0], a[1]);
+      ctx.lineTo(b[0], b[1]);
+      ctx.stroke();
+    }
+
+    // Stars, brightest last so they sit on top.
+    for (let i = STAR_COUNT - 1; i >= 0; i--) {
+      const p = P([s.stars[i * 3], s.stars[i * 3 + 1], s.stars[i * 3 + 2]]);
+      if (!p || p[0] < -10 || p[0] > W + 10 || p[1] < -10 || p[1] > H + 10) continue;
+      const mag = STARS[i * 4 + 2];
+      const r = Math.max(0.55, (3.4 - 0.55 * mag) * zoom);
+      ctx.globalAlpha = s.stars[i * 3 + 2] < 0 ? 0.25 : 1;
+      ctx.fillStyle = starColor(STARS[i * 4 + 3]);
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], r, 0, Math.PI * 2);
+      ctx.fill();
+      if (mag < 1.6) {
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.8)';
+        ctx.font = '600 11px system-ui, sans-serif';
+        const label = LABEL_BY_STAR.get(i)?.name;
+        if (label) ctx.fillText(label, p[0] + r + 4, p[1] + 4);
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // Constellation names.
+    ctx.font = '600 10px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    for (const l of s.labels) {
+      const p = P(l.v);
+      if (!p) continue;
+      ctx.fillStyle = l.v[2] < 0 ? 'rgba(165, 180, 252, 0.18)' : 'rgba(165, 180, 252, 0.6)';
+      ctx.fillText(l.name.toUpperCase(), p[0], p[1]);
+    }
+
+    // Sun, Moon and planets.
+    ctx.font = '700 12px system-ui, sans-serif';
+    for (const b of s.bodies) {
+      const p = P(b.v);
+      if (!p) continue;
+      const meta = BODIES.find((x) => x.id === b.id)!;
+      ctx.globalAlpha = b.h.alt < 0 ? 0.35 : 1;
+      ctx.fillStyle = meta.color;
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], meta.size * zoom, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillText(meta.name, p[0], p[1] - meta.size * zoom - 6);
+    }
+    ctx.globalAlpha = 1;
+
+    // Horizon and compass points.
+    ctx.strokeStyle = 'rgba(52, 211, 153, 0.7)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    let pen = false;
+    for (let az = 0; az <= 360; az += 2) {
+      const p = P(skyVector({ alt: 0, az }));
+      if (!p) {
+        pen = false;
+        continue;
+      }
+      if (pen) ctx.lineTo(p[0], p[1]);
+      else ctx.moveTo(p[0], p[1]);
+      pen = true;
+    }
+    ctx.stroke();
+    ctx.font = '800 14px system-ui, sans-serif';
+    COMPASS.forEach((label, k) => {
+      const p = P(skyVector({ alt: 0, az: k * 45 }));
+      if (!p) return;
+      ctx.fillStyle = k % 2 ? 'rgba(167, 243, 208, 0.7)' : '#A7F3D0';
+      ctx.fillText(label, p[0], p[1] + 18);
+    });
+    ctx.textAlign = 'start';
+
+    // Ring around what's tapped.
+    const pk = pickedRef.current;
+    const pv = pk ? (pk.kind === 'star' ? ([s.stars[pk.index * 3], s.stars[pk.index * 3 + 1], s.stars[pk.index * 3 + 2]] as Vec3) : s.bodies.find((b) => b.id === pk.id)?.v) : null;
+    const pp = pv && P(pv);
+    if (pp) {
+      ctx.strokeStyle = '#FBBF24';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(pp[0], pp[1], 14, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }, []);
+
+  // Draw loop: every frame while the phone steers, otherwise only after changes.
+  useEffect(() => {
+    let raf = 0;
+    let lastAim = '';
+    const loop = () => {
+      if (modeRef.current === 'sensor' && target.current) {
+        view.current = blendView(view.current, target.current, 0.25);
+        dirty.current = true;
+      }
+      if (dirty.current) {
+        dirty.current = false;
+        draw();
+        // Only re-render the words when they'd change.
+        const a = viewAngles(modeRef.current === 'sensor' ? turnView(view.current, offset.current) : view.current);
+        const key = `${compassWord(a.az)}${Math.round(a.alt)}`;
+        if (key !== lastAim) {
+          lastAim = key;
+          setAim(a);
+        }
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    const onResize = () => (dirty.current = true);
+    window.addEventListener('resize', onResize);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [draw]);
+
+  useEffect(() => {
+    dirty.current = true;
+  }, [picked]);
+
+  // ---------- Touch and mouse ----------
+
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const gesture = useRef({ moved: 0, pinch: 0 });
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    (e.target as Element).setPointerCapture(e.pointerId);
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.current.size === 1) gesture.current = { moved: 0, pinch: 0 };
+    if (pointers.current.size === 2) {
+      const [a, b] = [...pointers.current.values()];
+      gesture.current.pinch = Math.hypot(a.x - b.x, a.y - b.y);
+    }
+  };
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    const prev = pointers.current.get(e.pointerId);
+    if (!prev) return;
+    const dx = e.clientX - prev.x;
+    const dy = e.clientY - prev.y;
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.current.size === 2) {
+      const [a, b] = [...pointers.current.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (gesture.current.pinch > 0 && !stream.current) {
+        fov.current = Math.min(110, Math.max(20, (fov.current * gesture.current.pinch) / d));
+        dirty.current = true;
+      }
+      gesture.current.pinch = d;
+      gesture.current.moved += 99;
+      return;
+    }
+    gesture.current.moved += Math.abs(dx) + Math.abs(dy);
+    const degPerPx = fov.current / (canvasRef.current?.clientHeight || 600);
+    if (modeRef.current === 'sensor') {
+      // Sideways drags fix a compass that's off.
+      offset.current += dx * degPerPx;
+    } else {
+      drag.current.az = (drag.current.az - dx * degPerPx + 360) % 360;
+      drag.current.alt = Math.min(89, Math.max(-60, drag.current.alt + dy * degPerPx));
+      view.current = viewFromAngles(drag.current.az, drag.current.alt);
+    }
+    dirty.current = true;
+  };
+
+  const onPointerUp = (e: React.PointerEvent) => {
+    const wasTap = pointers.current.size === 1 && gesture.current.moved < 8;
+    pointers.current.delete(e.pointerId);
+    if (wasTap) pick(e.clientX, e.clientY);
+  };
+
+  const onWheel = (e: React.WheelEvent) => {
+    if (stream.current) return;
+    fov.current = Math.min(110, Math.max(20, fov.current * (e.deltaY > 0 ? 1.1 : 0.9)));
+    dirty.current = true;
+  };
+
+  const pick = (x: number, y: number) => {
+    const canvas = canvasRef.current;
+    const s = sky.current;
+    if (!canvas || !s) return;
+    const rect = canvas.getBoundingClientRect();
+    const px = x - rect.left;
+    const py = y - rect.top;
+    const v = modeRef.current === 'sensor' ? turnView(view.current, offset.current) : view.current;
+    const focal = rect.height / 2 / Math.tan(((fov.current / 2) * Math.PI) / 180);
+    let best: Picked | null = null;
+    let bestScore = 30;
+    for (const b of s.bodies) {
+      const p = project(v, b.v, rect.width / 2, rect.height / 2, focal);
+      if (!p) continue;
+      const d = Math.hypot(p[0] - px, p[1] - py) - 6;
+      if (d < bestScore) {
+        bestScore = d;
+        best = { kind: 'body', id: b.id };
+      }
+    }
+    for (let i = 0; i < STAR_COUNT; i++) {
+      const p = project(v, [s.stars[i * 3], s.stars[i * 3 + 1], s.stars[i * 3 + 2]], rect.width / 2, rect.height / 2, focal);
+      if (!p) continue;
+      // Favor bright stars a little when two are close.
+      const d = Math.hypot(p[0] - px, p[1] - py) + STARS[i * 4 + 2] * 2;
+      if (d < bestScore) {
+        bestScore = d;
+        best = { kind: 'star', index: i };
+      }
+    }
+    if (best) play('tap');
+    setPicked(best);
+  };
+
+  // ---------- Sensors, camera and location ----------
+
+  const orientationCleanup = useRef<(() => void) | null>(null);
+
+  const stopSensors = useCallback(() => {
+    orientationCleanup.current?.();
+    orientationCleanup.current = null;
+    target.current = null;
+    const a = viewAngles(turnView(view.current, offset.current));
+    drag.current = { az: a.az, alt: Math.min(89, Math.max(-60, a.alt)) };
+    view.current = viewFromAngles(drag.current.az, drag.current.alt);
+    setMode('drag');
+    dirty.current = true;
+  }, []);
+
+  const startSensors = async (): Promise<boolean> => {
+    const DOE = (window as unknown as { DeviceOrientationEvent?: { requestPermission?: () => Promise<string> } }).DeviceOrientationEvent;
+    if (!DOE) {
+      setNotice('This device doesn’t report which way it’s pointing. Drag to look around instead.');
+      return false;
+    }
+    if (typeof DOE.requestPermission === 'function') {
+      try {
+        if ((await DOE.requestPermission()) !== 'granted') {
+          setNotice('Motion access was turned down. Drag to look around, or allow it in Safari’s settings for this site.');
+          return false;
+        }
+      } catch {
+        setNotice('Couldn’t get motion access. Drag to look around instead.');
+        return false;
+      }
+    }
+    const eventName = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
+    let heard = false;
+    let warnedCompass = false;
+    const handler = (e: DeviceOrientationEvent) => {
+      const heading = (e as DeviceOrientationEvent & { webkitCompassHeading?: number }).webkitCompassHeading;
+      let alpha = e.alpha;
+      if (typeof heading === 'number' && heading >= 0) alpha = 360 - heading;
+      else if (eventName === 'deviceorientation' && !e.absolute && !warnedCompass) {
+        warnedCompass = true;
+        setNotice('No compass reading, so north may be off. Drag sideways to line the map up with the sky.');
+      }
+      if (alpha == null || e.beta == null || e.gamma == null) return;
+      heard = true;
+      const angle = window.screen.orientation?.angle ?? 0;
+      target.current = viewFromDevice(alpha, e.beta, e.gamma, angle);
+    };
+    window.addEventListener(eventName, handler as EventListener);
+    orientationCleanup.current = () => window.removeEventListener(eventName, handler as EventListener);
+    setMode('sensor');
+    offset.current = 0;
+    window.setTimeout(() => {
+      if (!heard && orientationCleanup.current) {
+        stopSensors();
+        setNotice('No motion sensor readings came in, so this device may not have them. Drag to look around instead.');
+      }
+    }, 2000);
+    return true;
+  };
+
+  const stopCamera = useCallback(() => {
+    stream.current?.getTracks().forEach((t) => t.stop());
+    stream.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setCamera(false);
+    fov.current = 70;
+    dirty.current = true;
+  }, []);
+
+  const startCamera = async () => {
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      stream.current = s;
+      if (videoRef.current) {
+        videoRef.current.srcObject = s;
+        await videoRef.current.play().catch(() => undefined);
+      }
+      fov.current = CAMERA_FOV;
+      setCamera(true);
+      dirty.current = true;
+      if (modeRef.current !== 'sensor') await startSensors();
+    } catch {
+      setNotice('Couldn’t open the camera. The map works without it.');
+    }
+  };
+
+  useEffect(
+    () => () => {
+      orientationCleanup.current?.();
+      stream.current?.getTracks().forEach((t) => t.stop());
+    },
+    [],
+  );
+
+  const locateMe = () => {
+    if (!navigator.geolocation) {
+      setNotice('Location isn’t available here, so the sky is shown from Tuscaloosa.');
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        setPlace({ lat: p.coords.latitude, lon: p.coords.longitude, label: 'Your location' });
+        setNotice(null);
+        play('chime');
+      },
+      () => setNotice('Couldn’t get your location, so the sky is shown from Tuscaloosa.'),
+      { enableHighAccuracy: false, timeout: 15_000, maximumAge: 600_000 },
+    );
+  };
+
+  // ---------- Words ----------
+
+  const info = useMemo(() => {
+    const s = sky.current;
+    if (!picked || !s) return null;
+    if (picked.kind === 'body') {
+      const b = s.bodies.find((x) => x.id === picked.id)!;
+      const meta = BODIES.find((x) => x.id === picked.id)!;
+      return { title: meta.name, sub: picked.id === 'sun' || picked.id === 'moon' ? '' : 'Planet', h: b.h, fact: meta.fact };
+    }
+    const i = picked.index;
+    const label = LABEL_BY_STAR.get(i);
+    const conName = CON_NAMES.get(STAR_CONSTELLATIONS[i]);
+    const h = { alt: (Math.asin(s.stars[i * 3 + 2]) * 180) / Math.PI, az: ((Math.atan2(s.stars[i * 3], s.stars[i * 3 + 1]) * 180) / Math.PI + 360) % 360 };
+    return {
+      title: label?.name || label?.desig || 'Star',
+      sub: [label?.name ? label.desig : '', conName ? `in ${conName}` : '', `magnitude ${STARS[i * 4 + 2].toFixed(1)}`].filter(Boolean).join(' · '),
+      h,
+      fact: '',
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [picked, now, place]);
+
+  const sunAlt = sky.current?.sunAlt ?? -90;
+  const time = now ? now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+
+  return (
+    <div className="fixed inset-0 z-[70] select-none overflow-hidden bg-ink-900 text-white">
+      <video ref={videoRef} playsInline muted className={`absolute inset-0 h-full w-full object-cover ${camera ? '' : 'hidden'}`} />
+      <canvas
+        ref={canvasRef}
+        className="absolute inset-0 h-full w-full touch-none"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={(e) => pointers.current.delete(e.pointerId)}
+        onWheel={onWheel}
+        role="img"
+        aria-label={`Star map of the sky from ${place.label}, looking ${compassWord(aim.az)}, ${Math.round(aim.alt)}° up.`}
+      />
+
+      <header className="absolute inset-x-0 top-0 flex items-start gap-2 bg-gradient-to-b from-ink-900/90 to-transparent px-3 pb-6 pt-[calc(var(--safe-top)+10px)]">
+        <Link href="/" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ink-700/80 text-white" aria-label="Leave the star map">
+          <ArrowLeft className="h-5 w-5" aria-hidden />
+        </Link>
+        <div className="min-w-0 flex-1">
+          <h1 className="font-display text-xl leading-tight">Sky now</h1>
+          <p className="truncate text-xs text-haze">
+            {place.label} · {time} · looking {compassWord(aim.az)}, {Math.round(aim.alt)}° up
+          </p>
+        </div>
+      </header>
+
+      <div className="absolute inset-x-0 bottom-0 space-y-2 bg-gradient-to-t from-ink-900/95 via-ink-900/70 to-transparent px-3 pb-[calc(var(--safe-bottom)+12px)] pt-10">
+        {sunAlt > -6 && !info && !notice && (
+          <p className="rounded-2xl bg-ink-700/85 px-3 py-2 text-xs leading-relaxed text-slate-300">
+            {sunAlt > 0 ? 'The Sun is up, so daylight hides the stars, but this shows where they are.' : 'It’s twilight: only the brightest stars and planets show yet.'}
+          </p>
+        )}
+        {mode === 'sensor' && !info && !notice && (
+          <p className="rounded-2xl bg-ink-700/85 px-3 py-2 text-xs leading-relaxed text-slate-300">
+            Hold your phone up to the sky. If the map doesn’t line up, drag sideways to turn it. Tap a star to name it.
+          </p>
+        )}
+        {notice && (
+          <div className="flex items-start gap-2 rounded-2xl border border-gold/40 bg-ink-700/90 px-3 py-2 text-xs leading-relaxed text-gold-soft">
+            <span className="flex-1">{notice}</span>
+            <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss" className="-m-1 p-1">
+              <X className="h-4 w-4" aria-hidden />
+            </button>
+          </div>
+        )}
+        {info && (
+          <div className="flex items-start gap-2 rounded-2xl border border-card-line bg-ink-700/95 p-3" aria-live="polite">
+            <div className="min-w-0 flex-1">
+              <p className="font-display text-lg leading-tight">{info.title}</p>
+              {info.sub && <p className="text-xs text-haze">{info.sub}</p>}
+              <p className="mt-1 text-sm text-slate-300">
+                {info.h.alt >= 0
+                  ? `${Math.round(info.h.alt)}° above the horizon, toward the ${compassWord(info.h.az)}.`
+                  : `Below the horizon right now, ${Math.round(-info.h.alt)}° down, toward the ${compassWord(info.h.az)}.`}
+              </p>
+              {info.fact && <p className="mt-1 text-sm text-slate-300">{info.fact}</p>}
+            </div>
+            <button type="button" onClick={() => setPicked(null)} aria-label="Close" className="-m-1 p-1 text-haze">
+              <X className="h-4 w-4" aria-hidden />
+            </button>
+          </div>
+        )}
+        <div className="grid grid-cols-3 gap-2">
+          <button
+            type="button"
+            aria-pressed={mode === 'sensor'}
+            onClick={() => {
+              play('toggle');
+              setNotice(null);
+              if (mode === 'sensor') {
+                if (camera) stopCamera();
+                stopSensors();
+              } else void startSensors();
+            }}
+            className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-2xl text-xs font-bold ${mode === 'sensor' ? 'bg-gold text-ink' : 'bg-ink-700/90 text-slate-200'}`}
+          >
+            {mode === 'sensor' ? <Hand className="h-5 w-5" aria-hidden /> : <Compass className="h-5 w-5" aria-hidden />}
+            {mode === 'sensor' ? 'Drag instead' : 'Point phone'}
+          </button>
+          <button
+            type="button"
+            aria-pressed={camera}
+            onClick={() => {
+              play('toggle');
+              setNotice(null);
+              if (camera) stopCamera();
+              else void startCamera();
+            }}
+            className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-2xl text-xs font-bold ${camera ? 'bg-gold text-ink' : 'bg-ink-700/90 text-slate-200'}`}
+          >
+            {camera ? <CameraOff className="h-5 w-5" aria-hidden /> : <Camera className="h-5 w-5" aria-hidden />}
+            {camera ? 'Camera off' : 'Camera'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              play('tap');
+              locateMe();
+            }}
+            className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-2xl text-xs font-bold ${place !== DEFAULT_PLACE ? 'bg-mint/20 text-mint-soft' : 'bg-ink-700/90 text-slate-200'}`}
+          >
+            <MapPin className="h-5 w-5" aria-hidden />
+            {place !== DEFAULT_PLACE ? 'Located' : 'My location'}
+          </button>
+        </div>
+        <p className="text-center text-[10px] text-haze/70">
+          Stars from the Yale Bright Star Catalogue via{' '}
+          <a href="https://github.com/ofrohn/d3-celestial" target="_blank" rel="noopener noreferrer" className="underline">
+            d3-celestial
+          </a>{' '}
+          © Olaf Frohn, BSD license. Your location stays on your phone.
+        </p>
+      </div>
+    </div>
+  );
+}
