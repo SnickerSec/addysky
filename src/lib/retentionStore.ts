@@ -3,6 +3,16 @@ import { isValidRun } from '@/lib/spire/validRun';
 import type { SpireBackupData, SpireCareer } from '@/lib/spire/types';
 import { notifyProgressSaved } from '@/lib/saveEvents';
 import { sanitizeProfile, type PlayerProfile } from '@/lib/profile';
+import {
+  BOOSTER_PACKS,
+  GEMS_PER_CARD,
+  cardsInNextPack,
+  drawPack,
+  emptyCollection,
+  sanitizeCollection,
+  type CardCounts,
+  type ClashCollection,
+} from '@/lib/clash';
 
 export type { MathMode } from '@/data/curriculum';
 
@@ -38,6 +48,8 @@ export interface RetentionState {
   bestStreak: number;
   /** Optional nickname and icon, shown only to the player. */
   profile: PlayerProfile | null;
+  /** Astral Clash cards from booster packs, and the decks built with them. */
+  clash: ClashCollection;
 }
 
 export type Notice =
@@ -162,6 +174,7 @@ export function createInitialState(now: Date = new Date()): RetentionState {
     notices: [],
     bestStreak: 0,
     profile: null,
+    clash: emptyCollection(),
   };
 }
 
@@ -213,6 +226,7 @@ export function sanitizeLoadedState(parsed: Partial<RetentionState>, now: Date =
     ...base,
     ...parsed,
     profile: sanitizeProfile(parsed.profile),
+    clash: sanitizeCollection(parsed.clash),
     mathMode: savedMode ?? base.mathMode,
     xp: typeof parsed.xp === 'number' && Number.isFinite(parsed.xp) ? Math.max(0, Math.round(parsed.xp)) : base.xp,
     gems: typeof parsed.gems === 'number' && Number.isFinite(parsed.gems) ? Math.max(0, Math.round(parsed.gems)) : base.gems,
@@ -547,6 +561,31 @@ export function buyBoost(s: RetentionState, now = Date.now()): RetentionState | 
   if (s.gems < BOOST_COST) return null;
   const from = s.xpBoostExpiresAt && s.xpBoostExpiresAt > now ? s.xpBoostExpiresAt : now;
   return { ...s, gems: s.gems - BOOST_COST, xpBoostExpiresAt: from + BOOST_MS };
+}
+
+/** Buys and opens an Astral Clash booster pack. Null if it costs too much or has nothing left to give. */
+export function buyClashPack(
+  s: RetentionState,
+  packId: string,
+  rng?: () => number,
+): { state: RetentionState; cards: string[] } | null {
+  const pack = BOOSTER_PACKS.find((p) => p.id === packId);
+  if (!pack) return null;
+  const price = cardsInNextPack(pack, s.clash.cards) * GEMS_PER_CARD;
+  if (price === 0 || s.gems < price) return null;
+  const cards = drawPack(pack, s.clash.cards, rng);
+  const owned = { ...s.clash.cards };
+  for (const id of cards) owned[id] = (owned[id] ?? 0) + 1;
+  return {
+    state: { ...s, gems: s.gems - price, clash: { ...s.clash, cards: owned, packsOpened: s.clash.packsOpened + 1 } },
+    cards,
+  };
+}
+
+/** Saves the player's version of a starter deck. Null goes back to the starter. */
+export function setClashDeck(s: RetentionState, deckId: string, list: CardCounts | null): RetentionState {
+  const { [deckId]: _old, ...others } = s.clash.decks;
+  return { ...s, clash: sanitizeCollection({ ...s.clash, decks: list ? { ...others, [deckId]: list } : others }) };
 }
 
 export function awardSpireReward(

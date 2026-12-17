@@ -15,6 +15,7 @@ import { PROGRESS_SAVED_EVENT } from '@/lib/saveEvents';
 import { SYNC_META_KEY, createProgressSync, parseMeta, withoutCountingAsPlay, type SyncMeta, type SyncStatus } from '@/lib/progressSync';
 import { createPasskey, removeAllPasskeys, askForPasskey } from '@/lib/passkeyClient';
 import type { PlayerProfile } from '@/lib/profile';
+import type { CardCounts } from '@/lib/clash';
 import type { MathMode } from '@/data/curriculum';
 import { installAudioUnlock, play, setSoundEnabled } from '@/lib/audio';
 
@@ -48,6 +49,9 @@ interface StoreApi {
   ) => { xpGained: number; gemsGained: number; streakExtended: boolean };
   awardSpireReward: (baseXp: number, gemsGained: number) => { xpGained: number; gemsGained: number; streakExtended: boolean };
   recordSpireCardPlayed: (count?: number) => void;
+  /** Returns the cards from the pack, or null if it couldn't be bought. */
+  buyClashPack: (packId: string) => string[] | null;
+  setClashDeck: (deckId: string, list: CardCounts | null) => void;
   repairStreak: () => void;
   dismissNotice: (id: string) => void;
   importBackup: (raw: string) => { ok: true } | { ok: false; error: string };
@@ -263,6 +267,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const q = ref.current.dailyQuests.find((x) => x.id === 'spire_cards');
         if (q && q.progress < q.target) update((s) => S.recordSpireCardPlayed(s, count));
       },
+      buyClashPack: (packId) => {
+        const bought = S.buyClashPack(ref.current, packId);
+        if (!bought) return null;
+        commit(bought.state);
+        return bought.cards;
+      },
+      setClashDeck: (deckId, list) => void update((s) => S.setClashDeck(s, deckId, list)),
       repairStreak: () => update(S.repairStreak),
       dismissNotice: (id) => update((s) => ({ ...s, notices: s.notices.filter((n) => n.id !== id) })),
       importBackup: (raw) => {

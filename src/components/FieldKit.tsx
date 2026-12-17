@@ -312,7 +312,7 @@ export function FieldKit() {
           </button>
         ) : (
           <div className="rounded-2xl border border-coral/40 bg-coral/5 p-3 text-sm">
-            <p className="mb-2 text-coral-soft">Erase XP, streak, gems, solved cases, and Starspire records{onlineSave.status === 'off' ? ' on this device' : ', including your online copy'}?{state.profile && ' Your profile stays.'}</p>
+            <p className="mb-2 text-coral-soft">Erase XP, streak, gems, solved cases, Starspire records, and Astral Clash cards{onlineSave.status === 'off' ? ' on this device' : ', including your online copy'}?{state.profile && ' Your profile stays.'}</p>
             <div className="flex gap-2">
               <button onClick={() => setConfirmReset(false)} className="min-h-11 flex-1 rounded-xl bg-white/5 text-white">
                 Keep

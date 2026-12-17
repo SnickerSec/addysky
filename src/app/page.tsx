@@ -251,9 +251,8 @@ export default function StudyPage() {
               </div>
             </Link>
 
-            {/* A standalone page in public/, so it needs a full page load rather than <Link>. */}
-            <a
-              href="/astral-clash.html"
+            <Link
+              href="/clash"
               onClick={() => play('tap')}
               className="group relative flex flex-col justify-between rounded-2xl border border-coral/35 bg-gradient-to-br from-coral/15 to-card p-3 transition hover:border-coral/70 active:scale-[0.98]"
             >
@@ -262,7 +261,7 @@ export default function StudyPage() {
                 <p className="text-sm font-semibold text-white">Astral Clash</p>
                 <p className="text-[11px] leading-snug text-haze">Card battles vs. AI</p>
               </div>
-            </a>
+            </Link>
           </div>
 
           {/* ---------- Browse by Unit + Filter ---------- */}

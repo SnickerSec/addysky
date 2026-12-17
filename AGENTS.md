@@ -38,3 +38,7 @@ uncommitted changes alone.
 - Fonts come from `@fontsource-variable` packages. Don't use `next/font/google`: it
   downloads fonts during the build, which has failed deploys.
 - Increase the `CACHE` version in `public/sw.js` when changing its page list or the icons.
+- Astral Clash is a standalone page, `public/astral-clash.html`, that runs in a frame at `/clash`.
+  It can't save anything itself: it messages `src/components/ClashFrame.tsx`, which goes through the
+  store. Card IDs in `src/lib/clash.ts` (booster packs) must match `CARDS` in the page, and players
+  own cards by ID, so don't rename or remove them.

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 import { HUD } from './HUD';
 import { BottomNav } from './BottomNav';
 import { FieldKit } from './FieldKit';
@@ -9,12 +10,16 @@ import { Notices } from './Notices';
 import '@/lib/installPrompt'; // Starts listening for Chrome's install event on every page.
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
 
   useEffect(() => {
     if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => undefined);
     }
   }, []);
+
+  // Astral Clash fills the screen and has its own header and way back.
+  if (pathname === '/clash') return <main id="main">{children}</main>;
 
   return (
     <>
