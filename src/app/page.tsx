@@ -264,6 +264,21 @@ export default function StudyPage() {
           </div>
 
           <Link
+            href="/sky"
+            onClick={() => play('tap')}
+            className="mt-2.5 flex min-h-16 items-center gap-3 rounded-2xl border border-nebula/40 bg-gradient-to-r from-nebula/15 to-card p-3.5 transition hover:border-nebula/70 active:scale-[0.99]"
+          >
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-nebula/20 text-nebula-soft">
+              <Sparkles className="h-5 w-5" aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-white">Star map</span>
+              <span className="block text-xs leading-snug text-haze">Hold your phone up to name the stars, planets and constellations</span>
+            </span>
+            <ArrowRight className="h-4 w-4 shrink-0 text-haze" aria-hidden />
+          </Link>
+
+          <Link
             href="/course"
             onClick={() => play('tap')}
             className="mt-2.5 flex min-h-16 items-center gap-3 rounded-2xl border border-[#9e1b32]/60 bg-gradient-to-r from-[#9e1b32]/20 to-card p-3.5 transition hover:border-[#9e1b32] active:scale-[0.99]"

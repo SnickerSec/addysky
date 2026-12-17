@@ -18,8 +18,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Astral Clash fills the screen and has its own header and way back.
-  if (pathname === '/clash') return <main id="main">{children}</main>;
+  // Astral Clash and the star map fill the screen and have their own header and way back.
+  if (pathname === '/clash' || pathname === '/sky') return <main id="main">{children}</main>;
 
   return (
     <>
