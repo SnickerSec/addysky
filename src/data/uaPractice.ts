@@ -229,7 +229,10 @@ export interface SetProgress {
 }
 
 export function setProgress(set: PracticeSet, answers: Record<string, PracticeAnswer>): SetProgress {
-  const qs = questionsFor(set);
+  return progressOf(questionsFor(set), answers);
+}
+
+export function progressOf(qs: PracticeQuestion[], answers: Record<string, PracticeAnswer>): SetProgress {
   let answered = 0;
   let right = 0;
   let lastAt: number | null = null;
@@ -244,4 +247,35 @@ export function setProgress(set: PracticeSet, answers: Record<string, PracticeAn
     if (!a?.right) toDo.push(q);
   }
   return { total: qs.length, answered, right, lastAt, toDo };
+}
+
+/** Questions whose latest answer was wrong, across every set, most recently missed first. */
+export function missedQuestions(answers: Record<string, PracticeAnswer>): PracticeQuestion[] {
+  return PRACTICE.filter((q) => answers[q.id] && !answers[q.id].right).sort((a, b) => answers[b.id].at - answers[a.id].at);
+}
+
+/** Answers within this long of the latest one count as the same sitting. */
+const SITTING_MS = 60 * 60 * 1000;
+
+/**
+ * Where to pick up: the unfinished set she was last working on, otherwise the first set not yet
+ * finished (AY 101 modules come first). Undefined once every set is answered right.
+ *
+ * AY 102 quizzes share questions with AY 101 modules, so "last working on" means the set that holds
+ * most of the latest sitting's answers, and on a tie the smaller set: a module session stays on the
+ * module, while a quiz session, which spans several modules, stays on the quiz.
+ */
+export function nextPracticeSet(
+  answers: Record<string, PracticeAnswer>,
+  course?: PracticeSet['course'],
+): { set: PracticeSet; progress: SetProgress } | undefined {
+  const sets = PRACTICE_SETS.filter((s) => !course || s.course === course).map((set) => ({ set, progress: setProgress(set, answers) }));
+  const unfinished = sets.filter((s) => s.progress.toDo.length > 0);
+  const started = unfinished.filter((s) => s.progress.answered > 0);
+  if (started.length === 0) return unfinished[0];
+  const latest = Math.max(...started.map((s) => s.progress.lastAt ?? 0));
+  const inSitting = (set: PracticeSet) => questionsFor(set).filter((q) => (answers[q.id]?.at ?? -Infinity) >= latest - SITTING_MS).length;
+  const scored = started.map((s) => ({ ...s, score: inSitting(s.set) }));
+  scored.sort((a, b) => b.score - a.score || a.progress.total - b.progress.total);
+  return { set: scored[0].set, progress: scored[0].progress };
 }
