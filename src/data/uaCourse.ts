@@ -13,6 +13,8 @@ export interface CourseModule {
   /** What this part of the course is about, in one line. */
   summary: string;
   readings: string[];
+  /** Something to know about this week, like a quiz. */
+  note?: string;
 }
 
 export interface Course {
@@ -26,6 +28,10 @@ export interface Course {
   pdfUrl: string;
   /** How the course runs, one fact per line. */
   details: string[];
+  /** What the numbered modules are called, like "Lab". Unset means plain numbers. */
+  moduleLabel?: string;
+  /** Shown above the module list. */
+  scheduleNote?: string;
   /** The course's own "basic questions", each with the topic that answers it. */
   questions?: Array<{ prompt: string; reading: string }>;
   modules: CourseModule[];
@@ -212,10 +218,13 @@ export const AY102: Course = {
     'The last lab is optional, and doing it can replace one missed lab score.',
     'If you can’t make a quiz, email your instructor before the lab. For an emergency, bring a doctor’s note within a week.',
   ],
+  moduleLabel: 'Lab',
+  scheduleNote:
+    'Labs follow the order of a past AY 102 lab schedule (spring 2017). Check your own section’s schedule for dates.',
   modules: [
     {
-      title: 'The sky and the Sun’s yearly path',
-      summary: 'How the sky looks, and how the Sun’s path shifts with the seasons.',
+      title: 'The sky',
+      summary: 'Find your way around the celestial sphere and follow the Sun’s yearly path.',
       readings: ['2-1-the-sky-above', '4-2-the-seasons'],
     },
     {
@@ -224,19 +233,15 @@ export const AY102: Course = {
       readings: ['6-1-telescopes', '5-1-the-behavior-of-light'],
     },
     {
-      title: 'Parallax',
-      summary: 'Measure how far away a star is from how it shifts against the background.',
-      readings: ['19-2-surveying-the-stars'],
-    },
-    {
-      title: 'Lunar surface features',
-      summary: 'Maria, highlands and craters, and dating a surface by counting craters.',
-      readings: ['9-2-the-lunar-surface', '9-3-impact-craters', '4-5-phases-and-motions-of-the-moon'],
-    },
-    {
-      title: 'Light spectra and the Sun’s spectrum',
+      title: 'Spectra and the solar spectrum',
       summary: 'Spread light into its colors and identify elements from their lines.',
       readings: ['5-3-spectroscopy-in-astronomy', '5-5-formation-of-spectral-lines', '5-2-the-electromagnetic-spectrum'],
+    },
+    {
+      title: 'Lunar surface',
+      summary: 'Maria, highlands and craters, and dating a surface by counting craters.',
+      readings: ['9-2-the-lunar-surface', '9-3-impact-craters', '4-5-phases-and-motions-of-the-moon'],
+      note: 'Quiz 1 is this week. It covers Labs 1–3.',
     },
     {
       title: 'The Sun and solar activity',
@@ -244,22 +249,23 @@ export const AY102: Course = {
       readings: ['15-1-the-structure-and-composition-of-the-sun', '15-2-the-solar-cycle', '15-3-solar-activity-above-the-photosphere'],
     },
     {
-      title: 'How the planets orbit',
-      summary: 'Retrograde motion, Kepler’s laws and Newton’s gravity.',
-      readings: ['2-2-ancient-astronomy', '3-1-the-laws-of-planetary-motion', '3-2-newtons-great-synthesis'],
+      title: 'Parallax',
+      summary: 'Measure how far away a star is from how it shifts against the background.',
+      readings: ['19-2-surveying-the-stars'],
     },
     {
-      title: 'Stellar brightness and spectral types',
+      title: 'The H-R diagram',
       summary: 'Compare how bright stars are, sort them O B A F G K M, and place them on the H-R diagram.',
       readings: ['17-1-the-brightness-of-stars', '17-3-the-spectra-of-stars-and-brown-dwarfs', '18-4-the-h-r-diagram'],
     },
     {
-      title: 'Where the globular clusters are',
+      title: 'Distribution of clusters in the galaxy',
       summary: 'Use where globular clusters sit to find the center of our galaxy.',
       readings: ['22-2-star-clusters', '25-1-the-architecture-of-the-galaxy'],
+      note: 'Quiz 2 is this week. It covers Labs 4–7.',
     },
     {
-      title: 'Observing the Milky Way',
+      title: 'The Milky Way',
       summary: 'Our galaxy’s disk, bulge and halo, and the dust that hides parts of it.',
       readings: ['25-1-the-architecture-of-the-galaxy', '20-1-the-interstellar-medium'],
     },
@@ -269,9 +275,15 @@ export const AY102: Course = {
       readings: ['26-2-types-of-galaxies', '28-3-the-distribution-of-galaxies-in-space'],
     },
     {
-      title: 'Galaxy motions and the expanding universe',
+      title: 'Galactic redshifts and cosmology',
       summary: 'Measure redshifts and find how fast galaxies move away.',
       readings: ['5-6-the-doppler-effect', '26-5-the-expanding-universe', '26-4-the-extragalactic-distance-scale'],
+    },
+    {
+      title: 'The orbital motion of planets',
+      summary: 'Retrograde motion, Kepler’s laws and Newton’s gravity.',
+      readings: ['2-2-ancient-astronomy', '3-1-the-laws-of-planetary-motion', '3-2-newtons-great-synthesis'],
+      note: 'Quiz 3 is this week and isn’t optional. It covers Labs 8–11. This lab is the optional make-up: doing it can replace one missed lab score.',
     },
   ],
 };

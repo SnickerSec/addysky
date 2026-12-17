@@ -45,3 +45,12 @@ describe('AY 101 course questions', () => {
     for (const q of qs) expect(covered).toContain(q.reading);
   });
 });
+
+describe('AY 102 lab schedule', () => {
+  it('marks the three quizzes, with the last one on the make-up lab', () => {
+    const labs = UA_COURSES[1].modules;
+    const quizLabs = labs.flatMap((m, i) => (m.note?.startsWith('Quiz') ? [i + 1] : []));
+    expect(quizLabs).toEqual([4, 8, 12]);
+    expect(labs[11].title).toBe('The orbital motion of planets');
+  });
+});
