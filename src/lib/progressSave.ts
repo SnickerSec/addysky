@@ -48,6 +48,7 @@ export function hasProgress({ state, spire }: ProgressSave): boolean {
     state.completedNodeIds.length > 0 ||
     state.missedConcepts.length > 0 ||
     state.clash.packsOpened > 0 ||
+    state.clash.wins > 0 ||
     Object.keys(state.clash.decks).length > 0 ||
     spire.activeRun !== null ||
     spire.career.runsPlayed > 0 ||
@@ -101,8 +102,11 @@ const latestDate = (a?: string | null, b?: string | null): string | null =>
 export function mergeSaves(local: ProgressSave, remote: ProgressSave, now: Date = new Date()): ProgressSave {
   if (!hasProgress(local)) return remote;
   if (!hasProgress(remote)) return local;
-  // Opening a pack earns no XP, so packs settle a tie.
-  const ahead = local.state.xp - remote.state.xp || local.state.clash.packsOpened - remote.state.clash.packsOpened;
+  // Astral Clash earns no XP, so packs opened and then wins settle a tie.
+  const ahead =
+    local.state.xp - remote.state.xp ||
+    local.state.clash.packsOpened - remote.state.clash.packsOpened ||
+    local.state.clash.wins - remote.state.clash.wins;
   const localAhead = ahead >= 0;
   let base = rollover(localAhead ? local.state : remote.state, now);
   const other = rollover(localAhead ? remote.state : local.state, now);
