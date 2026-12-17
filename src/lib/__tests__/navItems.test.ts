@@ -11,12 +11,13 @@ describe('main menu', () => {
     ['/', 'Topics'],
     ['/case/1.1', 'Topics'],
     ['/start', 'Topics'],
-    ['/atlas', 'Topics'],
-    ['/sandbox', 'Topics'],
     ['/daily', 'Daily'],
-    ['/games', 'Games'],
-    ['/spire', 'Games'],
-    ['/clash', 'Games'],
+    ['/explore', 'Explore'],
+    ['/sky', 'Explore'],
+    ['/atlas', 'Explore'],
+    ['/sandbox', 'Explore'],
+    ['/spire', 'Explore'],
+    ['/clash', 'Explore'],
   ])('highlights exactly one tab on %s', (path, tab) => {
     expect(tabFor(path)).toEqual([tab]);
   });

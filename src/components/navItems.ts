@@ -1,4 +1,4 @@
-import { BookOpen, Gamepad2, GraduationCap, Target, Telescope, type LucideIcon } from 'lucide-react';
+import { BookOpen, Compass, GraduationCap, Target, Telescope, type LucideIcon } from 'lucide-react';
 
 export interface NavItem {
   href: string;
@@ -33,7 +33,7 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Topics',
     longLabel: 'Topics',
     Icon: BookOpen,
-    match: (p) => p === '/' || ['/start', '/case', '/atlas', '/sandbox'].some((r) => p.startsWith(r)),
+    match: (p) => p === '/' || ['/start', '/case'].some((r) => p.startsWith(r)),
   },
   {
     href: '/daily',
@@ -43,11 +43,12 @@ export const NAV_ITEMS: NavItem[] = [
     match: (p) => p.startsWith('/daily'),
   },
   {
-    href: '/games',
-    label: 'Games',
-    longLabel: 'Games',
-    Icon: Gamepad2,
-    match: (p) => ['/games', '/spire', '/clash'].some((r) => p.startsWith(r)),
+    href: '/explore',
+    label: 'Explore',
+    longLabel: 'Explore',
+    Icon: Compass,
+    // The star map, atlas, simulators and games.
+    match: (p) => ['/explore', '/sky', '/atlas', '/sandbox', '/spire', '/clash'].some((r) => p.startsWith(r)),
   },
 ];
 
