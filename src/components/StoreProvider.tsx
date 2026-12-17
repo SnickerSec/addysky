@@ -52,6 +52,7 @@ interface StoreApi {
   /** Returns the cards from the pack, or null if it couldn't be bought. */
   buyClashPack: (packId: string) => string[] | null;
   setClashDeck: (deckId: string, list: CardCounts | null) => void;
+  recordClashWin: () => { gems: number; paidWinsLeft: number };
   repairStreak: () => void;
   dismissNotice: (id: string) => void;
   importBackup: (raw: string) => { ok: true } | { ok: false; error: string };
@@ -274,6 +275,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return bought.cards;
       },
       setClashDeck: (deckId, list) => void update((s) => S.setClashDeck(s, deckId, list)),
+      recordClashWin: () => {
+        const { state: next, gems, paidWinsLeft } = S.recordClashWin(ref.current);
+        commit(next);
+        return { gems, paidWinsLeft };
+      },
       repairStreak: () => update(S.repairStreak),
       dismissNotice: (id) => update((s) => ({ ...s, notices: s.notices.filter((n) => n.id !== id) })),
       importBackup: (raw) => {

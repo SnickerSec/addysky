@@ -6,6 +6,8 @@ import { sanitizeProfile, type PlayerProfile } from '@/lib/profile';
 import {
   BOOSTER_PACKS,
   GEMS_PER_CARD,
+  PAID_WINS_PER_DAY,
+  WIN_GEMS,
   cardsInNextPack,
   drawPack,
   emptyCollection,
@@ -579,6 +581,22 @@ export function buyClashPack(
   return {
     state: { ...s, gems: s.gems - price, clash: { ...s.clash, cards: owned, packsOpened: s.clash.packsOpened + 1 } },
     cards,
+  };
+}
+
+/** Records an Astral Clash win. The first few each day pay gems; none give XP or count as study. */
+export function recordClashWin(
+  s: RetentionState,
+  now: Date = new Date(),
+): { state: RetentionState; gems: number; paidWinsLeft: number } {
+  const today = dateKey(now);
+  const paid = s.clash.paidDate === today ? s.clash.paidWins : 0;
+  const clash = { ...s.clash, wins: s.clash.wins + 1 };
+  if (paid >= PAID_WINS_PER_DAY) return { state: { ...s, clash }, gems: 0, paidWinsLeft: 0 };
+  return {
+    state: { ...s, gems: s.gems + WIN_GEMS, clash: { ...clash, paidDate: today, paidWins: paid + 1 } },
+    gems: WIN_GEMS,
+    paidWinsLeft: PAID_WINS_PER_DAY - paid - 1,
   };
 }
 

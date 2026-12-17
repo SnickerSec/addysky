@@ -3,7 +3,7 @@ import path from 'path';
 import { describe, expect, it } from 'vitest';
 import { BOOSTER_PACKS, MAX_COPIES, PACK_SIZE, cardsInNextPack, drawPack, emptyCollection, sanitizeCollection, type CardCounts } from '@/lib/clash';
 import { hasProgress, mergeSaves, normalizeSave, type ProgressSave } from '@/lib/progressSave';
-import { buyClashPack, createInitialState, mulberry32, sanitizeLoadedState, setClashDeck, type RetentionState } from '@/lib/retentionStore';
+import { buyClashPack, createInitialState, mulberry32, recordClashWin, sanitizeLoadedState, setClashDeck, type RetentionState } from '@/lib/retentionStore';
 
 /* The game is a standalone page, so load its rules engine straight from the file. */
 interface GameCard { kind: string; type?: string; from?: string[] }
@@ -113,6 +113,22 @@ describe('custom decks', () => {
   });
 });
 
+describe('gems for winning', () => {
+  it('pays the first three wins each day, and no XP or streak', () => {
+    const day = new Date(2026, 11, 17, 12);
+    let s = withGems(0);
+    const paid = [1, 2, 3, 4].map(() => {
+      const r = recordClashWin(s, day);
+      s = r.state;
+      return [r.gems, r.paidWinsLeft];
+    });
+    expect(paid).toEqual([[5, 2], [5, 1], [5, 0], [0, 0]]);
+    expect([s.gems, s.xp, s.streakCount, s.clash.wins]).toEqual([15, 0, 0, 4]);
+    const next = recordClashWin(s, new Date(2026, 11, 18, 0, 1));
+    expect([next.gems, next.paidWinsLeft, next.state.gems]).toEqual([5, 2, 20]);
+  });
+});
+
 describe('saving the collection', () => {
   const save = (patch: Partial<RetentionState>): ProgressSave => ({
     state: { ...createInitialState(), ...patch },
@@ -121,8 +137,8 @@ describe('saving the collection', () => {
 
   it('loads older saves and repairs damaged ones', () => {
     expect(sanitizeLoadedState({ xp: 5 }).clash).toEqual(emptyCollection());
-    expect(sanitizeCollection({ cards: { comet: 99, rogue: -1, 'Bad id': 1, halo: 'x' }, decks: { a: 3, b: { comet: 2 } }, packsOpened: NaN })).toEqual({
-      cards: { comet: 3 }, decks: { b: { comet: 2 } }, packsOpened: 0,
+    expect(sanitizeCollection({ cards: { comet: 99, rogue: -1, 'Bad id': 1, halo: 'x' }, decks: { a: 3, b: { comet: 2 } }, packsOpened: NaN, wins: 2.5, paidDate: 'x', paidWins: -4 })).toEqual({
+      cards: { comet: 3 }, decks: { b: { comet: 2 } }, packsOpened: 0, wins: 2, paidDate: null, paidWins: 0,
     });
   });
 
@@ -130,6 +146,13 @@ describe('saving the collection', () => {
     const s = save({ clash: { ...emptyCollection(), cards: { comet: 1 }, packsOpened: 1 } });
     expect(hasProgress(s)).toBe(true);
     expect(normalizeSave(JSON.parse(JSON.stringify(s)))?.state.clash).toEqual(s.state.clash);
+  });
+
+  it('keeps a win made on either device when they merge', () => {
+    const before = save({ isFirstVisit: false, xp: 100, gems: 40 });
+    const after = { ...before, state: recordClashWin(before.state).state };
+    for (const m of [mergeSaves(before, after), mergeSaves(after, before)]) expect([m.state.gems, m.state.clash.wins]).toEqual([45, 1]);
+    expect(hasProgress(save({ clash: { ...emptyCollection(), wins: 1 } }))).toBe(true);
   });
 
   it('keeps gems and the cards they bought together when devices merge', () => {

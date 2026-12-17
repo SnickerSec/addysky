@@ -12,6 +12,11 @@ export interface ClashCollection {
   /** The player's version of a starter deck, keyed by starter deck ID. */
   decks: Record<string, CardCounts>;
   packsOpened: number;
+  /** Matches won against the AI. */
+  wins: number;
+  /** The day of the last win that paid gems, and how many wins have paid that day. */
+  paidDate: string | null;
+  paidWins: number;
 }
 
 export interface BoosterPack {
@@ -28,6 +33,9 @@ export interface BoosterPack {
 
 export const PACK_SIZE = 5;
 export const GEMS_PER_CARD = 8;
+/** Gems for beating the AI, for the first few wins each day. */
+export const WIN_GEMS = 5;
+export const PAID_WINS_PER_DAY = 3;
 /** A deck can't use more copies than this, so packs never hand out more either. */
 export const MAX_COPIES = 3;
 
@@ -58,7 +66,9 @@ export const BOOSTER_PACKS: BoosterPack[] = [
   },
 ];
 
-export const emptyCollection = (): ClashCollection => ({ cards: {}, decks: {}, packsOpened: 0 });
+export const emptyCollection = (): ClashCollection => ({
+  cards: {}, decks: {}, packsOpened: 0, wins: 0, paidDate: null, paidWins: 0,
+});
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const ID = /^[a-z][a-z0-9_]{0,23}$/;
@@ -80,11 +90,14 @@ export function sanitizeCollection(raw: unknown): ClashCollection {
     const clean = sanitizeCounts(list, 20);
     if (ID.test(id) && Object.keys(clean).length > 0) decks[id] = clean;
   }
-  const opened = raw.packsOpened;
+  const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
   return {
     cards: sanitizeCounts(raw.cards, MAX_COPIES),
     decks,
-    packsOpened: typeof opened === 'number' && Number.isFinite(opened) ? Math.max(0, Math.floor(opened)) : 0,
+    packsOpened: count(raw.packsOpened),
+    wins: count(raw.wins),
+    paidDate: typeof raw.paidDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.paidDate) ? raw.paidDate : null,
+    paidWins: count(raw.paidWins),
   };
 }
 
