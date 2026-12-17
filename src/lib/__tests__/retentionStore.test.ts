@@ -4,6 +4,9 @@ import {
   LEGACY_STORAGE_KEY,
   SHIELD_COST,
   STORAGE_KEY,
+  ACTIVITY_DAYS,
+  activitySummary,
+  calendarWeeks,
   awardSpireReward,
   buyBoost,
   buyShield,
@@ -18,10 +21,54 @@ import {
   recordMiss,
   recordSpireCardPlayed,
   repairStreak,
+  recordActivity,
   rollover,
   sanitizeLoadedState,
   saveState,
+  shiftKey,
 } from '../retentionStore';
+
+describe('activity history', () => {
+  const day = (d: number) => new Date(2026, 5, d, 12, 0, 0);
+
+  it('records each day practised once', () => {
+    let s = createInitialState(day(1));
+    s = recordActivity(s, day(1)).state;
+    s = recordActivity(s, day(1)).state;
+    s = recordActivity(s, day(2)).state;
+    expect(s.activeDays).toEqual(['2026-06-01', '2026-06-02']);
+    expect(activitySummary(s, day(2))).toEqual({ last30: 2, lastYear: 2, activeToday: true });
+    expect(activitySummary(s, day(3)).activeToday).toBe(false);
+  });
+
+  it('marks the days a Nebula Shield covered', () => {
+    const s = { ...createInitialState(day(1)), streakCount: 4, nebulaShields: 2, lastActiveDate: '2026-06-01', activeDays: ['2026-06-01'] };
+    const next = rollover(s, day(4));
+    expect(next.shieldedDays).toEqual(['2026-06-02', '2026-06-03']);
+    expect(next.activeDays).toEqual(['2026-06-01']);
+  });
+
+  it('fills in the current streak for saves made before the calendar', () => {
+    const old = sanitizeLoadedState({ streakCount: 3, lastActiveDate: '2026-06-10' } as never, day(11));
+    expect(old.activeDays).toEqual(['2026-06-08', '2026-06-09', '2026-06-10']);
+    // An empty calendar that was saved stays empty.
+    expect(sanitizeLoadedState({ streakCount: 3, lastActiveDate: '2026-06-10', activeDays: [] }, day(11)).activeDays).toEqual([]);
+  });
+
+  it('cleans damaged history and keeps only recent days', () => {
+    const now = day(20);
+    const tooOld = shiftKey('2026-06-20', -ACTIVITY_DAYS);
+    const s = sanitizeLoadedState({ activeDays: ['2026-06-05', 'nope', 7, '2026-06-03', '2026-06-05', '2026-07-01', tooOld] as never }, now);
+    expect(s.activeDays).toEqual(['2026-06-03', '2026-06-05']);
+  });
+
+  it('lays out whole weeks from Sunday, ending with this week', () => {
+    const days = calendarWeeks(2, new Date(2026, 11, 17, 9)); // a Thursday
+    expect(days).toHaveLength(14);
+    expect(days[0]).toBe('2026-12-06');
+    expect(days[13]).toBe('2026-12-19');
+  });
+});
 
 describe('retentionStore rollover, streaks, and progression', () => {
   it('consumes a Nebula Shield to protect a streak when 1 day is missed', () => {

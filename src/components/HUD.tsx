@@ -7,6 +7,7 @@ import { Backpack, BookOpen, Compass, Flame, Gem, GraduationCap, Lightbulb, Map,
 import { formatCountdown, useNow, useStore } from './StoreProvider';
 import { RollingNumber } from './RollingNumber';
 import { BottomSheet } from './BottomSheet';
+import { ActivityCalendar } from './ActivityCalendar';
 import { MAX_SHIELDS, dateKey, isBoostActive } from '@/lib/retentionStore';
 import { play } from '@/lib/audio';
 import { nextHudScroll, type HudScroll } from '@/lib/hudVisibility';
@@ -237,6 +238,7 @@ function StreakDetails({ onClose }: { onClose: () => void }) {
           <p className="text-xs text-haze">Best: {state.bestStreak} days</p>
         </div>
       </div>
+      <ActivityCalendar />
       <div className="rounded-2xl border border-card-line p-4">
         <div className="mb-2 flex items-center justify-between">
           <p className="font-semibold text-white">Nebula Shields</p>

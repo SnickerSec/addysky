@@ -465,6 +465,16 @@ describe('mergeSaves', () => {
     expect(mergeSaves(local, remote).state).toMatchObject({ streakCount: 13, bestStreak: 13, lastActiveDate: today });
   });
 
+  it('combines the activity calendars, and a day played anywhere is not a shield day', () => {
+    const d = (n: number) => shiftKey(today, -n);
+    const laptop = played(300, { activeDays: [d(5), d(3)], shieldedDays: [d(2)] });
+    const phone = played(200, { activeDays: [d(4), d(2)], shieldedDays: [d(1)] });
+    for (const m of [mergeSaves(laptop, phone), mergeSaves(phone, laptop)]) {
+      expect(m.state.activeDays).toEqual([d(5), d(4), d(3), d(2)]);
+      expect(m.state.shieldedDays).toEqual([d(1)]);
+    }
+  });
+
   it('keeps a live streak from the save with less XP', () => {
     const laptop = played(900, { streakCount: 10, bestStreak: 10, nebulaShields: 0, lastActiveDate: shiftKey(today, -4) });
     const phone = played(850, { streakCount: 14, bestStreak: 14, lastActiveDate: today });

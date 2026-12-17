@@ -35,6 +35,10 @@ export interface RetentionState {
   streakCount: number;
   nebulaShields: number; // 0 to 2
   lastActiveDate: string | null; // YYYY-MM-DD local date
+  /** Days the player practised, oldest first, for the activity calendar. Keeps the last ACTIVITY_DAYS days. */
+  activeDays: string[];
+  /** Missed days a Nebula Shield covered, oldest first. */
+  shieldedDays: string[];
   xpBoostExpiresAt: number | null; // Epoch ms
   completedNodeIds: string[];
   /** Which levels ('intuition' | 'class' | 'deep_dive') have been solved per node ID. */
@@ -62,6 +66,8 @@ export const MAX_SHIELDS = 2;
 export const SHIELD_COST = 50;
 export const BOOST_COST = 30;
 export const BOOST_MS = 10 * 60 * 1000;
+/** How many days of activity history a save keeps. */
+export const ACTIVITY_DAYS = 400;
 export const STORAGE_KEY = 'addysky.retention.v1';
 /** Pre-rebrand (AstraCase) identifiers, still read so existing saves and backups keep working. */
 export const LEGACY_STORAGE_KEY = 'astracase.retention.v1';
@@ -164,6 +170,8 @@ export function createInitialState(now: Date = new Date()): RetentionState {
     streakCount: 0,
     nebulaShields: 1,
     lastActiveDate: null,
+    activeDays: [],
+    shieldedDays: [],
     xpBoostExpiresAt: null,
     completedNodeIds: [],
     completedModes: {},
@@ -196,6 +204,25 @@ function isQuest(q: unknown): q is DailyQuest {
 function isNotice(n: unknown): n is Notice {
   if (!isObject(n) || typeof n.id !== 'string') return false;
   return (n.kind === 'shield_used' && Number.isFinite(n.shields)) || (n.kind === 'streak_broken' && Number.isFinite(n.lost));
+}
+
+/** Sorted, de-duplicated day keys, trimmed to the last ACTIVITY_DAYS days. */
+export function cleanDays(days: unknown, now: Date = new Date()): string[] {
+  if (!Array.isArray(days)) return [];
+  const today = dateKey(now);
+  const oldest = shiftKey(today, -(ACTIVITY_DAYS - 1));
+  const keep = days.filter((d): d is string => asDate(d) !== null && d >= oldest && d <= today);
+  return Array.from(new Set(keep)).sort();
+}
+
+/**
+ * Saves from before the activity calendar know only the current streak, so fill in its days.
+ * Some of them may have been covered by a shield rather than played; there is no way to tell.
+ */
+function backfillStreakDays(streakCount: number, lastActiveDate: string | null): string[] {
+  if (!lastActiveDate || streakCount <= 0) return [];
+  const n = Math.min(streakCount, ACTIVITY_DAYS);
+  return Array.from({ length: n }, (_, i) => shiftKey(lastActiveDate, i - n + 1));
 }
 
 /** Repairs a saved state field by field, so one damaged value can't crash the app or cost the rest. */
@@ -250,6 +277,11 @@ export function sanitizeLoadedState(parsed: Partial<RetentionState>, now: Date =
     isFirstVisit: typeof parsed.isFirstVisit === 'boolean' ? parsed.isFirstVisit : base.isFirstVisit,
     soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : base.soundEnabled,
     lastActiveDate: asDate(parsed.lastActiveDate),
+    activeDays: cleanDays(
+      parsed.activeDays === undefined ? backfillStreakDays(Number(parsed.streakCount) || 0, asDate(parsed.lastActiveDate)) : parsed.activeDays,
+      now,
+    ),
+    shieldedDays: cleanDays(parsed.shieldedDays, now),
     questDate: asDate(parsed.questDate),
     dailySkyDate: asDate(parsed.dailySkyDate),
     xpBoostExpiresAt: Number.isFinite(parsed.xpBoostExpiresAt) ? (parsed.xpBoostExpiresAt as number) : null,
@@ -384,6 +416,10 @@ export function rollover(s: RetentionState, now: Date = new Date()): RetentionSt
           ...next,
           nebulaShields: next.nebulaShields - missed,
           lastActiveDate: shiftKey(today, -1), // frozen days count as kept
+          shieldedDays: cleanDays(
+            [...next.shieldedDays, ...Array.from({ length: missed }, (_, i) => shiftKey(next.lastActiveDate as string, i + 1))],
+            now,
+          ),
           notices: [...next.notices, { kind: 'shield_used', shields: missed, id: uid() }],
         };
       } else {
@@ -421,6 +457,7 @@ export function awardXp(s: RetentionState, base: number): { state: RetentionStat
 /** Registers a learning activity today; extends the streak if this is the first today. */
 export function recordActivity(s: RetentionState, now: Date = new Date()): { state: RetentionState; extended: boolean } {
   const today = dateKey(now);
+  if (!s.activeDays.includes(today)) s = { ...s, activeDays: cleanDays([...s.activeDays, today], now) };
   if (s.lastActiveDate === today && s.streakCount > 0) return { state: s, extended: false };
   const continues = s.lastActiveDate !== null && daysBetween(s.lastActiveDate, today) === 1 && s.streakCount > 0;
   const streakCount = continues ? s.streakCount + 1 : 1;
@@ -552,6 +589,29 @@ export function repairStreak(s: RetentionState): RetentionState {
     lastActiveDate: activeToday ? today : shiftKey(today, -1),
     brokenStreak: null,
   };
+}
+
+export interface ActivitySummary {
+  /** Days practised in the last 30 days, today included. */
+  last30: number;
+  /** Days practised in the last 365 days, today included. */
+  lastYear: number;
+  activeToday: boolean;
+}
+
+export function activitySummary(s: RetentionState, now: Date = new Date()): ActivitySummary {
+  const today = dateKey(now);
+  const since = (days: number) => {
+    const from = shiftKey(today, -(days - 1));
+    return s.activeDays.filter((d) => d >= from && d <= today).length;
+  };
+  return { last30: since(30), lastYear: since(365), activeToday: s.activeDays.includes(today) };
+}
+
+/** Day keys for the last `weeks` weeks, Sunday to Saturday, ending with the current week. */
+export function calendarWeeks(weeks: number, now: Date = new Date()): string[] {
+  const start = shiftKey(dateKey(now), -(now.getDay() + (weeks - 1) * 7));
+  return Array.from({ length: weeks * 7 }, (_, i) => shiftKey(start, i));
 }
 
 export function buyShield(s: RetentionState): RetentionState | null {
