@@ -15,7 +15,8 @@ const RULER_Y = 168;
 
 type Photo = 'jan' | 'jul';
 
-export function ParallaxLab() {
+/** Called when she checks a round; `allRight` says whether every answer was right. */
+export function ParallaxLab({ onDone }: { onDone?: (allRight: boolean) => void } = {}) {
   const [round, setRound] = useState(0);
   const [photo, setPhoto] = useState<Photo>('jan');
   const [blinking, setBlinking] = useState(false);
@@ -168,6 +169,8 @@ export function ParallaxLab() {
           onClick={() => {
             setChecked(true);
             play(allOk ? 'correct' : 'wrong');
+            // Only a filled-in round counts as done.
+            if ([shift, angle, dist].every((v) => v.trim() !== '')) onDone?.(allOk);
           }}
           className="min-h-11 rounded-xl bg-mint px-4 text-sm font-bold text-ink"
         >

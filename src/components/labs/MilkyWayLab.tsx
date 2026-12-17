@@ -43,7 +43,8 @@ const SKY_STARS = (() => {
 const DUST_PATH =
   'M0 54 C40 50 70 58 110 53 S160 48 180 56 S230 60 260 52 S320 50 360 55 L360 60 C320 58 290 63 260 59 S210 66 180 62 S130 57 110 60 S50 64 0 60 Z';
 
-export function MilkyWayLab() {
+/** Called when she checks a round; `allRight` says whether every answer was right. */
+export function MilkyWayLab({ onDone }: { onDone?: (allRight: boolean) => void } = {}) {
   const [answers, setAnswers] = useState<Record<number, MilkyWayPart | ''>>({});
   const [checked, setChecked] = useState(false);
   const [infrared, setInfrared] = useState(false);
@@ -162,6 +163,7 @@ export function MilkyWayLab() {
           onClick={() => {
             setChecked(true);
             play(right === SPOTS.length ? 'correct' : 'wrong');
+            onDone?.(right === SPOTS.length);
           }}
           className="min-h-11 rounded-xl bg-mint px-4 text-sm font-bold text-ink disabled:opacity-50"
         >
