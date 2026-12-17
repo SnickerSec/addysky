@@ -1,4 +1,5 @@
 import {
+  cleanDays,
   createInitialState,
   dateKey,
   recordActivity,
@@ -133,6 +134,11 @@ export function mergeSaves(local: ProgressSave, remote: ProgressSave, now: Date 
     completedModes,
     dailyQuests: mergeQuests(base.dailyQuests, other.dailyQuests),
     dailySkyDate: latestDate(base.dailySkyDate, other.dailySkyDate),
+    activeDays: cleanDays(union(base.activeDays, other.activeDays), now),
+    // A day played on one device wasn't missed, even if the other device spent a shield on it.
+    shieldedDays: cleanDays(union(base.shieldedDays, other.shieldedDays), now).filter(
+      (d) => !base.activeDays.includes(d) && !other.activeDays.includes(d),
+    ),
   };
   return {
     state,
