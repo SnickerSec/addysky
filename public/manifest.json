@@ -20,6 +20,6 @@
     { "name": "AY 101 & 102 course guide", "short_name": "Course", "url": "/course", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Practice questions", "short_name": "Practice", "url": "/course/practice", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Daily Sky", "url": "/daily", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Games", "url": "/games", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Explore", "url": "/explore", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

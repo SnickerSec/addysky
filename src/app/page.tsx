@@ -6,8 +6,6 @@ import {
   ArrowRight,
   Check,
   ChevronDown,
-  Compass,
-  Map as MapIcon,
   Play,
   Search,
   Sparkles,
@@ -200,73 +198,6 @@ export default function StudyPage() {
             </Link>
           )}
           {hydrated && state.isFirstVisit && <RestoreLink />}
-
-          {/* ---------- Feature cards: the star map and the atlas ---------- */}
-          <section className="mt-4 grid grid-cols-2 gap-2.5" aria-label="Explore">
-            <Link
-              href="/sky"
-              onClick={() => play('tap')}
-              className="relative flex min-h-40 flex-col justify-end overflow-hidden rounded-3xl border border-nebula/45 bg-gradient-to-b from-[#1a1f45] to-card p-4 transition hover:border-nebula/80 active:scale-[0.98]"
-            >
-              <svg aria-hidden viewBox="0 0 120 70" className="pointer-events-none absolute inset-x-3 top-3 h-16 text-nebula-soft">
-                <g stroke="currentColor" strokeOpacity="0.45" strokeWidth="0.8" fill="none">
-                  <path d="M14 52 L34 30 L58 38 L80 18 L104 26" />
-                  <path d="M58 38 L66 58" />
-                </g>
-                <g fill="white">
-                  <circle cx="14" cy="52" r="1.6" />
-                  <circle cx="34" cy="30" r="2.2" />
-                  <circle cx="58" cy="38" r="1.8" />
-                  <circle cx="80" cy="18" r="2.6" />
-                  <circle cx="104" cy="26" r="1.6" />
-                  <circle cx="66" cy="58" r="1.4" />
-                  <circle cx="92" cy="50" r="0.9" opacity="0.6" />
-                  <circle cx="22" cy="12" r="0.9" opacity="0.6" />
-                </g>
-                <circle cx="80" cy="18" r="6" stroke="#fbbf24" strokeWidth="1" fill="none" />
-              </svg>
-              <span className="relative flex items-center gap-1.5 font-display text-xl text-white">
-                <Sparkles className="h-4 w-4 text-nebula-soft" aria-hidden /> Star map
-              </span>
-              <span className="relative mt-0.5 text-xs leading-snug text-slate-300">Point your phone at the sky to name what you see</span>
-            </Link>
-            <Link
-              href="/atlas"
-              onClick={() => play('tap')}
-              className="relative flex min-h-40 flex-col justify-end overflow-hidden rounded-3xl border border-gold/40 bg-gradient-to-b from-gold/15 to-card p-4 transition hover:border-gold/75 active:scale-[0.98]"
-            >
-              <svg aria-hidden viewBox="0 0 120 70" className="pointer-events-none absolute inset-x-3 top-3 h-16 text-gold">
-                <g stroke="currentColor" strokeOpacity="0.4" strokeWidth="0.8" strokeDasharray="2 2" fill="none">
-                  <path d="M12 40 L36 22 L60 44 L86 28 L108 46" />
-                </g>
-                <g fill="currentColor">
-                  <circle cx="12" cy="40" r="3" />
-                  <circle cx="36" cy="22" r="3" />
-                  <circle cx="60" cy="44" r="3" fillOpacity="0.35" />
-                  <circle cx="86" cy="28" r="3" fillOpacity="0.35" />
-                  <circle cx="108" cy="46" r="3" fillOpacity="0.35" />
-                </g>
-              </svg>
-              <span className="relative flex items-center gap-1.5 font-display text-xl text-white">
-                <MapIcon className="h-4 w-4 text-gold" aria-hidden /> Atlas
-              </span>
-              <span className="relative mt-0.5 text-xs leading-snug text-slate-300">
-                Your cases as a constellation{hydrated ? ` · ${completed.length}/${totalCases} solved` : ''}
-              </span>
-            </Link>
-            <Link
-              href="/sandbox"
-              onClick={() => play('tap')}
-              className="col-span-2 flex min-h-12 items-center gap-3 rounded-2xl border border-card-line bg-card px-4 py-2.5 transition hover:border-mint/60 active:scale-[0.99]"
-            >
-              <Compass className="h-5 w-5 shrink-0 text-mint" aria-hidden />
-              <span className="min-w-0 flex-1 text-sm">
-                <span className="font-semibold text-white">Free Lab</span>
-                <span className="text-haze"> · 11 live simulators</span>
-              </span>
-              <ArrowRight className="h-4 w-4 shrink-0 text-haze" aria-hidden />
-            </Link>
-          </section>
 
           {/* ---------- Browse by Unit + Filter ---------- */}
           <div className="mb-3 mt-7 flex flex-wrap items-center justify-between gap-2">
