@@ -1,9 +1,10 @@
 import { UNITS, type Topic, type Unit } from './units';
 
 /**
- * University of Alabama AY 101 (Intro to Astronomy) and AY 102 (its lab), laid out over the topics
- * on the Study page. The order follows UA's catalog descriptions and past AY 101 syllabi; her
- * instructor may go in a different order, so this is a guide, not her actual schedule.
+ * University of Alabama AY 101 (Introductory Astronomy) and AY 102 (its lab), laid out over the topics
+ * on the Study page. AY 102's labs and both courses' details follow the department's course pages;
+ * AY 101's order follows past syllabi. Section calendars and exam dates are in Blackboard, so this
+ * is a guide, not her actual schedule.
  *
  * Topics are referenced by their OpenStax `reading` slug in units.ts.
  */
@@ -19,15 +20,27 @@ export interface Course {
   name: string;
   credits: string;
   catalog: string;
+  /** Department course page with the official syllabus. */
+  officialUrl: string;
+  /** How the course runs, one fact per line. */
+  details: string[];
   modules: CourseModule[];
 }
 
 export const AY101: Course = {
   code: 'AY 101',
-  name: 'Intro to Astronomy',
+  name: 'Introductory Astronomy',
   credits: '3 credit hours',
   catalog:
-    'A survey of our Solar System, exoplanets, stars and how they evolve, galaxies and cosmology, and life in the Universe. Mostly descriptive, with little math.',
+    'A one-semester survey for non-majors: the history of astronomy, the Solar System and other planetary systems, and how stars, galaxies and the Universe change over time. Mostly descriptive, with little math.',
+  officialUrl:
+    'https://astronomy.ua.edu/undergraduate-program/course-resources-astronomy/astronomy-course-descriptions/ay-101-introductory-astronomy/',
+  details: [
+    'Meets 2–3 times a week, 3 hours in total.',
+    'Lectures use images from telescopes on the ground and in space.',
+    'Includes rooftop observing sessions at Gallalee Hall.',
+    'Counts toward the N (natural science) core requirement when taken with AY 102.',
+  ],
   modules: [
     {
       title: 'Our place in the universe',
@@ -58,6 +71,7 @@ export const AY101: Course = {
       readings: [
         '5-1-the-behavior-of-light',
         '5-2-the-electromagnetic-spectrum',
+        '5-3-spectroscopy-in-astronomy',
         '5-5-formation-of-spectral-lines',
         '5-6-the-doppler-effect',
         '6-1-telescopes',
@@ -92,8 +106,13 @@ export const AY101: Course = {
     },
     {
       title: 'The Sun',
-      summary: 'Its layers, sunspots and how fusion powers it.',
-      readings: ['15-1-the-structure-and-composition-of-the-sun', '15-2-the-solar-cycle', '16-2-mass-energy-and-the-theory-of-relativity'],
+      summary: 'Its layers, sunspots, flares and how fusion powers it.',
+      readings: [
+        '15-1-the-structure-and-composition-of-the-sun',
+        '15-2-the-solar-cycle',
+        '15-3-solar-activity-above-the-photosphere',
+        '16-2-mass-energy-and-the-theory-of-relativity',
+      ],
     },
     {
       title: 'Measuring stars',
@@ -138,8 +157,8 @@ export const AY101: Course = {
     },
     {
       title: 'The Big Bang',
-      summary: 'The first moments, the oldest light and inflation.',
-      readings: ['29-3-the-beginning-of-the-universe', '29-4-the-cosmic-microwave-background', '29-6-the-inflationary-universe'],
+      summary: 'Why the sky is dark at night, the first moments, the oldest light and inflation.',
+      readings: ['29-1-the-age-of-the-universe', '29-3-the-beginning-of-the-universe', '29-4-the-cosmic-microwave-background', '29-6-the-inflationary-universe'],
     },
     {
       title: 'Dark matter and dark energy',
@@ -156,50 +175,69 @@ export const AY101: Course = {
 
 export const AY102: Course = {
   code: 'AY 102',
-  name: 'Intro Astronomy Lab',
-  credits: '1 credit hour, taken with AY 101',
+  name: 'Introductory Astronomy Lab',
+  credits: '1 credit hour, with AY 101',
   catalog:
-    'Indoor, hands-on labs: stellar spectra, H-R diagrams, the celestial sphere, and images of the Moon, the Sun, star clusters, nebulae, galaxies and galaxy clusters.',
+    'Hands-on indoor labs on the sky, telescopes, the Moon, the Sun, stars, star clusters and galaxies. Take it with AY 101 or after it.',
+  officialUrl:
+    'https://astronomy.ua.edu/undergraduate-program/course-resources-astronomy/astronomy-course-descriptions/ay-102-introductory-astronomy-laboratory/',
+  details: [
+    'Meets once a week for 3 hours in Gallalee Hall.',
+    'Plan on about an hour of prep before each lab.',
+    'Each session: a short intro, group work, then a lab report due before you leave.',
+    'Bring the AY 102 lab manual, a scientific calculator, a registered clicker, and your AY 101 book and notes.',
+    'Grade: 60% lab exercises, 40% three quizzes.',
+  ],
   modules: [
     {
-      title: 'The celestial sphere',
-      summary: 'Finding things on the sky’s map, and following the Sun through the year.',
+      title: 'The sky and the Sun’s yearly path',
+      summary: 'How the sky looks from Tuscaloosa, and how the Sun’s path shifts with the seasons.',
       readings: ['2-1-the-sky-above', '4-2-the-seasons'],
     },
     {
-      title: 'Classifying stellar spectra',
-      summary: 'Sort stars into O B A F G K M by their absorption lines.',
-      readings: ['17-3-the-spectra-of-stars-and-brown-dwarfs', '5-5-formation-of-spectral-lines', '5-2-the-electromagnetic-spectrum'],
+      title: 'Lenses and telescopes',
+      summary: 'How lenses focus light, and why a bigger telescope sees fainter and sharper.',
+      readings: ['6-1-telescopes', '5-1-the-behavior-of-light'],
     },
     {
-      title: 'The H-R diagram',
-      summary: 'Plot luminosity against temperature and read off what kind of star each one is.',
-      readings: ['18-4-the-h-r-diagram', '17-1-the-brightness-of-stars', '22-1-evolution-from-the-main-sequence-to-red-giants'],
+      title: 'Parallax',
+      summary: 'Measure how far away a star is from how it shifts against the background.',
+      readings: ['19-2-surveying-the-stars'],
     },
     {
-      title: 'Images of the Moon',
+      title: 'The Moon’s surface',
       summary: 'Maria, highlands and craters, and dating a surface by counting craters.',
       readings: ['9-2-the-lunar-surface', '9-3-impact-craters', '4-5-phases-and-motions-of-the-moon'],
     },
     {
-      title: 'Images of the Sun',
-      summary: 'Sunspots, the solar cycle and the Sun’s layers.',
-      readings: ['15-1-the-structure-and-composition-of-the-sun', '15-2-the-solar-cycle'],
+      title: 'Light spectra and the Sun’s spectrum',
+      summary: 'Spread light into its colors and identify elements from their lines.',
+      readings: ['5-3-spectroscopy-in-astronomy', '5-5-formation-of-spectral-lines', '5-2-the-electromagnetic-spectrum'],
     },
     {
-      title: 'Star clusters',
-      summary: 'Use a cluster’s H-R diagram to estimate how old it is.',
-      readings: ['22-2-star-clusters', '22-1-evolution-from-the-main-sequence-to-red-giants'],
+      title: 'The Sun and solar activity',
+      summary: 'Sunspots, the solar cycle, flares and the corona.',
+      readings: ['15-1-the-structure-and-composition-of-the-sun', '15-2-the-solar-cycle', '15-3-solar-activity-above-the-photosphere'],
     },
     {
-      title: 'Nebulae',
-      summary: 'Tell emission, reflection and dark nebulae apart, and spot star birth and death.',
-      readings: ['20-1-the-interstellar-medium', '21-1-star-formation', '23-1-the-death-of-low-mass-stars'],
+      title: 'How the planets move',
+      summary: 'Retrograde motion, Kepler’s laws and Newton’s gravity.',
+      readings: ['2-2-ancient-astronomy', '3-1-the-laws-of-planetary-motion', '3-2-newtons-great-synthesis'],
     },
     {
-      title: 'Galaxies and galaxy clusters',
-      summary: 'Classify galaxies by shape and see how they gather into clusters.',
-      readings: ['26-2-types-of-galaxies', '28-3-the-distribution-of-galaxies-in-space', '26-5-the-expanding-universe'],
+      title: 'Brightness, H-R diagrams and spectral types',
+      summary: 'Sort stars by brightness, temperature and spectral class.',
+      readings: ['17-1-the-brightness-of-stars', '17-3-the-spectra-of-stars-and-brown-dwarfs', '18-4-the-h-r-diagram'],
+    },
+    {
+      title: 'Globular clusters and the Milky Way',
+      summary: 'Use where globular clusters sit to find the center of our galaxy.',
+      readings: ['22-2-star-clusters', '25-1-the-architecture-of-the-galaxy'],
+    },
+    {
+      title: 'Galaxies and cosmic expansion',
+      summary: 'Classify galaxies, find clusters, and measure how fast galaxies move away.',
+      readings: ['26-2-types-of-galaxies', '28-3-the-distribution-of-galaxies-in-space', '5-6-the-doppler-effect', '26-5-the-expanding-universe'],
     },
   ],
 };

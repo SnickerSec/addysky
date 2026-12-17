@@ -27,3 +27,12 @@ describe('UA course guide', () => {
     expect(searchTopics('galileo')[0].topic.title).toBe('Copernicus and Galileo');
   });
 });
+
+describe('AY 102 labs', () => {
+  it('lists all ten department labs', () => {
+    expect(UA_COURSES[1].modules).toHaveLength(10);
+  });
+  it('Olbers’ paradox is searchable', () => {
+    expect(searchTopics('olbers')[0].topic.title).toBe('Why is the sky dark at night?');
+  });
+});

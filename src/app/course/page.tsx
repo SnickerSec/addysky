@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { ArrowLeft, Check, ChevronDown, FlaskConical, GraduationCap } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, ExternalLink, FlaskConical, GraduationCap } from 'lucide-react';
 import { useStore } from '@/components/StoreProvider';
 import { TopicRow, isDone, isTopicMastered } from '@/components/TopicRow';
 import { UA_COURSES, courseTopics, type Course } from '@/data/uaCourse';
@@ -58,6 +58,11 @@ export default function CoursePage() {
         <div className="mt-4 rounded-3xl border border-card-line bg-card p-4">
           <p className="text-xs font-semibold uppercase tracking-wider text-nebula-soft">{course.credits}</p>
           <p className="mt-1 text-sm leading-relaxed text-slate-300">{course.catalog}</p>
+          <ul className="mt-3 list-disc space-y-1 pl-5 text-sm leading-relaxed text-slate-300 marker:text-haze">
+            {course.details.map((d) => (
+              <li key={d}>{d}</li>
+            ))}
+          </ul>
           <p className="mt-3 flex gap-2 text-sm leading-relaxed text-slate-300">
             {isLab ? (
               <>
@@ -67,7 +72,8 @@ export default function CoursePage() {
                   <Link href="/sandbox" className="font-semibold text-mint underline underline-offset-2">
                     Free Lab
                   </Link>
-                  . The star spectra and H-R diagram simulators match two of the labs closely.
+                  . The telescope, Kepler orbit, star spectra and H-R diagram simulators match labs closely. Labs use a calculator, so
+                  try the <b className="text-white">Class</b> level practice problems too.
                 </span>
               </>
             ) : (
@@ -120,9 +126,17 @@ export default function CoursePage() {
           })}
         </ol>
 
-        <p className="mt-5 text-sm leading-relaxed text-haze">
-          Built from UA’s course catalog and past AY 101 syllabi. Your instructor may cover topics in a different order or use a different
-          textbook, so go by your own syllabus for dates and exams.
+        <a
+          href={course.officialUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-500 px-4 text-sm font-semibold text-slate-200 transition hover:border-white"
+        >
+          <ExternalLink className="h-4 w-4" aria-hidden /> Official {course.code} course page
+        </a>
+        <p className="mt-3 text-sm leading-relaxed text-haze">
+          Built from the Physics &amp; Astronomy department’s course pages and past syllabi. Each instructor posts the section’s calendar,
+          exam dates and grading in Blackboard Learn, so go by that for dates.
         </p>
       </div>
     </div>

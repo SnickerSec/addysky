@@ -62,6 +62,7 @@ export const UNITS: Unit[] = [
       { title: 'Color and temperature', blurb: 'Use a star’s color as a thermometer.', keywords: 'colour wien law blackbody peak wavelength stefan boltzmann', reading: '5-2-the-electromagnetic-spectrum', nodeId: '2.1' },
       { title: 'Spectral lines and star types', blurb: 'Read the barcode hidden in starlight.', keywords: 'spectra spectrum absorption hydrogen balmer obafgkm class elements', reading: '17-3-the-spectra-of-stars-and-brown-dwarfs', nodeId: '2.2' },
       { title: 'Atoms and spectral lines', blurb: 'Why each element absorbs and emits its own colors.', keywords: 'atom electron energy level emission absorption kirchhoff photon', reading: '5-5-formation-of-spectral-lines' },
+      { title: 'Spectroscopy and the Sun’s spectrum', blurb: 'Spread sunlight into a rainbow and read the dark lines.', keywords: 'spectroscope spectrum prism fraunhofer solar dark lines composition', reading: '5-3-spectroscopy-in-astronomy' },
       { title: 'How light behaves', blurb: 'Waves, photons and the inverse-square law.', keywords: 'wavelength frequency photon wave inverse square diffraction resolution', reading: '5-1-the-behavior-of-light', nodeId: '8.2' },
       { title: 'Doppler shift', blurb: 'How light shows whether something is coming or going.', keywords: 'doppler effect redshift blueshift radial velocity', reading: '5-6-the-doppler-effect', nodeId: '5.1' },
       { title: 'Telescopes', blurb: 'Why bigger mirrors see fainter, sharper things.', keywords: 'mirror lens resolution refractor reflector hubble webb jwst aperture', reading: '6-1-telescopes', nodeId: '8.1' },
@@ -105,6 +106,7 @@ export const UNITS: Unit[] = [
     topics: [
       { title: 'The Sun', blurb: 'The layers of our nearest star.', keywords: 'photosphere corona chromosphere sunspot solar', reading: '15-1-the-structure-and-composition-of-the-sun' },
       { title: 'Sunspots and the solar cycle', blurb: 'Why the Sun’s surface changes every 11 years.', keywords: 'sunspot solar cycle magnetic field 11 year flare activity', reading: '15-2-the-solar-cycle' },
+      { title: 'Solar flares and the corona', blurb: 'Explosions and hot gas above the Sun’s surface.', keywords: 'flare prominence corona coronal mass ejection solar wind activity', reading: '15-3-solar-activity-above-the-photosphere' },
       { title: 'Nuclear fusion', blurb: 'How stars turn mass into light.', keywords: 'energy proton helium hydrogen e=mc2 core', reading: '16-2-mass-energy-and-the-theory-of-relativity' },
       { title: 'Brightness and magnitude', blurb: 'Why a bright star isn’t always a powerful one.', keywords: 'luminosity apparent magnitude flux', reading: '17-1-the-brightness-of-stars' },
       { title: 'Parallax and distance', blurb: 'Measure how far away a star is.', keywords: 'parsec light year triangulation', reading: '19-2-surveying-the-stars' },
@@ -134,6 +136,7 @@ export const UNITS: Unit[] = [
       { title: 'How galaxies change over time', blurb: 'Looking back in time to see galaxies grow and merge.', keywords: 'galaxy evolution merger collision distant young lookback time', reading: '28-1-observations-of-distant-galaxies' },
       { title: 'Galaxy clusters and cosmic structure', blurb: 'How galaxies gather into clusters, walls and voids.', keywords: 'cluster supercluster local group void filament large scale structure', reading: '28-3-the-distribution-of-galaxies-in-space' },
       { title: 'Dark matter', blurb: 'The mass we can detect but can’t see.', keywords: 'rotation curve invisible mass', reading: '28-4-the-challenge-of-dark-matter' },
+      { title: 'Why is the sky dark at night?', blurb: 'Olbers’ paradox, and how the universe’s age answers it.', keywords: 'olbers paradox dark night sky age universe finite', reading: '29-1-the-age-of-the-universe' },
       { title: 'The Big Bang', blurb: 'What we know about the first moments.', keywords: 'beginning origin age universe inflation', reading: '29-3-the-beginning-of-the-universe' },
       { title: 'Inflation', blurb: 'The very fast expansion in the universe’s first instant.', keywords: 'inflation flatness horizon problem early universe', reading: '29-6-the-inflationary-universe' },
       { title: 'Cosmic microwave background', blurb: 'The oldest light there is.', keywords: 'cmb radiation big bang', reading: '29-4-the-cosmic-microwave-background' },
