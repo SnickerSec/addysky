@@ -475,6 +475,18 @@ describe('mergeSaves', () => {
     }
   });
 
+  it('keeps the newer answer to each practice question from either device', () => {
+    const laptop = played(300, { practice: { q1: { right: false, at: 100 }, q2: { right: true, at: 50 } } });
+    const phone = played(200, { practice: { q1: { right: true, at: 200 }, q3: { right: false, at: 10 } } });
+    for (const m of [mergeSaves(laptop, phone), mergeSaves(phone, laptop)]) {
+      expect(m.state.practice).toEqual({ q1: { right: true, at: 200 }, q2: { right: true, at: 50 }, q3: { right: false, at: 10 } });
+    }
+  });
+
+  it('treats practice answers alone as progress worth keeping', () => {
+    expect(hasProgress(save({ practice: { q1: { right: true, at: 1 } } }))).toBe(true);
+  });
+
   it('keeps a live streak from the save with less XP', () => {
     const laptop = played(900, { streakCount: 10, bestStreak: 10, nebulaShields: 0, lastActiveDate: shiftKey(today, -4) });
     const phone = played(850, { streakCount: 14, bestStreak: 14, lastActiveDate: today });

@@ -22,11 +22,37 @@ import {
   recordSpireCardPlayed,
   repairStreak,
   recordActivity,
+  recordPracticeAnswer,
+  finishPracticeSet,
+  sanitizePractice,
   rollover,
   sanitizeLoadedState,
   saveState,
   shiftKey,
 } from '../retentionStore';
+
+describe('practice answers', () => {
+  it('keeps the latest answer to each question', () => {
+    let s = createInitialState();
+    s = recordPracticeAnswer(s, 'q1', false, new Date(1000));
+    s = recordPracticeAnswer(s, 'q1', true, new Date(2000));
+    s = recordPracticeAnswer(s, 'q2', false, new Date(3000));
+    expect(s.practice).toEqual({ q1: { right: true, at: 2000 }, q2: { right: false, at: 3000 } });
+    // Answering alone doesn't keep the streak; finishing the set does.
+    expect(s.activeDays).toEqual([]);
+    const done = finishPracticeSet(s, new Date(2026, 5, 1, 12));
+    expect(done.streakExtended).toBe(true);
+    expect(done.state.activeDays).toEqual(['2026-06-01']);
+  });
+
+  it('drops damaged answers when loading', () => {
+    expect(sanitizePractice({ a: { right: true, at: 5 }, b: { right: 'yes', at: 5 }, c: { right: false }, d: 3 })).toEqual({
+      a: { right: true, at: 5 },
+    });
+    expect(sanitizePractice([1, 2])).toEqual({});
+    expect(sanitizeLoadedState({}).practice).toEqual({});
+  });
+});
 
 describe('activity history', () => {
   const day = (d: number) => new Date(2026, 5, d, 12, 0, 0);

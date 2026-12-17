@@ -2,10 +2,19 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ArrowLeft, BookOpen, ChevronRight, RotateCcw, Target } from 'lucide-react';
+import { ArrowLeft, BookOpen, ChevronRight, Flame, RotateCcw, Target } from 'lucide-react';
+import { useStore } from '@/components/StoreProvider';
 import { QuizCard } from '@/components/QuizCard';
 import { topicByReading } from '@/data/uaCourse';
-import { PRACTICE_SETS, asReviewQuestion, practiceSet, questionsFor, type PracticeQuestion, type PracticeSet } from '@/data/uaPractice';
+import {
+  PRACTICE_SETS,
+  asReviewQuestion,
+  practiceSet,
+  questionsFor,
+  setProgress,
+  type PracticeQuestion,
+  type PracticeSet,
+} from '@/data/uaPractice';
 import { readingSection, readingUrl } from '@/data/units';
 import { play } from '@/lib/audio';
 
@@ -28,6 +37,15 @@ function shuffle<T>(items: T[]): T[] {
 
 export default function PracticePage() {
   const [session, setSession] = useState<Session | null>(null);
+  const { recordPracticeAnswer, finishPracticeSet } = useStore();
+  const [streakExtended, setStreakExtended] = useState(false);
+  const finished = !!session && session.index >= session.questions.length;
+
+  // Finishing any set, or a retry, counts as studying today.
+  useEffect(() => {
+    if (finished) setStreakExtended(finishPracticeSet().streakExtended);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finished, session?.attempt, session?.set.id]);
 
   const start = (set: PracticeSet, questions = questionsFor(set), attempt = 0) => {
     play('tap');
@@ -41,7 +59,7 @@ export default function PracticePage() {
     if (set) setSession({ set, questions: shuffle(questionsFor(set)), index: 0, missed: [], attempt: 0 });
   }, []);
 
-  if (!session) return <SetPicker onPick={(s) => start(s)} />;
+  if (!session) return <SetPicker onPick={(s, qs) => start(s, qs)} />;
 
   const { set, questions, index, missed, attempt } = session;
   const done = index >= questions.length;
@@ -79,7 +97,7 @@ export default function PracticePage() {
             question={asReviewQuestion(questions[index])}
             salt={String(attempt)}
             focusOnMount={index > 0}
-            onAnswered={() => undefined}
+            onAnswered={(correct) => recordPracticeAnswer(questions[index].id, correct)}
             continueLabel={() => (index + 1 < questions.length ? 'Next question' : 'See results')}
             onContinue={(correct) =>
               setSession({ ...session, index: index + 1, missed: correct ? missed : [...missed, questions[index]] })
@@ -87,14 +105,24 @@ export default function PracticePage() {
           />
         </section>
       ) : (
-        <Results session={session} onRetry={(qs) => start(set, qs, attempt + 1)} />
+        <Results session={session} streakExtended={streakExtended} onRetry={(qs) => start(set, qs, attempt + 1)} />
       )}
     </div>
   );
 }
 
-function Results({ session, onRetry }: { session: Session; onRetry: (qs: PracticeQuestion[]) => void }) {
+function Results({
+  session,
+  streakExtended,
+  onRetry,
+}: {
+  session: Session;
+  streakExtended: boolean;
+  onRetry: (qs: PracticeQuestion[]) => void;
+}) {
+  const { state } = useStore();
   const { set, questions, missed } = session;
+  const progress = setProgress(set, state.practice);
   const score = questions.length - missed.length;
   const perfect = missed.length === 0;
   const missedReadings = [...new Set(missed.map((q) => q.reading))];
@@ -107,6 +135,16 @@ function Results({ session, onRetry }: { session: Session; onRetry: (qs: Practic
         <p className="mt-1 text-sm text-slate-300">
           {perfect ? 'Every one right. You could explain this module to someone else.' : 'Review the topics below, then try the ones you missed again.'}
         </p>
+        {(questions.length !== progress.total || progress.right !== score) && (
+          <p className="mt-2 text-xs text-haze">
+            {progress.right} of {progress.total} in this set answered right so far
+          </p>
+        )}
+        {streakExtended && (
+          <p className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-orange-300">
+            <Flame className="h-4 w-4 fill-orange-400 text-orange-400" aria-hidden /> Streak kept for today
+          </p>
+        )}
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           {!perfect && (
             <button type="button" onClick={() => onRetry(missed)} className="min-h-11 rounded-xl bg-gold px-4 text-sm font-bold text-ink">
@@ -156,7 +194,16 @@ function Results({ session, onRetry }: { session: Session; onRetry: (qs: Practic
   );
 }
 
-function SetPicker({ onPick }: { onPick: (s: PracticeSet) => void }) {
+function lastPractised(at: number, now = Date.now()): string {
+  const days = Math.floor((new Date(now).setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 86400000);
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 7) return `${days} days ago`;
+  return new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+function SetPicker({ onPick }: { onPick: (s: PracticeSet, questions?: PracticeQuestion[]) => void }) {
+  const { state, hydrated } = useStore();
   return (
     <div className="mx-auto max-w-2xl px-4 pb-8 pt-5 md:pt-8">
       <Link href="/course" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-haze hover:text-white">
@@ -174,19 +221,53 @@ function SetPicker({ onPick }: { onPick: (s: PracticeSet) => void }) {
         <section key={course} className="mt-6">
           <h2 className="font-display text-xl text-white">{course === 'AY 102' ? 'AY 102 lab quizzes' : 'AY 101 modules'}</h2>
           <ul className="mt-2 divide-y divide-card-line rounded-3xl border border-card-line bg-card px-4">
-            {PRACTICE_SETS.filter((s) => s.course === course).map((s) => (
-              <li key={s.id}>
-                <button type="button" onClick={() => onPick(s)} className="flex min-h-14 w-full items-center gap-3 py-3 text-left">
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-semibold text-white">{s.title}</span>
-                    <span className="block text-xs text-haze">
-                      {s.subtitle} · {questionsFor(s).length} questions
+            {PRACTICE_SETS.filter((s) => s.course === course).map((s) => {
+              const p = setProgress(s, hydrated ? state.practice : {});
+              const started = p.answered > 0;
+              const left = p.toDo.length;
+              return (
+                <li key={s.id} className="py-3">
+                  <button type="button" onClick={() => onPick(s)} className="flex min-h-11 w-full items-center gap-3 text-left">
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold text-white">{s.title}</span>
+                      <span className="block text-xs text-haze">
+                        {s.subtitle} · {p.total} questions
+                        {started && p.lastAt !== null && ` · last practised ${lastPractised(p.lastAt)}`}
+                      </span>
                     </span>
-                  </span>
-                  <ChevronRight className="h-5 w-5 shrink-0 text-haze" aria-hidden />
-                </button>
-              </li>
-            ))}
+                    {started && (
+                      <span className={`shrink-0 font-mono text-sm tabular-nums ${left === 0 ? 'text-mint' : 'text-slate-200'}`}>
+                        {p.right}/{p.total}
+                      </span>
+                    )}
+                    <ChevronRight className="h-5 w-5 shrink-0 text-haze" aria-hidden />
+                  </button>
+                  {started && (
+                    <div className="mt-2 flex items-center gap-3">
+                      <div
+                        className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10"
+                        role="progressbar"
+                        aria-label={`${s.title}: ${p.right} of ${p.total} right`}
+                        aria-valuemin={0}
+                        aria-valuemax={p.total}
+                        aria-valuenow={p.right}
+                      >
+                        <div className={`h-full rounded-full ${left === 0 ? 'bg-mint' : 'bg-gold'}`} style={{ width: `${(p.right / p.total) * 100}%` }} />
+                      </div>
+                      {left > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => onPick(s, p.toDo)}
+                          className="min-h-9 shrink-0 rounded-lg bg-gold/15 px-3 text-xs font-bold text-gold"
+                        >
+                          {left === p.total - p.answered ? `Try the ${left} new` : `Practise the ${left} to go`}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </section>
       ))}

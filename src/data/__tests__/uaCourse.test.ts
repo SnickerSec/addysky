@@ -75,3 +75,14 @@ describe('UA practice questions', () => {
     for (const s of PRACTICE_SETS) expect(questionsFor(s).length, s.id).toBeGreaterThanOrEqual(s.course === 'AY 102' ? 12 : 4);
   });
 });
+
+describe('practice progress', () => {
+  it('counts the latest answers and lists what is left to do', async () => {
+    const { PRACTICE_SETS, questionsFor, setProgress } = await import('../uaPractice');
+    const set = PRACTICE_SETS[0];
+    const [a, b, ...rest] = questionsFor(set);
+    const p = setProgress(set, { [a.id]: { right: true, at: 10 }, [b.id]: { right: false, at: 20 }, other: { right: true, at: 99 } });
+    expect(p).toMatchObject({ total: rest.length + 2, answered: 2, right: 1, lastAt: 20 });
+    expect(p.toDo.map((q) => q.id)).toEqual([b, ...rest].map((q) => q.id));
+  });
+});

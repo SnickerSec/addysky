@@ -1,4 +1,5 @@
 import type { ReviewQuestion } from './curriculum';
+import type { PracticeAnswer } from '@/lib/retentionStore';
 import { AY101, AY102, type CourseModule } from './uaCourse';
 
 /**
@@ -16,6 +17,11 @@ export interface PracticeQuestion {
   explanation: string;
 }
 
+/**
+ * Players' answers are saved by question ID, which numbers each reading's questions in order
+ * (`ua-4.2-1`, `ua-4.2-2`…). Add new questions after a reading's existing ones; reordering or
+ * removing one moves saved answers onto the wrong question.
+ */
 const BANK: Array<[reading: string, prompt: string, right: string, wrong: [string, string, string], why: string]> = [
   // Our place in the universe
   ['1-6-a-tour-of-the-universe', 'When you look at a galaxy 2 million light-years away, you see it', 'as it was 2 million years ago', ['as it is right now', 'as it will be in 2 million years', 'as it was 2 million light-years ago, which is a distance, not a time'], 'Light takes time to travel. A light-year is the distance light covers in a year, so light from 2 million light-years away left 2 million years ago.'],
@@ -208,4 +214,34 @@ export function questionsFor(set: PracticeSet): PracticeQuestion[] {
 /** QuizCard takes the review-bank shape; the correct option is always index 0 here. */
 export function asReviewQuestion(q: PracticeQuestion): ReviewQuestion {
   return { id: q.id, nodeId: q.reading, prompt: q.prompt, options: q.options, correct: 0, explanation: q.explanation };
+}
+
+export interface SetProgress {
+  total: number;
+  /** Questions answered at least once. */
+  answered: number;
+  /** Questions whose latest answer was right. */
+  right: number;
+  /** When a question in the set was last answered, epoch ms. */
+  lastAt: number | null;
+  /** Questions not yet answered, or whose latest answer was wrong. */
+  toDo: PracticeQuestion[];
+}
+
+export function setProgress(set: PracticeSet, answers: Record<string, PracticeAnswer>): SetProgress {
+  const qs = questionsFor(set);
+  let answered = 0;
+  let right = 0;
+  let lastAt: number | null = null;
+  const toDo: PracticeQuestion[] = [];
+  for (const q of qs) {
+    const a = answers[q.id];
+    if (a) {
+      answered++;
+      if (a.right) right++;
+      lastAt = Math.max(lastAt ?? 0, a.at);
+    }
+    if (!a?.right) toDo.push(q);
+  }
+  return { total: qs.length, answered, right, lastAt, toDo };
 }

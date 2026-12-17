@@ -56,7 +56,18 @@ export interface RetentionState {
   profile: PlayerProfile | null;
   /** Astral Clash cards from booster packs, and the decks built with them. */
   clash: ClashCollection;
+  /** The latest answer to each course-guide practice question, by question ID. */
+  practice: Record<string, PracticeAnswer>;
 }
+
+export interface PracticeAnswer {
+  right: boolean;
+  /** Epoch ms, so two devices' answers can be merged by keeping the newer one. */
+  at: number;
+}
+
+/** More than the question bank holds, so a damaged save can't grow without limit. */
+export const MAX_PRACTICE_ANSWERS = 1000;
 
 export type Notice =
   | { kind: 'shield_used'; shields: number; id: string }
@@ -185,6 +196,7 @@ export function createInitialState(now: Date = new Date()): RetentionState {
     bestStreak: 0,
     profile: null,
     clash: emptyCollection(),
+    practice: {},
   };
 }
 
@@ -225,6 +237,24 @@ function backfillStreakDays(streakCount: number, lastActiveDate: string | null):
   return Array.from({ length: n }, (_, i) => shiftKey(lastActiveDate, i - n + 1));
 }
 
+export function sanitizePractice(raw: unknown): Record<string, PracticeAnswer> {
+  if (!isObject(raw)) return {};
+  const ok = Object.entries(raw).filter(
+    (e): e is [string, PracticeAnswer] =>
+      e[0].length <= 80 && isObject(e[1]) && typeof e[1].right === 'boolean' && Number.isFinite(e[1].at),
+  );
+  // Keep the newest answers if there are too many.
+  ok.sort((a, b) => b[1].at - a[1].at);
+  return Object.fromEntries(ok.slice(0, MAX_PRACTICE_ANSWERS).map(([id, a]) => [id, { right: a.right, at: a.at }]));
+}
+
+/** Keeps the newer answer to each question. */
+export function mergePractice(a: Record<string, PracticeAnswer>, b: Record<string, PracticeAnswer>): Record<string, PracticeAnswer> {
+  const out = { ...a };
+  for (const [id, ans] of Object.entries(b)) if (!out[id] || ans.at > out[id].at) out[id] = ans;
+  return sanitizePractice(out);
+}
+
 /** Repairs a saved state field by field, so one damaged value can't crash the app or cost the rest. */
 export function sanitizeLoadedState(parsed: Partial<RetentionState>, now: Date = new Date()): RetentionState {
   const base = createInitialState(now);
@@ -256,6 +286,7 @@ export function sanitizeLoadedState(parsed: Partial<RetentionState>, now: Date =
     ...parsed,
     profile: sanitizeProfile(parsed.profile),
     clash: sanitizeCollection(parsed.clash),
+    practice: sanitizePractice(parsed.practice),
     mathMode: savedMode ?? base.mathMode,
     xp: typeof parsed.xp === 'number' && Number.isFinite(parsed.xp) ? Math.max(0, Math.round(parsed.xp)) : base.xp,
     gems: typeof parsed.gems === 'number' && Number.isFinite(parsed.gems) ? Math.max(0, Math.round(parsed.gems)) : base.gems,
@@ -589,6 +620,17 @@ export function repairStreak(s: RetentionState): RetentionState {
     lastActiveDate: activeToday ? today : shiftKey(today, -1),
     brokenStreak: null,
   };
+}
+
+/** Remembers the answer to one practice question. Doesn't count as the day's practice on its own. */
+export function recordPracticeAnswer(s: RetentionState, questionId: string, right: boolean, now: Date = new Date()): RetentionState {
+  return { ...s, practice: sanitizePractice({ ...s.practice, [questionId]: { right, at: now.getTime() } }) };
+}
+
+/** Finishing a practice set counts as studying today, like the Daily Sky. */
+export function finishPracticeSet(s: RetentionState, now: Date = new Date()): { state: RetentionState; streakExtended: boolean } {
+  const act = recordActivity(s, now);
+  return { state: act.state, streakExtended: act.extended };
 }
 
 export interface ActivitySummary {

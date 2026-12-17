@@ -42,3 +42,6 @@ uncommitted changes alone.
   It can't save anything itself: it messages `src/components/ClashFrame.tsx`, which goes through the
   store. Card IDs in `src/lib/clash.ts` (booster packs) must match `CARDS` in the page, and players
   own cards by ID, so don't rename or remove them.
+- Course-guide practice answers are saved by question ID, and the IDs in `src/data/uaPractice.ts`
+  count each reading's questions in order. Add questions after a reading's existing ones; don't
+  reorder or remove them.
