@@ -10,7 +10,8 @@ const C = 150;
 const R = 128;
 const rad = (d: number) => (d * Math.PI) / 180;
 
-export function SunspotLab() {
+/** Called when she checks a round; `allRight` says whether every answer was right. */
+export function SunspotLab({ onDone }: { onDone?: (allRight: boolean) => void } = {}) {
   const [round, setRound] = useState(0);
   const [day, setDay] = useState(0);
   const [moved, setMoved] = useState('');
@@ -136,6 +137,8 @@ export function SunspotLab() {
           onClick={() => {
             setChecked(true);
             play(allOk ? 'correct' : 'wrong');
+            // Only a filled-in round counts as done.
+            if ([moved, rate, period].every((v) => v.trim() !== '')) onDone?.(allOk);
           }}
           className="min-h-11 rounded-xl bg-mint px-4 text-sm font-bold text-ink"
         >

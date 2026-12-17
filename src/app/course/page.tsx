@@ -7,7 +7,7 @@ import { useStore } from '@/components/StoreProvider';
 import { TopicRow, isDone, isTopicMastered } from '@/components/TopicRow';
 import { UA_COURSES, courseTopics, topicByReading, type Course } from '@/data/uaCourse';
 import { setProgress } from '@/data/uaPractice';
-import { modulePracticeSet } from '@/data/studyPlan';
+import { isLabDone, labActivityId, modulePracticeSet } from '@/data/studyPlan';
 import { StudyPlanCard } from '@/components/StudyPlanCard';
 import { readingSection } from '@/data/units';
 import { ReadingLink } from '@/components/ReadingLink';
@@ -57,51 +57,59 @@ export default function CoursePage() {
 
       <div role="tabpanel" aria-label={`${course.code} ${course.name}`}>
         <StudyPlanCard course={course} />
-        <div className="mt-4 rounded-3xl border border-card-line bg-card p-4">
-          <p className="text-xs font-semibold uppercase tracking-wider text-nebula-soft">{course.credits}</p>
-          <p className="mt-1 text-sm leading-relaxed text-slate-300">{course.catalog}</p>
-          <ul className="mt-3 list-disc space-y-1 pl-5 text-sm leading-relaxed text-slate-300 marker:text-haze">
-            {course.details.map((d) => (
-              <li key={d}>{d}</li>
-            ))}
-          </ul>
-          <p className="mt-3 flex gap-2 text-sm leading-relaxed text-slate-300">
-            {isLab ? (
-              <>
-                <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-mint" aria-hidden />
-                <span>
-                  Every lab below has a hands-on activity: try it before the lab. Six are{' '}
-                  <Link href="/course/labs" className="font-semibold text-mint underline underline-offset-2">
-                    lab activities
-                  </Link>{' '}
-                  that work like the lab’s own exercises, and the rest open the matching simulator in the Free Lab. The{' '}
-                  <b className="text-white">Class</b> level practice problems are good prep for the lab quizzes. Your own section’s syllabus is in UA’s{' '}
-                  <a href="https://syllabi.ua.edu/front/#/Browse" target="_blank" rel="noopener noreferrer" className="font-semibold text-mint underline underline-offset-2">
-                    syllabus repository
-                  </a>
-                  .
-                </span>
-              </>
-            ) : (
-              <>
-                <GraduationCap className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden />
-                <span>
-                  AY 101 uses very little math, so the <b className="text-white">Intuition</b> level of each activity matches it best. Try{' '}
-                  <b className="text-white">Class</b> level when you want practice problems. For exam prep, see{' '}
-                  <a
-                    href="https://pages.astronomy.ua.edu/keel/ay101/hints.html"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-semibold text-gold underline underline-offset-2"
-                  >
-                    how to study for AY 101, from a UA astronomy professor
-                  </a>
-                  .
-                </span>
-              </>
-            )}
-          </p>
-        </div>
+        {/* Course facts, closed by default so the study plan and modules come first. */}
+        <details className="group mt-4 rounded-3xl border border-card-line bg-card">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-3xl px-4 py-2 [&::-webkit-details-marker]:hidden">
+            <span className="min-w-0 flex-1 text-sm font-semibold text-white">
+              About {course.code} <span className="font-normal text-haze">· {course.credits}</span>
+            </span>
+            <ChevronDown className="h-5 w-5 shrink-0 text-haze transition group-open:rotate-180" aria-hidden />
+          </summary>
+          <div className="border-t border-card-line px-4 pb-4 pt-3">
+            <p className="text-sm leading-relaxed text-slate-300">{course.catalog}</p>
+            <ul className="mt-3 list-disc space-y-1 pl-5 text-sm leading-relaxed text-slate-300 marker:text-haze">
+              {course.details.map((d) => (
+                <li key={d}>{d}</li>
+              ))}
+            </ul>
+            <p className="mt-3 flex gap-2 text-sm leading-relaxed text-slate-300">
+              {isLab ? (
+                <>
+                  <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-mint" aria-hidden />
+                  <span>
+                    Every lab below has a hands-on activity: try it before the lab. Six are{' '}
+                    <Link href="/course/labs" className="font-semibold text-mint underline underline-offset-2">
+                      lab activities
+                    </Link>{' '}
+                    that work like the lab’s own exercises, and the rest open the matching simulator in the Free Lab. The{' '}
+                    <b className="text-white">Class</b> level practice problems are good prep for the lab quizzes. Your own section’s syllabus is in UA’s{' '}
+                    <a href="https://syllabi.ua.edu/front/#/Browse" target="_blank" rel="noopener noreferrer" className="font-semibold text-mint underline underline-offset-2">
+                      syllabus repository
+                    </a>
+                    .
+                  </span>
+                </>
+              ) : (
+                <>
+                  <GraduationCap className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden />
+                  <span>
+                    AY 101 uses very little math, so the <b className="text-white">Intuition</b> level of each activity matches it best. Try{' '}
+                    <b className="text-white">Class</b> level when you want practice problems. For exam prep, see{' '}
+                    <a
+                      href="https://pages.astronomy.ua.edu/keel/ay101/hints.html"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-gold underline underline-offset-2"
+                    >
+                      how to study for AY 101, from a UA astronomy professor
+                    </a>
+                    .
+                  </span>
+                </>
+              )}
+            </p>
+          </div>
+        </details>
 
         <Link
           href="/course/practice"
@@ -166,10 +174,12 @@ export default function CoursePage() {
         <ol className="mt-4 space-y-3">
           {course.modules.map((m, i) => {
             const topics = courseTopics(m);
+            const labs = (m.activities ?? []).filter((a) => labActivityId(a));
             const activities = topics.filter((t) => t.nodeId);
-            const done = activities.filter((t) => isDone(t, completed)).length;
+            const done = activities.filter((t) => isDone(t, completed)).length + labs.filter((a) => isLabDone(state, a)).length;
+            const activityCount = activities.length + labs.length;
             const readCount = topics.filter((t) => state.readings[t.reading]?.read).length;
-            const complete = activities.length > 0 && done === activities.length;
+            const complete = activityCount > 0 && done === activityCount;
             const practice = modulePracticeSet(course, i);
             const pp = practice ? setProgress(practice, state.practice) : null;
             return (
@@ -192,7 +202,7 @@ export default function CoursePage() {
                       {m.note && <span className="mt-1 block text-xs font-semibold text-gold">{m.note}</span>}
                       <span className="mt-1 block text-xs font-semibold text-mint-soft">
                         {topics.length} {topics.length === 1 ? 'topic' : 'topics'}
-                        {activities.length > 0 && ` · ${done}/${activities.length} activities done`}
+                        {activityCount > 0 && ` · ${done}/${activityCount} activities done`}
                         {readCount > 0 && ` · ${readCount}/${topics.length} read`}
                       </span>
                     </span>
@@ -218,6 +228,7 @@ export default function CoursePage() {
                     >
                       <FlaskConical className="h-4 w-4 shrink-0" aria-hidden />
                       {a.label}
+                      {isLabDone(state, a) && <Check className="h-4 w-4 shrink-0" strokeWidth={2.75} aria-label="Done" />}
                     </Link>
                   ))}
                   {practice && (

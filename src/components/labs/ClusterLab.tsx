@@ -15,7 +15,8 @@ const py = (y: number) => (CLUSTER_VIEW.maxY - y) * K;
 /** How close the mark must be to the clusters' average, in kiloparsecs. */
 const CLOSE = 1.5;
 
-export function ClusterLab() {
+/** Called when she checks a round; `allRight` says whether every answer was right. */
+export function ClusterLab({ onDone }: { onDone?: (allRight: boolean) => void } = {}) {
   const [round, setRound] = useState(0);
   const [mark, setMark] = useState<{ x: number; y: number } | null>(null);
   const [checked, setChecked] = useState(false);
@@ -126,6 +127,7 @@ export function ClusterLab() {
           onClick={() => {
             setChecked(true);
             play(ok ? 'correct' : 'wrong');
+            onDone?.(ok);
           }}
           className="min-h-11 rounded-xl bg-mint px-4 text-sm font-bold text-ink disabled:opacity-50"
         >
