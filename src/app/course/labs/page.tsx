@@ -5,6 +5,9 @@ import { ArrowLeft, BookOpen, FlaskConical } from 'lucide-react';
 import { ParallaxLab } from '@/components/labs/ParallaxLab';
 import { CraterLab } from '@/components/labs/CraterLab';
 import { ClusterLab } from '@/components/labs/ClusterLab';
+import { SunspotLab } from '@/components/labs/SunspotLab';
+import { MilkyWayLab } from '@/components/labs/MilkyWayLab';
+import { GalaxyLab } from '@/components/labs/GalaxyLab';
 import { readingSection, readingUrl } from '@/data/units';
 
 const ACTIVITIES = [
@@ -14,6 +17,13 @@ const ACTIVITIES = [
     title: 'Count craters to date the Moon’s surface',
     reading: '9-3-impact-craters',
     Body: CraterLab,
+  },
+  {
+    id: 'sunspots',
+    lab: 5,
+    title: 'Time the Sun’s spin with a sunspot',
+    reading: '15-2-the-solar-cycle',
+    Body: SunspotLab,
   },
   {
     id: 'parallax',
@@ -28,6 +38,20 @@ const ACTIVITIES = [
     title: 'Find the galaxy’s center from globular clusters',
     reading: '25-1-the-architecture-of-the-galaxy',
     Body: ClusterLab,
+  },
+  {
+    id: 'milkyway',
+    lab: 9,
+    title: 'Map the Milky Way and see through its dust',
+    reading: '25-1-the-architecture-of-the-galaxy',
+    Body: MilkyWayLab,
+  },
+  {
+    id: 'galaxies',
+    lab: 10,
+    title: 'Sort galaxies by shape',
+    reading: '26-2-types-of-galaxies',
+    Body: GalaxyLab,
   },
 ] as const;
 
@@ -44,7 +68,7 @@ export default function LabsPage() {
         </p>
         <h1 className="mt-1 font-display text-3xl text-white">Try the lab first</h1>
         <p className="mt-2 text-sm leading-relaxed text-slate-300">
-          Hands-on versions of three AY 102 labs: you measure, work it out and check your answer, like the lab’s own exercises. They’re practice, not
+          Hands-on versions of six AY 102 labs: you measure, work it out and check your answer, like the lab’s own exercises. They’re practice, not
           the real lab, so follow your lab manual for what to hand in.
         </p>
         <nav aria-label="Activities" className="mt-3 flex flex-wrap gap-2">

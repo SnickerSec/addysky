@@ -66,11 +66,11 @@ export default function CoursePage() {
               <>
                 <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-mint" aria-hidden />
                 <span>
-                  Most labs below have a hands-on activity: try it before the lab. The parallax, crater and globular cluster{' '}
+                  Every lab below has a hands-on activity: try it before the lab. Six are{' '}
                   <Link href="/course/labs" className="font-semibold text-mint underline underline-offset-2">
                     lab activities
                   </Link>{' '}
-                  work like the lab’s own exercises, and the others open the matching simulator in the Free Lab. The{' '}
+                  that work like the lab’s own exercises, and the rest open the matching simulator in the Free Lab. The{' '}
                   <b className="text-white">Class</b> level practice problems are good prep for the lab quizzes. Your own section’s syllabus is in UA’s{' '}
                   <a href="https://syllabi.ua.edu/front/#/Browse" target="_blank" rel="noopener noreferrer" className="font-semibold text-mint underline underline-offset-2">
                     syllabus repository
