@@ -2,8 +2,8 @@ import { UNITS, type Topic, type Unit } from './units';
 
 /**
  * University of Alabama AY 101 (Introductory Astronomy) and AY 102 (its lab), laid out over the topics
- * on the Study page. Course details, AY 101's questions and AY 102's lab subjects are from the
- * department's course pages; AY 101's module order follows past syllabi. Section calendars and exam dates are in Blackboard, so this
+ * on the Study page. Course details, AY 101's questions and AY 102's lab subjects and rules are from
+ * the department's course and syllabus pages; AY 101's module order follows past syllabi. Section calendars and exam dates are in Blackboard, so this
  * is a guide, not her actual schedule.
  *
  * Topics are referenced by their OpenStax `reading` slug in units.ts.
@@ -202,11 +202,15 @@ export const AY102: Course = {
     'https://astronomy.ua.edu/undergraduate-program/course-resources-astronomy/astronomy-course-descriptions/ay-102-introductory-astronomy-laboratory/',
   pdfUrl: 'https://astronomy.ua.edu/wp-content/uploads/sites/2/2016/04/Astronomy-102-Syllabus.pdf',
   details: [
-    'Meets once a week for 3 hours.',
-    'Each lab starts with 10–15 minutes of background from the instructor.',
-    'Then you work in small groups and turn in a report at the end of the lab.',
-    'The exercises are in a lab manual from the SupeStore.',
-    'Several quizzes on the lab content during the semester.',
+    'Meets once a week for 3 hours in 310 or 313 Gallalee Hall.',
+    'Bring the lab manual, a scientific calculator and a registered clicker every week. The lab doesn’t supply them.',
+    'Spend at least an hour preparing: read the whole lab, questions included, and review the matching AY 101 notes or textbook.',
+    'Each lab opens with 10–15 minutes of background, and may include a pre-test and clicker questions. Take notes: they’re what the quizzes cover.',
+    'Work in small groups and hand in the report before you leave.',
+    'Grade: 60% the average of lab scores, 40% the average of 3 quizzes. The third quiz is at the last meeting and isn’t optional.',
+    'A missed lab counts as 0. To make one up, ask both instructors first, attend another section the same week, and attach the tracking form.',
+    'The last lab is optional, and doing it can replace one missed lab score.',
+    'If you can’t make a quiz, email your instructor before the lab. For an emergency, bring a doctor’s note within a week.',
   ],
   modules: [
     {
