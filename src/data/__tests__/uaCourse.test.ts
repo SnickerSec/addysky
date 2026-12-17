@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest';
+import { UA_COURSES, courseTopics } from '../uaCourse';
+import { CURRICULUM } from '../curriculum';
+import { UNITS, searchTopics } from '../units';
+
+const allReadings = UNITS.flatMap((u) => u.topics).map((t) => t.reading);
+
+describe('UA course guide', () => {
+  it('every reading it lists is a topic on the Study page', () => {
+    for (const c of UA_COURSES) for (const m of c.modules) for (const r of m.readings) expect(allReadings).toContain(r);
+  });
+  it('no module repeats a topic', () => {
+    for (const c of UA_COURSES) for (const m of c.modules) expect(new Set(m.readings).size).toBe(m.readings.length);
+  });
+  it('AY 101 covers every Study topic and every interactive case', () => {
+    const covered = new Set(UA_COURSES[0].modules.flatMap((m) => m.readings));
+    for (const r of allReadings) expect(covered).toContain(r);
+    const nodes = new Set(UA_COURSES[0].modules.flatMap(courseTopics).map((t) => t.nodeId));
+    for (const n of CURRICULUM) expect(nodes).toContain(n.id);
+  });
+  it('Study topics have unique readings, so the guide can find each one', () => {
+    expect(new Set(allReadings).size).toBe(allReadings.length);
+  });
+  it('new topics are searchable', () => {
+    expect(searchTopics('quasars')[0].topic.title).toBe('Quasars');
+    expect(searchTopics('pulsar')[0].topic.title).toBe('Neutron stars and pulsars');
+    expect(searchTopics('galileo')[0].topic.title).toBe('Copernicus and Galileo');
+  });
+});

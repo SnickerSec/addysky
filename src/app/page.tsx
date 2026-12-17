@@ -4,11 +4,10 @@ import Link from 'next/link';
 import { useState } from 'react';
 import {
   ArrowRight,
-  Award,
-  BookOpen,
   Check,
   ChevronDown,
   Compass,
+  GraduationCap,
   Orbit,
   Play,
   Search,
@@ -18,11 +17,11 @@ import {
   X,
 } from 'lucide-react';
 import { RestoreLink } from '@/components/PasskeyControls';
+import { TopicRow, isDone, isTopicMastered } from '@/components/TopicRow';
 import { useStore } from '@/components/StoreProvider';
-import { CURRICULUM, getNode, nextInvestigation } from '@/data/curriculum';
-import { UNITS, readingSection, readingUrl, searchTopics, topicForNode, type Topic } from '@/data/units';
-import { dateKey, isMastered, type MathMode } from '@/lib/retentionStore';
-import { buildSandboxUrl } from '@/lib/sandboxUrl';
+import { CURRICULUM, nextInvestigation } from '@/data/curriculum';
+import { UNITS, searchTopics, topicForNode } from '@/data/units';
+import { dateKey, isMastered } from '@/lib/retentionStore';
 import { play } from '@/lib/audio';
 
 type UnitFilter = 'all' | 'interactive' | 'remaining';
@@ -264,6 +263,21 @@ export default function StudyPage() {
             </Link>
           </div>
 
+          <Link
+            href="/course"
+            onClick={() => play('tap')}
+            className="mt-2.5 flex min-h-16 items-center gap-3 rounded-2xl border border-[#9e1b32]/60 bg-gradient-to-r from-[#9e1b32]/20 to-card p-3.5 transition hover:border-[#9e1b32] active:scale-[0.99]"
+          >
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#9e1b32]/25 text-white">
+              <GraduationCap className="h-5 w-5" aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-white">Alabama AY 101 &amp; 102 guide</span>
+              <span className="block text-xs leading-snug text-haze">Every lecture topic and lab, in course order</span>
+            </span>
+            <ArrowRight className="h-4 w-4 shrink-0 text-haze" aria-hidden />
+          </Link>
+
           {/* ---------- Browse by Unit + Filter ---------- */}
           <div className="mb-3 mt-7 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-2xl text-white">Browse by unit</h2>
@@ -403,77 +417,5 @@ export default function StudyPage() {
         </>
       )}
     </div>
-  );
-}
-
-function isDone(topic: Topic, completed: string[]): boolean {
-  return !!topic.nodeId && completed.includes(topic.nodeId);
-}
-
-function isTopicMastered(topic: Topic, completedModes: Record<string, MathMode[]>): boolean {
-  return !!topic.nodeId && isMastered(completedModes[topic.nodeId]);
-}
-
-function TopicRow({
-  topic,
-  unitTitle,
-  done,
-  mastered,
-}: {
-  topic: Topic;
-  unitTitle?: string;
-  done: boolean;
-  mastered: boolean;
-}) {
-  const node = topic.nodeId ? getNode(topic.nodeId) : undefined;
-  return (
-    <li className="py-4">
-      {unitTitle && <p className="text-xs font-semibold text-nebula-soft">{unitTitle}</p>}
-      <h3 className="flex flex-wrap items-center gap-2 font-semibold text-white">
-        {topic.title}
-        {mastered ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 text-xs font-semibold text-gold">
-            <Award className="h-3.5 w-3.5" aria-hidden /> Mastered
-          </span>
-        ) : done ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-mint/15 px-2 py-0.5 text-xs font-semibold text-mint">
-            <Check className="h-3.5 w-3.5" aria-hidden /> Done
-          </span>
-        ) : null}
-      </h3>
-      <p className="mt-0.5 text-sm text-slate-300">{topic.blurb}</p>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {node && (
-          <Link
-            href={`/case/${node.id}`}
-            onClick={() => play('tap')}
-            aria-label={`${done ? 'Redo' : 'Start'} activity: ${topic.title}`}
-            className="flex min-h-11 items-center gap-2 rounded-xl bg-gold px-4 text-sm font-bold text-ink transition hover:brightness-105"
-          >
-            <Play className="h-4 w-4 fill-ink" aria-hidden /> {done ? 'Redo activity' : 'Start activity'}
-          </Link>
-        )}
-        <a
-          href={readingUrl(topic.reading)}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={`Read about ${topic.title}, OpenStax section ${readingSection(topic.reading)}, opens in a new tab`}
-          className="flex min-h-11 items-center gap-2 rounded-xl border border-slate-500 px-4 text-sm font-semibold text-slate-200 transition hover:border-white"
-        >
-          <BookOpen className="h-4 w-4" aria-hidden /> Read {readingSection(topic.reading)}
-        </a>
-        {node && (
-          <Link
-            href={buildSandboxUrl(node.simulator)}
-            onClick={() => play('tap')}
-            aria-label={`Open ${topic.title} simulator in Observatory Lab`}
-            className="flex min-h-11 items-center gap-1.5 rounded-xl border border-card-line bg-ink-700 px-3 text-xs font-semibold text-haze transition hover:border-nebula/50 hover:text-white"
-          >
-            <Compass className="h-3.5 w-3.5 text-mint" aria-hidden /> Lab
-          </Link>
-        )}
-        {!node && <span className="text-xs text-haze">Activity coming soon</span>}
-      </div>
-    </li>
   );
 }
