@@ -74,7 +74,11 @@ export default function CoursePage() {
                     Free Lab
                   </Link>
                   . The telescope, Kepler orbit, star spectra and H-R diagram simulators match labs closely, and the{' '}
-                  <b className="text-white">Class</b> level practice problems are good prep for the lab quizzes.
+                  <b className="text-white">Class</b> level practice problems are good prep for the lab quizzes. Your own section’s syllabus is in UA’s{' '}
+                  <a href="https://syllabi.ua.edu/front/#/Browse" target="_blank" rel="noopener noreferrer" className="font-semibold text-mint underline underline-offset-2">
+                    syllabus repository
+                  </a>
+                  .
                 </span>
               </>
             ) : (
@@ -94,7 +98,7 @@ export default function CoursePage() {
             <h2 id="big-questions" className="flex items-center gap-2 font-display text-xl text-white">
               <HelpCircle className="h-5 w-5 text-gold" aria-hidden /> Questions {course.code} answers
             </h2>
-            <p className="mt-1 text-sm text-haze">From the course profile. If she can explain each one, she knows the course.</p>
+            <p className="mt-1 text-sm text-haze">From the course profile. If you can explain each one, you know the course.</p>
             <ul className="mt-2 divide-y divide-card-line">
               {course.questions.map(({ prompt, reading }) => {
                 const topic = topicByReading(reading);
