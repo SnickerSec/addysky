@@ -23,9 +23,11 @@ import {
   type View,
 } from '@/lib/sky';
 import { play } from '@/lib/audio';
+import { loadPlace, savePlace } from '@/lib/skyPlace';
 
 /** Used until she shares her location: the University of Alabama. */
-const DEFAULT_PLACE = { lat: 33.2098, lon: -87.5692, label: 'Tuscaloosa' };
+// Where the map starts until she shares her location.
+const DEFAULT_PLACE = { lat: 21.3069, lon: -157.8583, label: 'Oʻahu' };
 /** About what a phone's main camera covers top to bottom, held upright. */
 const CAMERA_FOV = 62;
 const STAR_COUNT = STARS.length / 4;
@@ -642,21 +644,42 @@ export function SkyView() {
     [],
   );
 
-  const locateMe = () => {
+  /** `quiet` is for the automatic check on opening: no sound, and no notice if it fails. */
+  const locateMe = useCallback((quiet = false) => {
     if (!navigator.geolocation) {
-      setNotice('Location isn’t available here, so the sky is shown from Tuscaloosa.');
+      if (!quiet) setNotice('Location isn’t available here, so the sky is shown from Oʻahu.');
       return;
     }
     navigator.geolocation.getCurrentPosition(
       (p) => {
         setPlace({ lat: p.coords.latitude, lon: p.coords.longitude, label: 'Your location' });
+        savePlace(p.coords.latitude, p.coords.longitude);
         setNotice(null);
-        play('chime');
+        if (!quiet) play('chime');
       },
-      () => setNotice('Couldn’t get your location, so the sky is shown from Tuscaloosa.'),
+      () => {
+        if (!quiet) setNotice('Couldn’t get your location, so the sky is shown from Oʻahu.');
+      },
       { enableHighAccuracy: false, timeout: 15_000, maximumAge: 600_000 },
     );
-  };
+  }, []);
+
+  // Start from the last place she used, then update it without asking if she has already
+  // allowed location. A first-time visitor sees Oʻahu and gets asked only on tapping the button.
+  useEffect(() => {
+    const saved = loadPlace();
+    if (saved) setPlace({ ...saved, label: 'Your location' });
+    let cancelled = false;
+    navigator.permissions
+      ?.query({ name: 'geolocation' })
+      .then((status) => {
+        if (!cancelled && status.state === 'granted') locateMe(true);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [locateMe]);
 
   // ---------- Words ----------
 
