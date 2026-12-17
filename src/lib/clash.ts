@@ -3,6 +3,9 @@
  * for a legal deck, live in public/astral-clash.html; a test keeps the two in step.
  */
 
+/** Cards in packs that no starter deck has. */
+export const PACK_ONLY = ['cepheid', 'wolfrayet', 'blackwidow', 'lmc', 'elliptical', 'hotjupiter'];
+
 /** Card IDs and how many of each. */
 export type CardCounts = Record<string, number>;
 
@@ -43,26 +46,26 @@ export const BOOSTER_PACKS: BoosterPack[] = [
   {
     id: 'nursery', name: 'Stellar Nursery', type: 'stellar', cover: 'pillars',
     blurb: 'Stars from birth to their final moments.',
-    common: ['pillars', 'reddwarf', 'sunlike', 'bluesuper', 'timelapse', 'accretion'],
-    rare: ['redgiant', 'supernova', 'whitedwarf', 'dyson', 'grb'],
+    common: ['pillars', 'reddwarf', 'sunlike', 'bluesuper', 'cepheid', 'timelapse', 'accretion'],
+    rare: ['redgiant', 'supernova', 'whitedwarf', 'wolfrayet', 'dyson', 'grb'],
   },
   {
     id: 'remnants', name: 'Dead Stars', type: 'compact', cover: 'magnetar',
     blurb: 'Pulsars, magnetars and the pull of a black hole.',
     common: ['neutron', 'pulsar', 'magnetar', 'lensing', 'ligo', 'timelapse'],
-    rare: ['blackhole', 'void', 'jwst'],
+    rare: ['blackhole', 'blackwidow', 'void', 'jwst'],
   },
   {
     id: 'deepsky', name: 'Deep Sky', type: 'galactic', cover: 'spiral',
     blurb: 'Galaxies, dark matter and the early universe.',
-    common: ['dwarfgalaxy', 'halo', 'spiral', 'tidal', 'hubble', 'timelapse'],
-    rare: ['quasar', 'inflation', 'jwst'],
+    common: ['dwarfgalaxy', 'halo', 'lmc', 'spiral', 'tidal', 'hubble', 'timelapse'],
+    rare: ['quasar', 'elliptical', 'inflation', 'jwst'],
   },
   {
     id: 'farworlds', name: 'Far Worlds', type: 'planetary', cover: 'gasgiant',
     blurb: 'Planets and comets that run on any Energy.',
     common: ['rogue', 'gasgiant', 'comet', 'hubble', 'lensing', 'accretion', 'ligo'],
-    rare: ['browndwarf', 'cmb', 'jwst'],
+    rare: ['browndwarf', 'hotjupiter', 'cmb', 'jwst'],
   },
 ];
 

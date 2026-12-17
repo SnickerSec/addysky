@@ -179,7 +179,7 @@ dialog .row { display: flex; gap: 10px; margin-top: 20px; align-items: center; f
 .headrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; } .headrow h2 { margin: 0; } .headrow + p { margin-top: 6px; }
 .deck .tagged { display: inline; font-style: normal; font-size: 11px; font-weight: 650; color: var(--gold); }
 .pack { position: relative; } .pack::before { content: ''; height: 9px; flex: none; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--t) 70%, #fff) 0 2px, color-mix(in srgb, var(--t) 55%, #0b0d17) 2px 6px); }
-.pack span { flex: 1; } .pack .rare { color: var(--dim); display: block; margin-top: 6px; font-size: 12px; } .pack .buy { flex: none; padding: 10px 12px; border-top: 1px solid var(--line); font-weight: 700; font-size: 13px; color: var(--ink); display: flex; gap: 5px; align-items: center; }
+.pack span { flex: 1; } .pack .rare { color: var(--dim); display: block; margin-top: 6px; font-size: 12px; } .pack .only { display: inline; font-size: inherit; color: var(--gold); font-weight: 650; } .pack .buy { flex: none; padding: 10px 12px; border-top: 1px solid var(--line); font-weight: 700; font-size: 13px; color: var(--ink); display: flex; gap: 5px; align-items: center; }
 .pack .buy .ico { color: #7dd3fc; } .pack:disabled { cursor: not-allowed; } .pack:disabled canvas { opacity: .45; } .pack:disabled:hover { border-color: var(--line); } .pack:disabled .buy { color: var(--dim); font-weight: 600; }
 .pulls { justify-content: center; } .pull { display: grid; gap: 6px; text-align: center; font-size: 12.5px; color: var(--dim); animation: flip .5s calc(var(--i) * .16s) both cubic-bezier(.2, .8, .3, 1); } .pull b { color: var(--good); } .pull .r { color: var(--gold); font-weight: 700; }
 .pull.rare .card { box-shadow: 0 0 0 2px var(--gold), 0 0 26px rgba(255, 212, 121, .45); }
@@ -319,6 +319,9 @@ const CARDS = {
     attacks: [{ name: 'Dust Tail', cost: [A], dmg: 10, fx: { pin: 1 } }, { name: 'Shoemaker-Levy Strike', cost: [A, A], dmg: 60, fx: { recoil: 30 } }],
     fact: 'In July 1994 the fragments of comet Shoemaker-Levy 9 struck Jupiter and left dark scars wider than Earth.' },
   /* ---- Stellar ---- */
+  cepheid: { kind: 'body', name: 'Cepheid Variable', cls: 'Pulsating supergiant', type: 'stellar', stage: 0, hp: 80, retreat: 1,
+    attacks: [{ name: 'Pulsation', cost: [A], dmg: 10, fx: { draw: 1 } }, { name: 'Standard Candle', cost: [F, A], dmg: 40 }],
+    fact: 'In 1912 Henrietta Leavitt found that a Cepheid’s brightness sets how fast it pulses, which let astronomers measure distances to other galaxies.' },
   reddwarf: { kind: 'body', name: 'Red Dwarf', cls: 'M-type main sequence', type: 'stellar', stage: 0, hp: 90, retreat: 1,
     attacks: [{ name: 'Flare', cost: [A], dmg: 20 }, { name: 'Superflare', cost: [A, A], dmg: 50, fx: { recoil: 10 } }],
     fact: 'Most stars in the Milky Way are red dwarfs. They burn so slowly that they can shine for trillions of years.' },
@@ -331,9 +334,12 @@ const CARDS = {
   redgiant: { kind: 'body', name: 'Red Giant', cls: 'K/M-type giant', type: 'stellar', stage: 2, from: ['sunlike'], hp: 150, retreat: 2,
     attacks: [{ name: 'Shell Burning', cost: [F, A], dmg: 60, fx: { heal: 20 } }, { name: 'Engulf Planets', cost: [F, F, A], dmg: 90 }],
     fact: 'Starting mass decides what comes next: light stars fade to white dwarfs, and those above about 8 Suns explode.' },
-  supernova: { kind: 'body', name: 'Supernova', cls: 'Core-collapse, Type II', type: 'stellar', stage: 3, from: ['redgiant', 'bluesuper'], hp: 170, retreat: 3,
+  supernova: { kind: 'body', name: 'Supernova', cls: 'Core-collapse, Type II', type: 'stellar', stage: 3, from: ['redgiant', 'bluesuper', 'wolfrayet'], hp: 170, retreat: 3,
     attacks: [{ name: 'Neutrino Burst', cost: [F, A], dmg: 70 }, { name: 'Core Collapse', cost: [F, F, A], dmg: 140, fx: { burn: 2, sweep: 10 } }],
     fact: 'About 99% of the energy from a core collapse escapes as neutrinos. The light is only a sliver of it.' },
+  wolfrayet: { kind: 'body', name: 'Wolf-Rayet Star', cls: 'Stripped massive star, WR', type: 'stellar', stage: 2, from: ['bluesuper'], hp: 150, retreat: 2,
+    attacks: [{ name: 'Stellar Wind', cost: [F, A], dmg: 60, fx: { strip: 1 } }, { name: 'Wind-Blown Bubble', cost: [F, F, A], dmg: 90, fx: { sweep: 10 } }],
+    fact: 'Its winds are so strong that it has blown away its outer hydrogen, exposing the hot core. The Crescent Nebula is a bubble blown by one.' },
   /* ---- Compact / Exotic ---- */
   whitedwarf: { kind: 'body', name: 'White Dwarf', cls: 'Degenerate remnant, DA', type: 'compact', stage: 3, from: ['redgiant'], hp: 160, retreat: 1,
     ability: { name: 'Electron Degeneracy', text: 'Takes 20 less damage from attacks.', armor: 20 },
@@ -352,19 +358,32 @@ const CARDS = {
     ability: { name: 'Event Horizon', text: 'While this is Active, the opposing Active’s Retreat Cost is 1 higher.', grip: 1 },
     attacks: [{ name: 'Tidal Disruption', cost: [R, A], dmg: 50, fx: { strip: 1 } }, { name: 'Spaghettify', cost: [R, R, A], dmg: 90, fx: { execute: 30 } }],
     fact: 'A black hole of 10 solar masses has an event horizon only about 60 km across.' },
+  blackwidow: { kind: 'body', name: 'Black Widow Pulsar', cls: 'Millisecond pulsar binary', type: 'compact', stage: 2, from: ['pulsar'], hp: 150, retreat: 1,
+    attacks: [{ name: 'Companion Ablation', cost: [R, A], dmg: 50, fx: { heal: 20 } }, { name: 'Gamma-Ray Beam', cost: [R, R, A], dmg: 80, fx: { snipe: 20 } }],
+    fact: 'Pulsar PSR B1957+20 is slowly boiling away the small star that orbits it, like a spider eating its mate.' },
   /* ---- Galactic ---- */
+  lmc: { kind: 'body', name: 'Large Magellanic Cloud', cls: 'Irregular satellite galaxy', type: 'galactic', stage: 0, hp: 90, retreat: 1,
+    attacks: [{ name: 'Tarantula Glow', cost: [D], dmg: 20 }, { name: 'Magellanic Bridge', cost: [D, A], dmg: 30, fx: { perBench: 10 } }],
+    fact: 'From the Southern Hemisphere you can see it with no telescope at all, as a faint cloud about 160,000 light-years away.' },
   dwarfgalaxy: { kind: 'body', name: 'Dwarf Galaxy', cls: 'Irregular satellite, dIrr', type: 'galactic', stage: 0, hp: 80, retreat: 1,
     attacks: [{ name: 'Tidal Stream', cost: [D], dmg: 20 }, { name: 'Starburst', cost: [D, A], dmg: 40 }],
     fact: 'Dozens of dwarf galaxies orbit the Milky Way. Several are being pulled apart into long streams of stars.' },
   halo: { kind: 'body', name: 'Dark Matter Halo', cls: 'Non-baryonic structure', type: 'galactic', stage: 0, hp: 110, retreat: 2,
     attacks: [{ name: 'Unseen Mass', cost: [A], dmg: 10, fx: { shield: 20 } }, { name: 'Gravitational Shear', cost: [D, A], dmg: 30 }],
     fact: 'Around 85% of the matter in the universe is dark. Galaxies form inside halos of it.' },
-  spiral: { kind: 'body', name: 'Spiral Galaxy', cls: 'Hubble type Sb', type: 'galactic', stage: 1, from: ['dwarfgalaxy', 'halo'], hp: 120, retreat: 2,
+  spiral: { kind: 'body', name: 'Spiral Galaxy', cls: 'Hubble type Sb', type: 'galactic', stage: 1, from: ['dwarfgalaxy', 'halo', 'lmc'], hp: 120, retreat: 2,
     attacks: [{ name: 'Density Wave', cost: [D, A], dmg: 50 }, { name: 'Spiral Arms', cost: [D, D, A], dmg: 60, fx: { perBench: 10 } }],
     fact: 'Spiral arms are not fixed structures. Stars drift in and out of them like cars through a traffic jam.' },
   quasar: { kind: 'body', name: 'Quasar', cls: 'Active galactic nucleus', type: 'galactic', stage: 2, from: ['spiral'], hp: 150, retreat: 3,
     attacks: [{ name: 'Accretion Feast', cost: [D, A], dmg: 60, fx: { siphon: 1 } }, { name: 'Relativistic Jet', cost: [D, D, A], dmg: 110, fx: { snipe: 20 } }],
     fact: 'Quasar 3C 273 is over two billion light-years away, yet a backyard telescope can show it.' },
+
+  elliptical: { kind: 'body', name: 'Elliptical Galaxy', cls: 'Merger remnant, type E', type: 'galactic', stage: 2, from: ['spiral'], hp: 170, retreat: 3,
+    attacks: [{ name: 'Galactic Merger', cost: [D, A], dmg: 50, fx: { shield: 20 } }, { name: 'Ancient Starlight', cost: [D, D, A], dmg: 110 }],
+    fact: 'When spiral galaxies collide they can settle into one round elliptical. The Milky Way and Andromeda are due to meet in about 4.5 billion years.' },
+  hotjupiter: { kind: 'body', name: 'Hot Jupiter', cls: 'Close-orbiting gas giant', type: 'planetary', stage: 1, from: ['gasgiant'], hp: 130, retreat: 2,
+    attacks: [{ name: 'Inflated Atmosphere', cost: [A, A], dmg: 40, fx: { shield: 20 } }, { name: 'Searing Dayside', cost: [R, A, A], dmg: 80, fx: { recoil: 10 } }],
+    fact: '51 Pegasi b, the first planet found around a Sun-like star in 1995, circles it every 4.2 days. Its dayside is over 1,000 °C.' },
 
   /* ---- Energy ---- */
   e_fusion: { kind: 'energy', energy: F, name: 'Hydrogen Fusion', cls: 'Energy', text: 'Attach to one of your Celestial Bodies. Provides 1 Fusion.', fact: 'Four hydrogen nuclei become one helium nucleus, and 0.7% of the mass turns into energy.' },
@@ -891,6 +910,51 @@ function accretion(c, x, y, r, t, hot, mid, cool, front) {
 }
 
 const ART = {
+  cepheid(c, t) {
+    sky(c, 51, '#1a1606', '#07060a', 80); const q = (t * 0.35) % 1, b = q < 0.25 ? q / 0.25 : 1 - (q - 0.25) / 0.75; // fast rise, slow fade
+    sun(c, 62, 46, 19 + b * 5, '#fffbe8', '#ffd76a', '#e08a1c', t, 52, 0.5);
+    c.strokeStyle = 'rgba(255,220,140,.35)'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(102, 22); c.lineTo(102, 80); c.lineTo(152, 80); c.stroke();
+    c.strokeStyle = '#ffd479'; c.lineWidth = 1.3; c.beginPath();
+    for (let x = 0; x <= 48; x++) { const p = (x / 24) % 1, v = p < 0.25 ? p / 0.25 : 1 - (p - 0.25) / 0.75; x ? c.lineTo(104 + x, 74 - v * 44) : c.moveTo(104, 74 - v * 44); } c.stroke();
+    add(c, () => glow(c, 104 + ((t * 0.35) % 2) * 24, 74 - b * 44, 5, '#fff2c0', 1));
+  },
+  wolfrayet(c, t) {
+    sky(c, 53, '#071a24', '#04070e', 70); const x = 80, y = 50;
+    c.save(); c.beginPath(); c.ellipse(x, y, 62, 44, 0.2, 0, TAU); c.ellipse(x, y, 34, 24, 0.2, 0, TAU); c.clip('evenodd');
+    add(c, () => { c.drawImage(cloud(54, [90, 230, 200], { fx: 7, fy: 7, cut: 0.38, gain: 2.6 }), 0, 0, AW, AH); c.drawImage(cloud(55, [255, 120, 170], { fx: 6, fy: 6, cut: 0.5 }), 0, 0, AW, AH); }); c.restore();
+    add(c, () => { for (let i = 0; i < 3; i++) { const q = (t * 0.2 + i / 3) % 1; ring(c, x, y, 12 + q * 50, 9 + q * 35, 0.2, `rgba(160,255,230,${0.45 * (1 - q)})`, 1.2); } });
+    sun(c, x, y, 9, '#ffffff', '#bfe8ff', '#58a8ff', t, 56, 0.2);
+  },
+  blackwidow(c, t) {
+    sky(c, 57, '#120a22', '#05040c', 90); const a = t * 0.5, cx = 70 + Math.cos(a) * 46, cy = 50 + Math.sin(a) * 10;
+    add(c, () => { c.save(); c.translate(cx, cy); c.rotate(Math.atan2(cy - 50, cx - 70)); c.scale(1, 0.3); glow(c, 16, 0, 22, '#ff7a55', 0.7); c.restore(); });
+    disc(c, cx, cy, 5, '#d8522f'); ring(c, cx, cy, 5, 5, 0, '#ffb08a', 0.8);
+    add(c, () => { c.save(); c.translate(70, 50); c.rotate(Math.sin(t * 2.4) * 0.6 - 0.2); c.fillStyle = 'rgba(190,140,255,.35)'; for (const s of [1, -1]) { c.beginPath(); c.moveTo(0, 0); c.lineTo(s * 95, -10); c.lineTo(s * 95, 10); c.fill(); } c.restore(); });
+    neutronCore(c, 70, 50, 6, '#b48dff', t * 3);
+  },
+  lmc(c, t) {
+    sky(c, 58, '#110d22', '#06060e', 80);
+    add(c, () => { c.save(); c.translate(76, 52); c.rotate(-0.25 + Math.sin(t * 0.2) * 0.03); c.drawImage(sprite('lmc', 480, 300, (k) => { k.translate(240, 150); k.globalCompositeOperation = 'lighter'; const r = seeded(59); glow(k, 0, 0, 150, '#8c96ff', 0.35);
+      for (let i = 0; i < 1800; i++) { const bar = r() < 0.45, x = bar ? (r() - 0.5) * 230 : (r() - 0.5) * 380 * r(), y = bar ? (r() - 0.5) * 40 + x * 0.12 : (r() - 0.5) * 220 * r(); k.fillStyle = r() < 0.5 ? 'rgba(200,212,255,.55)' : 'rgba(255,232,210,.5)'; k.fillRect(x, y, 1.7, 1.7); }
+      glow(k, 0, 0, 90, '#ffe2c0', 0.45); }), -80, -50, 160, 100); c.restore();
+      glow(c, 108, 36, 9 + Math.sin(t * 1.5), '#ff5f9a', 0.9); glow(c, 108, 36, 3, '#ffe0f0', 1); glow(c, 28, 22, 10, '#a8b4ff', 0.5); });
+  },
+  elliptical(c, t) {
+    sky(c, 61, '#160f12', '#060509', 80);
+    add(c, () => { c.drawImage(sprite('ellip', 480, 300, (k) => { k.translate(240, 150); k.scale(1.45, 1); k.globalCompositeOperation = 'lighter'; const r = seeded(62);
+      for (let i = 0; i < 6; i++) glow(k, 0, 0, 30 + i * 26, i < 2 ? '#fff1cf' : '#ffc890', 0.5 - i * 0.06);
+      for (let i = 0; i < 1400; i++) { const a = r() * TAU, d = Math.abs(r() + r() + r() - 1.5) * 85; k.fillStyle = 'rgba(255,225,190,.35)'; k.fillRect(Math.cos(a) * d, Math.sin(a) * d, 1.4, 1.4); } }), 0, 0, AW, AH);
+      for (let i = 0; i < 2; i++) ring(c, 80, 50, 60 + i * 9 + Math.sin(t * 0.6 + i) * 1.5, 31 + i * 6, 0.05 + i * 0.3, 'rgba(255,215,170,.18)', 1.2, 0.4 + i * 3, 2.4 + i * 3);
+      const r = seeded(63); for (let i = 0; i < 9; i++) glow(c, 30 + r() * 100, 18 + r() * 64, 2.5, '#ffeedd', 0.8); });
+  },
+  hotjupiter(c, t) {
+    sky(c, 64, '#1d0d08', '#070406', 60); sun(c, -6, 50, 46, '#fff6dd', '#ffcf6a', '#f07a24', t, 65, 0.6);
+    const x = 112, y = 52, r = 22;
+    add(c, () => { c.save(); c.translate(x + 8, y); c.scale(1.6, 0.5); glow(c, 10, 0, 20, '#ff9a5a', 0.45 + Math.sin(t * 2) * 0.1); c.restore(); });
+    bands(c, x, y, r, ['#5e1d12', '#c2512a', '#7a2716', '#e07a3a', '#8e3018', '#c95a2c', '#5a1a10'], t * 2, 66, 0.1);
+    const g = c.createLinearGradient(x - r, y, x + r, y); g.addColorStop(0, 'rgba(255,200,120,.55)'); g.addColorStop(0.45, 'rgba(255,120,60,.1)'); g.addColorStop(0.62, 'rgba(8,4,10,.55)'); g.addColorStop(1, 'rgba(4,2,6,.95)');
+    disc(c, x, y, r, g); add(c, () => ring(c, x, y, r + 1.2, r + 1.2, 0, 'rgba(255,170,100,.55)', 1.6, 2, 4.3));
+  },
   pillars(c, t) {
     sky(c, 3, '#17404a', '#3a2436', 70); c.drawImage(cloud(11, [90, 200, 190], { cut: 0.4 }), 0, 0, AW, AH);
     c.globalAlpha = 0.6; c.drawImage(cloud(12, [240, 160, 110], { cut: 0.46 }), 0, 0, AW, AH); c.globalAlpha = 1;
@@ -1247,7 +1311,7 @@ function lobby(focus = true) {
    AddySky's /clash page runs this game in a frame and owns the player's gems and cards. It sends
    them here as `store`, and makes every purchase. Opened on its own, the game has starter decks only. */
 let store = null, opened = null, buying = false, pulled = [], draft = null;
-const embedded = window.parent !== window;
+const embedded = window.parent !== window, packOnly = id => !Object.values(DECKS).some(d => d.list[id]);
 const tell = msg => window.parent.postMessage({ app: 'astral-clash', ...msg }, location.origin);
 const gemCount = () => `<span class="gems" aria-label="${store.gems} Starlight Gems">${ico('gem')}${store.gems}</span>`;
 function customDeck(id) { const l = store && Object.hasOwn(store.clash.decks, id) ? store.clash.decks[id] : null; return l && !deckProblem(l, id, store.clash.cards) ? l : null; }
@@ -1268,7 +1332,7 @@ function packs() {
   const dlg = $('#packs'), names = l => l.map(id => CARDS[id].name).join(', '), all = store.packs.every(p => !p.size); hideZoom();
   const price = p => !p.size ? 'You have every card' : store.gems < p.price ? `${ico('gem')}${p.price} · need ${p.price - store.gems} more` : `${ico('gem')}Open for ${p.price} gems`;
   dlg.innerHTML = `<div class="headrow"><h2>Booster packs</h2>${gemCount()}</div><p>${all ? 'Your collection is complete.' : 'Each pack has 5 cards, including a rare one until you have them all. Use them to change any of your decks.'} Earn Starlight Gems from investigations, daily quests and Starspire, plus ${store.winGems} for each of your first ${store.paidWins} wins here each day.</p>
-    <div class="decks">${store.packs.map(p => `<button class="deck pack t-${p.type}" data-act="buy" data-pack="${p.id}" ${p.size && store.gems >= p.price ? '' : 'disabled'}><canvas width="400" height="250" data-art="${p.cover}" data-live></canvas><span><b>${p.name}</b>${p.blurb}<small class="rare">Rare: ${names(p.rare)}.${p.size && p.size < 5 ? ` Last ${p.size} card${p.size === 1 ? '' : 's'}.` : ''}</small></span><div class="buy">${price(p)}</div></button>`).join('')}</div>
+    <div class="decks">${store.packs.map(p => `<button class="deck pack t-${p.type}" data-act="buy" data-pack="${p.id}" ${p.size && store.gems >= p.price ? '' : 'disabled'}><canvas width="400" height="250" data-art="${p.cover}" data-live></canvas><span><b>${p.name}</b>${p.blurb}<small class="rare">${p.common.concat(p.rare).some(packOnly) ? `<b class="only">Only in packs:</b> ${names(p.common.concat(p.rare).filter(packOnly))}. ` : ''}Rare: ${names(p.rare)}.${p.size && p.size < 5 ? ` Last ${p.size} card${p.size === 1 ? '' : 's'}.` : ''}</small></span><div class="buy">${price(p)}</div></button>`).join('')}</div>
     <div class="row"><button class="btn" data-act="close">Close</button></div>`;
   paintStills(dlg); if (!dlg.open) dlg.showModal();
 }
@@ -1276,7 +1340,7 @@ function reveal(cards) {
   const dlg = $('#packs'), seen = {}, rare = new Set(store.packs.flatMap(p => p.rare)); pulled = [...new Set([...cards, ...pulled])]; hideZoom();
   const count = id => cards.filter(c => c === id).length;
   dlg.innerHTML = `<div class="headrow"><h2>You found ${cards.length} card${cards.length === 1 ? '' : 's'}</h2>${gemCount()}</div><p>They are in your collection now. Add them to your deck to play them.</p>
-    <div class="pick pulls">${cards.map((id, i) => { seen[id] = (seen[id] || 0) + 1; const n = store.clash.cards[id] - count(id) + seen[id]; return `<div class="pull ${rare.has(id) ? 'rare' : ''}" style="--i:${i}">${mini('', id, { act: 'event' })}<span>${rare.has(id) ? '<span class="r">Rare</span> · ' : ''}${n === 1 ? '<b>New</b>' : `${n} of ${MAX_COPIES}`}</span></div>`; }).join('')}</div>
+    <div class="pick pulls">${cards.map((id, i) => { seen[id] = (seen[id] || 0) + 1; const n = store.clash.cards[id] - count(id) + seen[id]; return `<div class="pull ${rare.has(id) ? 'rare' : ''}" style="--i:${i}">${mini('', id, { act: 'event' })}<span>${rare.has(id) ? '<span class="r">Rare</span> · ' : ''}${packOnly(id) ? 'Pack only · ' : ''}${n === 1 ? '<b>New</b>' : `${n} of ${MAX_COPIES}`}</span></div>`; }).join('')}</div>
     <div class="row"><button class="btn go" data-act="edit">Add to ${DECKS[myDeck].name}</button><button class="btn" data-act="packs">More packs</button><button class="btn" data-act="close">Close</button></div>`;
   paintStills(dlg); if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; dlg.querySelector('.row .go').focus(); tone([392, 494, 587, 784, 988], 0.22);
 }
