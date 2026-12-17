@@ -6,7 +6,9 @@ import { ArrowRight, BookOpen, Check, ChevronDown, ExternalLink, FlaskConical, G
 import { useStore } from '@/components/StoreProvider';
 import { TopicRow, isDone, isTopicMastered } from '@/components/TopicRow';
 import { UA_COURSES, courseTopics, topicByReading, type Course } from '@/data/uaCourse';
-import { practiceSet, setProgress } from '@/data/uaPractice';
+import { setProgress } from '@/data/uaPractice';
+import { modulePracticeSet } from '@/data/studyPlan';
+import { StudyPlanCard } from '@/components/StudyPlanCard';
 import { readingSection } from '@/data/units';
 import { ReadingLink } from '@/components/ReadingLink';
 import { play } from '@/lib/audio';
@@ -54,6 +56,7 @@ export default function CoursePage() {
       </section>
 
       <div role="tabpanel" aria-label={`${course.code} ${course.name}`}>
+        <StudyPlanCard course={course} />
         <div className="mt-4 rounded-3xl border border-card-line bg-card p-4">
           <p className="text-xs font-semibold uppercase tracking-wider text-nebula-soft">{course.credits}</p>
           <p className="mt-1 text-sm leading-relaxed text-slate-300">{course.catalog}</p>
@@ -167,8 +170,7 @@ export default function CoursePage() {
             const done = activities.filter((t) => isDone(t, completed)).length;
             const readCount = topics.filter((t) => state.readings[t.reading]?.read).length;
             const complete = activities.length > 0 && done === activities.length;
-            const quiz = isLab ? m.note?.match(/^Quiz (\d)/)?.[1] : undefined;
-            const practice = practiceSet(isLab ? `ay102-quiz${quiz}` : `ay101-${i + 1}`);
+            const practice = modulePracticeSet(course, i);
             const pp = practice ? setProgress(practice, state.practice) : null;
             return (
               <li key={m.title}>

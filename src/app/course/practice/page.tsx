@@ -38,7 +38,7 @@ function shuffle<T>(items: T[]): T[] {
 
 export default function PracticePage() {
   const [session, setSession] = useState<Session | null>(null);
-  const { recordPracticeAnswer, finishPracticeSet } = useStore();
+  const { state, hydrated, recordPracticeAnswer, finishPracticeSet } = useStore();
   const [streakExtended, setStreakExtended] = useState(false);
   const finished = !!session && session.index >= session.questions.length;
 
@@ -54,11 +54,17 @@ export default function PracticePage() {
     window.scrollTo({ top: 0 });
   };
 
-  // /course/practice#ay101-3 opens that set straight away.
+  // /course/practice#ay101-3 opens that set straight away; #ay101-3/todo opens only the questions
+  // not yet answered right. Waits for the save, which knows which those are.
   useEffect(() => {
-    const set = practiceSet(window.location.hash.slice(1));
-    if (set) setSession({ set, questions: shuffle(questionsFor(set)), index: 0, missed: [], attempt: 0 });
-  }, []);
+    if (!hydrated) return;
+    const [id, mode] = window.location.hash.slice(1).split('/');
+    const set = practiceSet(id);
+    if (!set) return;
+    const toDo = mode === 'todo' ? setProgress(set, state.practice).toDo : [];
+    setSession({ set, questions: shuffle(toDo.length > 0 ? toDo : questionsFor(set)), index: 0, missed: [], attempt: 0 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated]);
 
   if (!session) return <SetPicker onPick={(s, qs) => start(s, qs)} />;
 
