@@ -2,6 +2,7 @@ import {
   cleanDays,
   createInitialState,
   dateKey,
+  mergePracticeScores,
   recordActivity,
   rollover,
   sanitizeLoadedState,
@@ -51,6 +52,7 @@ export function hasProgress({ state, spire }: ProgressSave): boolean {
     state.clash.packsOpened > 0 ||
     state.clash.wins > 0 ||
     Object.keys(state.clash.decks).length > 0 ||
+    Object.keys(state.practiceScores).length > 0 ||
     spire.activeRun !== null ||
     spire.career.runsPlayed > 0 ||
     spire.career.bestFloor > 0
@@ -134,6 +136,7 @@ export function mergeSaves(local: ProgressSave, remote: ProgressSave, now: Date 
     completedModes,
     dailyQuests: mergeQuests(base.dailyQuests, other.dailyQuests),
     dailySkyDate: latestDate(base.dailySkyDate, other.dailySkyDate),
+    practiceScores: mergePracticeScores(base.practiceScores, other.practiceScores),
     activeDays: cleanDays(union(base.activeDays, other.activeDays), now),
     // A day played on one device wasn't missed, even if the other device spent a shield on it.
     shieldedDays: cleanDays(union(base.shieldedDays, other.shieldedDays), now).filter(

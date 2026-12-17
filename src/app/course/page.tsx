@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, ExternalLink, FlaskConical, GraduationCap, HelpCircle, Play, Target } from 'lucide-react';
+import { BestBadge } from '@/components/BestBadge';
 import { useStore } from '@/components/StoreProvider';
 import { TopicRow, isDone, isTopicMastered } from '@/components/TopicRow';
 import { UA_COURSES, courseTopics, topicByReading, type Course } from '@/data/uaCourse';
@@ -210,7 +211,12 @@ export default function CoursePage() {
                       className="flex min-h-12 items-center gap-2 border-t border-card-line px-4 text-sm font-semibold text-gold hover:text-gold-soft"
                     >
                       <Target className="h-4 w-4" aria-hidden />
-                      {isLab ? `${practice.title} (${practice.subtitle})` : 'Practice this module'} · {questionsFor(practice).length} questions
+                      <span className="min-w-0 flex-1">
+                        {isLab ? `${practice.title} (${practice.subtitle})` : 'Practice this module'} · {questionsFor(practice).length} questions
+                      </span>
+                      {state.practiceScores[practice.id] && (
+                        <BestBadge best={state.practiceScores[practice.id].best} total={state.practiceScores[practice.id].total} />
+                      )}
                     </Link>
                   )}
                 </details>

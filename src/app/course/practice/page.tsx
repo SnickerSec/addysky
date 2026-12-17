@@ -1,8 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import { ArrowLeft, BookOpen, ChevronRight, RotateCcw, Target } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, Award, BookOpen, ChevronRight, RotateCcw, Target } from 'lucide-react';
+import { BestBadge } from '@/components/BestBadge';
+import { useStore } from '@/components/StoreProvider';
 import { QuizCard } from '@/components/QuizCard';
 import { topicByReading } from '@/data/uaCourse';
 import { PRACTICE_SETS, asReviewQuestion, practiceSet, questionsFor, type PracticeQuestion, type PracticeSet } from '@/data/uaPractice';
@@ -15,6 +17,8 @@ interface Session {
   index: number;
   missed: PracticeQuestion[];
   attempt: number;
+  /** Only a run through the whole set counts toward the saved best score. */
+  full: boolean;
 }
 
 function shuffle<T>(items: T[]): T[] {
@@ -31,14 +35,15 @@ export default function PracticePage() {
 
   const start = (set: PracticeSet, questions = questionsFor(set), attempt = 0) => {
     play('tap');
-    setSession({ set, questions: shuffle(questions), index: 0, missed: [], attempt });
+    const full = questions.length === questionsFor(set).length;
+    setSession({ set, questions: shuffle(questions), index: 0, missed: [], attempt, full });
     window.scrollTo({ top: 0 });
   };
 
   // /course/practice#ay101-3 opens that set straight away.
   useEffect(() => {
     const set = practiceSet(window.location.hash.slice(1));
-    if (set) setSession({ set, questions: shuffle(questionsFor(set)), index: 0, missed: [], attempt: 0 });
+    if (set) setSession({ set, questions: shuffle(questionsFor(set)), index: 0, missed: [], attempt: 0, full: true });
   }, []);
 
   if (!session) return <SetPicker onPick={(s) => start(s)} />;
@@ -94,8 +99,17 @@ export default function PracticePage() {
 }
 
 function Results({ session, onRetry }: { session: Session; onRetry: (qs: PracticeQuestion[]) => void }) {
-  const { set, questions, missed } = session;
+  const { set, questions, missed, full } = session;
   const score = questions.length - missed.length;
+  const { recordPractice, state } = useStore();
+  const [newBest, setNewBest] = useState(false);
+  const recorded = useRef(false);
+  useEffect(() => {
+    if (!full || recorded.current) return;
+    recorded.current = true;
+    setNewBest(recordPractice(set.id, score, questions.length).newBest);
+  }, [full, recordPractice, set.id, score, questions.length]);
+  const best = state.practiceScores[set.id];
   const perfect = missed.length === 0;
   const missedReadings = [...new Set(missed.map((q) => q.reading))];
   return (
@@ -104,6 +118,18 @@ function Results({ session, onRetry }: { session: Session; onRetry: (qs: Practic
         <p className="font-display text-4xl text-white tabular-nums">
           {score}/{questions.length}
         </p>
+        {full && newBest ? (
+          <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-gold/15 px-2.5 py-0.5 text-xs font-bold text-gold">
+            <Award className="h-3.5 w-3.5" aria-hidden /> New best
+          </p>
+        ) : (
+          best && (
+            <p className="mt-1 text-xs font-semibold text-haze">
+              Your best: {best.best}/{best.total}
+            </p>
+          )
+        )}
+        {!full && <p className="mt-1 text-xs text-haze">Retries of missed questions don’t change your saved best.</p>}
         <p className="mt-1 text-sm text-slate-300">
           {perfect ? 'Every one right. You could explain this module to someone else.' : 'Review the topics below, then try the ones you missed again.'}
         </p>
@@ -157,6 +183,7 @@ function Results({ session, onRetry }: { session: Session; onRetry: (qs: Practic
 }
 
 function SetPicker({ onPick }: { onPick: (s: PracticeSet) => void }) {
+  const { state } = useStore();
   return (
     <div className="mx-auto max-w-2xl px-4 pb-8 pt-5 md:pt-8">
       <Link href="/course" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-haze hover:text-white">
@@ -183,6 +210,9 @@ function SetPicker({ onPick }: { onPick: (s: PracticeSet) => void }) {
                       {s.subtitle} · {questionsFor(s).length} questions
                     </span>
                   </span>
+                  {state.practiceScores[s.id] && (
+                    <BestBadge best={state.practiceScores[s.id].best} total={state.practiceScores[s.id].total} />
+                  )}
                   <ChevronRight className="h-5 w-5 shrink-0 text-haze" aria-hidden />
                 </button>
               </li>

@@ -53,6 +53,8 @@ interface StoreApi {
   buyClashPack: (packId: string) => string[] | null;
   setClashDeck: (deckId: string, list: CardCounts | null) => void;
   recordClashWin: () => { gems: number; paidWinsLeft: number };
+  /** A finished run through a whole course practice set. */
+  recordPractice: (setId: string, correct: number, total: number) => { newBest: boolean; streakExtended: boolean };
   repairStreak: () => void;
   dismissNotice: (id: string) => void;
   importBackup: (raw: string) => { ok: true } | { ok: false; error: string };
@@ -279,6 +281,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const { state: next, gems, paidWinsLeft } = S.recordClashWin(ref.current);
         commit(next);
         return { gems, paidWinsLeft };
+      },
+      recordPractice: (setId, correct, total) => {
+        const r = S.recordPractice(ref.current, setId, correct, total);
+        commit(r.state);
+        return { newBest: r.newBest, streakExtended: r.streakExtended };
       },
       repairStreak: () => update(S.repairStreak),
       dismissNotice: (id) => update((s) => ({ ...s, notices: s.notices.filter((n) => n.id !== id) })),

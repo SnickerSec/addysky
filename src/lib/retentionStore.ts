@@ -56,6 +56,17 @@ export interface RetentionState {
   profile: PlayerProfile | null;
   /** Astral Clash cards from booster packs, and the decks built with them. */
   clash: ClashCollection;
+  /** Best score on each course-guide practice set, keyed by set ID (see uaPractice.ts). */
+  practiceScores: Record<string, PracticeScore>;
+}
+
+export interface PracticeScore {
+  /** Questions right on the best full run of the set. */
+  best: number;
+  /** How many questions that run had. */
+  total: number;
+  /** Day of that best run. */
+  date: string;
 }
 
 export type Notice =
@@ -185,6 +196,7 @@ export function createInitialState(now: Date = new Date()): RetentionState {
     bestStreak: 0,
     profile: null,
     clash: emptyCollection(),
+    practiceScores: {},
   };
 }
 
@@ -225,6 +237,51 @@ function backfillStreakDays(streakCount: number, lastActiveDate: string | null):
   return Array.from({ length: n }, (_, i) => shiftKey(lastActiveDate, i - n + 1));
 }
 
+const MAX_PRACTICE_SETS = 100;
+
+/** True if `a` is a better result than `b`: a higher fraction right, then a longer set. */
+export function betterPracticeScore(a: PracticeScore, b: PracticeScore | undefined): boolean {
+  if (!b) return true;
+  const diff = a.best * b.total - b.best * a.total;
+  return diff > 0 || (diff === 0 && a.total > b.total);
+}
+
+export function sanitizePracticeScores(raw: unknown): Record<string, PracticeScore> {
+  if (!isObject(raw)) return {};
+  const out: Record<string, PracticeScore> = {};
+  for (const [id, v] of Object.entries(raw).slice(0, MAX_PRACTICE_SETS)) {
+    if (!/^[a-z0-9-]{1,40}$/.test(id) || !isObject(v)) continue;
+    const total = Math.round(Number(v.total));
+    const best = Math.round(Number(v.best));
+    const date = asDate(v.date);
+    if (!date || !(total > 0 && total <= 500) || !(best >= 0 && best <= total)) continue;
+    out[id] = { best, total, date };
+  }
+  return out;
+}
+
+/** Keeps the better score for each set. */
+export function mergePracticeScores(a: Record<string, PracticeScore>, b: Record<string, PracticeScore>): Record<string, PracticeScore> {
+  const out = { ...a };
+  for (const [id, score] of Object.entries(b)) if (betterPracticeScore(score, out[id])) out[id] = score;
+  return out;
+}
+
+/** A finished run through a whole practice set. It counts as practice for the day, like Daily Sky. */
+export function recordPractice(
+  s: RetentionState,
+  setId: string,
+  correct: number,
+  total: number,
+  now: Date = new Date(),
+): { state: RetentionState; newBest: boolean; streakExtended: boolean } {
+  const score = sanitizePracticeScores({ [setId]: { best: correct, total, date: dateKey(now) } })[setId];
+  const newBest = !!score && betterPracticeScore(score, s.practiceScores[setId]);
+  const withScore = newBest ? { ...s, practiceScores: { ...s.practiceScores, [setId]: score } } : s;
+  const { state, extended } = recordActivity(withScore, now);
+  return { state, newBest, streakExtended: extended };
+}
+
 /** Repairs a saved state field by field, so one damaged value can't crash the app or cost the rest. */
 export function sanitizeLoadedState(parsed: Partial<RetentionState>, now: Date = new Date()): RetentionState {
   const base = createInitialState(now);
@@ -256,6 +313,7 @@ export function sanitizeLoadedState(parsed: Partial<RetentionState>, now: Date =
     ...parsed,
     profile: sanitizeProfile(parsed.profile),
     clash: sanitizeCollection(parsed.clash),
+    practiceScores: sanitizePracticeScores(parsed.practiceScores),
     mathMode: savedMode ?? base.mathMode,
     xp: typeof parsed.xp === 'number' && Number.isFinite(parsed.xp) ? Math.max(0, Math.round(parsed.xp)) : base.xp,
     gems: typeof parsed.gems === 'number' && Number.isFinite(parsed.gems) ? Math.max(0, Math.round(parsed.gems)) : base.gems,
