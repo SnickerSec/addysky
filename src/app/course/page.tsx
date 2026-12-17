@@ -19,6 +19,12 @@ export default function CoursePage() {
   const course = UA_COURSES.find((c) => c.code === code) ?? UA_COURSES[0];
   const completed = state.completedNodeIds;
   const isLab = course.code === 'AY 102';
+  /** A course question is covered once its activity is done, or, with no activity, its reading is marked read. */
+  const questionCovered = (topic: NonNullable<ReturnType<typeof topicByReading>>) =>
+    topic.nodeId ? isDone(topic, completed) : !!state.readings[topic.reading]?.read;
+  const questionTopics = (course.questions ?? []).map((q) => topicByReading(q.reading)).filter((t) => !!t);
+  const courseQuestionCount = questionTopics.length;
+  const questionsCovered = questionTopics.filter(questionCovered).length;
 
   return (
     <div className="mx-auto max-w-2xl px-4 pb-8 pt-5 md:pt-8">
@@ -127,47 +133,62 @@ export default function CoursePage() {
         </Link>
 
         {course.questions && (
-          <section aria-labelledby="big-questions" className="mt-4 rounded-3xl border border-gold/30 bg-card p-4">
-            <h2 id="big-questions" className="flex items-center gap-2 font-display text-xl text-white">
-              <HelpCircle className="h-5 w-5 text-gold" aria-hidden /> Questions {course.code} answers
-            </h2>
-            <p className="mt-1 text-sm text-haze">From the course profile. If you can explain each one, you know the course.</p>
-            <ul className="mt-2 divide-y divide-card-line">
-              {course.questions.map(({ prompt, reading }) => {
-                const topic = topicByReading(reading);
-                if (!topic) return null;
-                const done = isDone(topic, completed);
-                return (
-                  <li key={prompt} className="flex items-center gap-3 py-2.5">
-                    <span className="min-w-0 flex-1 text-sm font-medium leading-snug text-white">
-                      {prompt}
-                      {done && (
-                        <Check className="ml-1.5 inline h-4 w-4 text-mint" strokeWidth={2.75} aria-label="Activity done" />
+          // Closed by default; the count says how many are covered.
+          <details className="group mt-4 rounded-3xl border border-gold/30 bg-card">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-3xl px-4 py-2 [&::-webkit-details-marker]:hidden">
+              <HelpCircle className="h-5 w-5 shrink-0 text-gold" aria-hidden />
+              <span className="min-w-0 flex-1 text-sm font-semibold text-white">
+                Questions {course.code} answers{' '}
+                <span className="font-normal text-haze">
+                  · {questionsCovered}/{courseQuestionCount} covered
+                </span>
+              </span>
+              <ChevronDown className="h-5 w-5 shrink-0 text-haze transition group-open:rotate-180" aria-hidden />
+            </summary>
+            <div className="border-t border-card-line px-4 pb-2 pt-3">
+              <p className="text-sm text-haze">From the course profile. If you can explain each one, you know the course.</p>
+              <ul className="mt-2 divide-y divide-card-line">
+                {course.questions.map(({ prompt, reading }) => {
+                  const topic = topicByReading(reading);
+                  if (!topic) return null;
+                  const done = isDone(topic, completed);
+                  const covered = questionCovered(topic);
+                  return (
+                    <li key={prompt} className="flex items-center gap-3 py-2.5">
+                      <span className="min-w-0 flex-1 text-sm font-medium leading-snug text-white">
+                        {prompt}
+                        {covered && (
+                          <Check
+                            className="ml-1.5 inline h-4 w-4 text-mint"
+                            strokeWidth={2.75}
+                            aria-label={topic.nodeId ? 'Activity done' : 'Reading marked as read'}
+                          />
+                        )}
+                      </span>
+                      {topic.nodeId ? (
+                        <Link
+                          href={`/case/${topic.nodeId}`}
+                          onClick={() => play('tap')}
+                          aria-label={`Activity for: ${prompt}`}
+                          className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-gold px-3 text-xs font-bold text-ink transition hover:brightness-105"
+                        >
+                          <Play className="h-3.5 w-3.5 fill-ink" aria-hidden /> {done ? 'Redo' : 'Activity'}
+                        </Link>
+                      ) : (
+                        <ReadingLink
+                          reading={reading}
+                          aria-label={`Read about: ${prompt}, OpenStax section ${readingSection(reading)}, opens in a new tab`}
+                          className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-slate-500 px-3 text-xs font-semibold text-slate-200 transition hover:border-white"
+                        >
+                          <BookOpen className="h-3.5 w-3.5" aria-hidden /> Read {readingSection(reading)}
+                        </ReadingLink>
                       )}
-                    </span>
-                    {topic.nodeId ? (
-                      <Link
-                        href={`/case/${topic.nodeId}`}
-                        onClick={() => play('tap')}
-                        aria-label={`Activity for: ${prompt}`}
-                        className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-gold px-3 text-xs font-bold text-ink transition hover:brightness-105"
-                      >
-                        <Play className="h-3.5 w-3.5 fill-ink" aria-hidden /> {done ? 'Redo' : 'Activity'}
-                      </Link>
-                    ) : (
-                      <ReadingLink
-                        reading={reading}
-                        aria-label={`Read about: ${prompt}, OpenStax section ${readingSection(reading)}, opens in a new tab`}
-                        className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-slate-500 px-3 text-xs font-semibold text-slate-200 transition hover:border-white"
-                      >
-                        <BookOpen className="h-3.5 w-3.5" aria-hidden /> Read {readingSection(reading)}
-                      </ReadingLink>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </details>
         )}
 
         {course.scheduleNote && <p className="mt-4 text-sm leading-relaxed text-haze">{course.scheduleNote}</p>}
