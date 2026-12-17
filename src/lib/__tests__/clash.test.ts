@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
 import path from 'path';
 import { describe, expect, it } from 'vitest';
-import { BOOSTER_PACKS, MAX_COPIES, PACK_SIZE, cardsInNextPack, drawPack, emptyCollection, sanitizeCollection, type CardCounts } from '@/lib/clash';
+import { BOOSTER_PACKS, MAX_COPIES, PACK_ONLY, PACK_SIZE, cardsInNextPack, drawPack, emptyCollection, sanitizeCollection, type CardCounts } from '@/lib/clash';
 import { hasProgress, mergeSaves, normalizeSave, type ProgressSave } from '@/lib/progressSave';
 import { buyClashPack, createInitialState, mulberry32, recordClashWin, sanitizeLoadedState, setClashDeck, type RetentionState } from '@/lib/retentionStore';
 
@@ -35,6 +35,13 @@ describe('booster packs match the game', () => {
     const expected = Object.keys(CARDS).filter((id) => CARDS[id].kind !== 'energy');
     expect([...inPacks].sort()).toEqual(expected.sort());
     expect(GAME_MAX_COPIES).toBe(MAX_COPIES);
+  });
+
+  it('knows which cards no starter deck has, and every card has art', () => {
+    const inStarters = new Set(Object.values(DECKS).flatMap((d) => Object.keys(d.list)));
+    expect(Object.keys(CARDS).filter((id) => !inStarters.has(id)).sort()).toEqual([...PACK_ONLY].sort());
+    for (const id of Object.keys(CARDS)) expect(html).toMatch(new RegExp(`\\n  ${id}\\(c, t\\)`));
+    for (const c of Object.values(CARDS)) for (const f of c.from ?? []) expect(CARDS[f]).toBeDefined();
   });
 });
 
@@ -104,6 +111,32 @@ describe('custom decks', () => {
       for (let i = 0; i < 2000 && g.phase !== 'over'; i++) expect(g.act(AI.next(g))).toBeNull();
       expect(g.phase).toBe('over');
     }
+  });
+
+  it('plays matches with every pack-only card', () => {
+    const lists: Record<string, CardCounts> = {
+      lifecycle: { ...DECKS.lifecycle.list, cepheid: 2, wolfrayet: 1, bluesuper: 2, halo: 0, grb: 0, jwst: 0, dyson: 0 },
+      remnants: { ...DECKS.remnants.list, blackwidow: 2, pulsar: 2, magnetar: 0, void: 0, accretion: 0 },
+      deepfield: { ...DECKS.deepfield.list, lmc: 2, elliptical: 1, reddwarf: 0, inflation: 0 },
+      wanderers: { ...DECKS.wanderers.list, hotjupiter: 2, browndwarf: 1, cmb: 0 },
+    };
+    const used = new Set<string>();
+    for (const [deck, list] of Object.entries(lists)) {
+      expect(deckProblem(list, deck, { ...Object.fromEntries(PACK_ONLY.map((id) => [id, 3])), bluesuper: 1, pulsar: 1 })).toBeNull();
+      for (let seed = 0; seed < 25; seed++) {
+        const g = new Game([deck, 'deepfield'], mulberry32(seed), [list, null]);
+        g.act(AI.setup(g, 0));
+        g.act(AI.setup(g, 1));
+        for (let i = 0; i < 2000 && g.phase !== 'over'; i++) {
+          const a = AI.next(g) as { t: string; uid?: number };
+          const card = a.uid && g.p[g.cur].hand.find((c) => (c as { uid?: number }).uid === a.uid);
+          if (card && g.cur === 0 && PACK_ONLY.includes(card.id)) used.add(card.id);
+          expect(g.act(a)).toBeNull();
+        }
+        expect(g.phase).toBe('over');
+      }
+    }
+    expect([...used].sort()).toEqual([...PACK_ONLY].sort());
   });
 
   it('saves a deck, and goes back to the starter', () => {
