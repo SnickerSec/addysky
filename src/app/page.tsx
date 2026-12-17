@@ -7,13 +7,10 @@ import {
   Check,
   ChevronDown,
   Compass,
-  Gamepad2,
-  GraduationCap,
   Map as MapIcon,
   Play,
   Search,
   Sparkles,
-  Telescope,
   X,
 } from 'lucide-react';
 import { RestoreLink } from '@/components/PasskeyControls';
@@ -21,7 +18,7 @@ import { TopicRow, isDone, isTopicMastered } from '@/components/TopicRow';
 import { useStore } from '@/components/StoreProvider';
 import { CURRICULUM, nextInvestigation } from '@/data/curriculum';
 import { UNITS, searchTopics, topicForNode } from '@/data/units';
-import { dateKey, isMastered } from '@/lib/retentionStore';
+import { isMastered } from '@/lib/retentionStore';
 import { play } from '@/lib/audio';
 
 type UnitFilter = 'all' | 'interactive' | 'remaining';
@@ -46,7 +43,6 @@ export default function StudyPage() {
   const searching = query.trim() !== '';
   const results = searchTopics(query);
   const next = nextInvestigation(completed, completed[completed.length - 1]);
-  const skyDue = state.dailySkyDate !== dateKey();
   const totalCases = CURRICULUM.length;
   const pct = totalCases > 0 ? Math.round((completed.length / totalCases) * 100) : 0;
   const masteredCount = CURRICULUM.filter((n) => isMastered(completedModes[n.id])).length;
@@ -84,7 +80,7 @@ export default function StudyPage() {
 
         <div className="relative z-10">
           <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.2em] text-gold">
-            <Sparkles className="h-3.5 w-3.5" aria-hidden /> Visual-First Astronomy
+            <Sparkles className="h-3.5 w-3.5" aria-hidden /> Every topic in intro astronomy
           </p>
           <h1 className="mt-1 font-display text-3xl text-white md:text-4xl">What are you studying?</h1>
 
@@ -204,94 +200,6 @@ export default function StudyPage() {
             </Link>
           )}
           {hydrated && state.isFirstVisit && <RestoreLink />}
-
-          {/* Quick-access cosmic destinations */}
-          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-2.5" aria-label="Explore AddySky">
-            <Link
-              href="/daily"
-              onClick={() => play('tap')}
-              className="group relative flex flex-col justify-between rounded-2xl border border-nebula/35 bg-gradient-to-br from-nebula/15 to-card p-3 transition hover:border-nebula/70 active:scale-[0.98]"
-            >
-              <div className="flex items-center justify-between gap-1">
-                <Telescope className="h-4 w-4 text-nebula-soft" aria-hidden />
-                {skyDue && (
-                  <span className="rounded-full bg-coral/20 px-1.5 py-0.5 text-[10px] font-bold text-coral-soft">
-                    Ready
-                  </span>
-                )}
-              </div>
-              <div className="mt-2">
-                <p className="text-sm font-semibold text-white">Daily Sky</p>
-                <p className="text-[11px] leading-snug text-haze">3-question sky check</p>
-              </div>
-            </Link>
-
-            <Link
-              href="/atlas"
-              onClick={() => play('tap')}
-              className="group relative flex flex-col justify-between rounded-2xl border border-gold/35 bg-gradient-to-br from-gold/15 to-card p-3 transition hover:border-gold/70 active:scale-[0.98]"
-            >
-              <MapIcon className="h-4 w-4 text-gold" aria-hidden />
-              <div className="mt-2">
-                <p className="text-sm font-semibold text-white">Atlas</p>
-                <p className="text-[11px] leading-snug text-haze">Your solved cases</p>
-              </div>
-            </Link>
-
-            <Link
-              href="/sandbox"
-              onClick={() => play('tap')}
-              className="group relative flex flex-col justify-between rounded-2xl border border-card-line bg-card p-3 transition hover:border-mint/60 active:scale-[0.98]"
-            >
-              <Compass className="h-4 w-4 text-mint" aria-hidden />
-              <div className="mt-2">
-                <p className="text-sm font-semibold text-white">Free Lab</p>
-                <p className="text-[11px] leading-snug text-haze">11 live simulators</p>
-              </div>
-            </Link>
-
-            <Link
-              href="/games"
-              onClick={() => play('tap')}
-              className="group relative flex flex-col justify-between rounded-2xl border border-coral/35 bg-gradient-to-br from-coral/15 to-card p-3 transition hover:border-coral/70 active:scale-[0.98]"
-            >
-              <Gamepad2 className="h-4 w-4 text-coral-soft" aria-hidden />
-              <div className="mt-2">
-                <p className="text-sm font-semibold text-white">Games</p>
-                <p className="text-[11px] leading-snug text-haze">Starspire, Astral Clash</p>
-              </div>
-            </Link>
-          </div>
-
-          <Link
-            href="/sky"
-            onClick={() => play('tap')}
-            className="mt-2.5 flex min-h-16 items-center gap-3 rounded-2xl border border-nebula/40 bg-gradient-to-r from-nebula/15 to-card p-3.5 transition hover:border-nebula/70 active:scale-[0.99]"
-          >
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-nebula/20 text-nebula-soft">
-              <Sparkles className="h-5 w-5" aria-hidden />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-white">Star map</span>
-              <span className="block text-xs leading-snug text-haze">Hold your phone up to name the stars, planets and constellations</span>
-            </span>
-            <ArrowRight className="h-4 w-4 shrink-0 text-haze" aria-hidden />
-          </Link>
-
-          <Link
-            href="/course"
-            onClick={() => play('tap')}
-            className="mt-2.5 flex min-h-16 items-center gap-3 rounded-2xl border border-[#9e1b32]/60 bg-gradient-to-r from-[#9e1b32]/20 to-card p-3.5 transition hover:border-[#9e1b32] active:scale-[0.99]"
-          >
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#9e1b32]/25 text-white">
-              <GraduationCap className="h-5 w-5" aria-hidden />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-white">Alabama AY 101 &amp; 102 guide</span>
-              <span className="block text-xs leading-snug text-haze">Every lecture topic and lab, in course order</span>
-            </span>
-            <ArrowRight className="h-4 w-4 shrink-0 text-haze" aria-hidden />
-          </Link>
 
           {/* ---------- Browse by Unit + Filter ---------- */}
           <div className="mb-3 mt-7 flex flex-wrap items-center justify-between gap-2">
@@ -429,6 +337,51 @@ export default function StudyPage() {
             Readings open in OpenStax <i>Astronomy 2e</i>, a free college textbook. Your class book may order topics differently, so search is
             the quickest way to find one.
           </p>
+
+          {/* ---------- Explore: places without their own tab ---------- */}
+          <section className="mt-7" aria-labelledby="explore-heading">
+            <h2 id="explore-heading" className="font-display text-2xl text-white">
+              Explore
+            </h2>
+            <Link
+              href="/sky"
+              onClick={() => play('tap')}
+              className="mt-3 flex min-h-16 items-center gap-3 rounded-2xl border border-nebula/40 bg-gradient-to-r from-nebula/15 to-card p-3.5 transition hover:border-nebula/70 active:scale-[0.99]"
+            >
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-nebula/20 text-nebula-soft">
+                <Sparkles className="h-5 w-5" aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-white">Star map</span>
+                <span className="block text-xs leading-snug text-haze">Hold your phone up to name the stars, planets and constellations</span>
+              </span>
+              <ArrowRight className="h-4 w-4 shrink-0 text-haze" aria-hidden />
+            </Link>
+            <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+              <Link
+                href="/sandbox"
+                onClick={() => play('tap')}
+                className="flex min-h-16 items-center gap-3 rounded-2xl border border-card-line bg-card p-3.5 transition hover:border-mint/60 active:scale-[0.98]"
+              >
+                <Compass className="h-5 w-5 shrink-0 text-mint" aria-hidden />
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-white">Free Lab</span>
+                  <span className="block text-[11px] leading-snug text-haze">11 live simulators</span>
+                </span>
+              </Link>
+              <Link
+                href="/atlas"
+                onClick={() => play('tap')}
+                className="flex min-h-16 items-center gap-3 rounded-2xl border border-card-line bg-card p-3.5 transition hover:border-gold/60 active:scale-[0.98]"
+              >
+                <MapIcon className="h-5 w-5 shrink-0 text-gold" aria-hidden />
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-white">Atlas</span>
+                  <span className="block text-[11px] leading-snug text-haze">Your solved cases</span>
+                </span>
+              </Link>
+            </div>
+          </section>
         </>
       )}
     </div>
