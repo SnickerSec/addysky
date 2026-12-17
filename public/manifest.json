@@ -3,7 +3,7 @@
   "short_name": "AddySky",
   "description": "Solve cosmic mysteries with hands-on simulations. Visual first, math second.",
   "id": "/",
-  "start_url": "/",
+  "start_url": "/course",
   "scope": "/",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
@@ -17,9 +17,9 @@
     { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ],
   "shortcuts": [
-    { "name": "Starspire Deckbuilder", "url": "/spire", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "AY 101 & 102 course guide", "short_name": "Course", "url": "/course", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Practice questions", "short_name": "Practice", "url": "/course/practice", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Daily Sky", "url": "/daily", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Sky Atlas", "url": "/atlas", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Observatory Lab", "url": "/sandbox", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Games", "url": "/games", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

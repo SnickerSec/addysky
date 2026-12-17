@@ -3,10 +3,11 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Backpack, BookOpen, Compass, Flame, Gem, GraduationCap, Lightbulb, Map, Shield, Sigma, Sparkles, Swords, Telescope, Volume2, VolumeX, Zap } from 'lucide-react';
+import { Backpack, Flame, Gem, GraduationCap, Lightbulb, Shield, Sigma, Sparkles, Volume2, VolumeX, Zap } from 'lucide-react';
 import { formatCountdown, useNow, useStore } from './StoreProvider';
 import { RollingNumber } from './RollingNumber';
 import { BottomSheet } from './BottomSheet';
+import { HOME_HREF, NAV_ITEMS } from './navItems';
 import { ActivityCalendar } from './ActivityCalendar';
 import { MAX_SHIELDS, dateKey, isBoostActive } from '@/lib/retentionStore';
 import { play } from '@/lib/audio';
@@ -95,14 +96,6 @@ function XpStat() {
   );
 }
 
-const NAV = [
-  { href: '/', label: 'Study', Icon: BookOpen },
-  { href: '/atlas', label: 'Atlas', Icon: Map },
-  { href: '/spire', label: 'Starspire', Icon: Swords },
-  { href: '/daily', label: 'Daily Sky', Icon: Telescope },
-  { href: '/sandbox', label: 'Lab', Icon: Compass },
-];
-
 function showHud() {
   delete document.documentElement.dataset.hud;
 }
@@ -141,7 +134,7 @@ export function HUD() {
       <header onFocus={showHud} className="hud-bar fixed inset-x-0 top-0 z-40 border-b border-white/5 bg-ink/95 pt-[var(--safe-top)] backdrop-blur-xl">
         <div className="mx-auto flex h-[var(--hud-h)] max-w-6xl items-center justify-between gap-1 px-2 sm:px-4">
           <Link
-            href="/"
+            href={HOME_HREF}
             aria-label="AddySky home"
             className="group relative hidden min-h-11 shrink-0 flex-col items-start justify-center rounded-xl px-1 py-0.5 transition min-[360px]:inline-flex xl:px-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
           >
@@ -175,8 +168,8 @@ export function HUD() {
             </svg>
           </Link>
           <nav className="hidden items-center gap-0.5 md:flex xl:gap-1" aria-label="Primary">
-            {NAV.map(({ href, label, Icon }) => {
-              const on = href === '/' ? pathname === '/' || pathname.startsWith('/case') || pathname.startsWith('/start') || pathname.startsWith('/course') : pathname.startsWith(href);
+            {NAV_ITEMS.map(({ href, longLabel: label, Icon, match }) => {
+              const on = match(pathname);
               const showDot = href === '/daily' && skyDue;
               return (
                 <Link

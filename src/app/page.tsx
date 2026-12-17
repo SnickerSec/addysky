@@ -7,12 +7,12 @@ import {
   Check,
   ChevronDown,
   Compass,
+  Gamepad2,
   GraduationCap,
-  Orbit,
+  Map as MapIcon,
   Play,
   Search,
   Sparkles,
-  Swords,
   Telescope,
   X,
 } from 'lucide-react';
@@ -227,14 +227,14 @@ export default function StudyPage() {
             </Link>
 
             <Link
-              href="/spire"
+              href="/atlas"
               onClick={() => play('tap')}
               className="group relative flex flex-col justify-between rounded-2xl border border-gold/35 bg-gradient-to-br from-gold/15 to-card p-3 transition hover:border-gold/70 active:scale-[0.98]"
             >
-              <Swords className="h-4 w-4 text-gold" aria-hidden />
+              <MapIcon className="h-4 w-4 text-gold" aria-hidden />
               <div className="mt-2">
-                <p className="text-sm font-semibold text-white">Starspire</p>
-                <p className="text-[11px] leading-snug text-haze">Cosmic deckbuilder</p>
+                <p className="text-sm font-semibold text-white">Atlas</p>
+                <p className="text-[11px] leading-snug text-haze">Your solved cases</p>
               </div>
             </Link>
 
@@ -251,14 +251,14 @@ export default function StudyPage() {
             </Link>
 
             <Link
-              href="/clash"
+              href="/games"
               onClick={() => play('tap')}
               className="group relative flex flex-col justify-between rounded-2xl border border-coral/35 bg-gradient-to-br from-coral/15 to-card p-3 transition hover:border-coral/70 active:scale-[0.98]"
             >
-              <Orbit className="h-4 w-4 text-coral-soft" aria-hidden />
+              <Gamepad2 className="h-4 w-4 text-coral-soft" aria-hidden />
               <div className="mt-2">
-                <p className="text-sm font-semibold text-white">Astral Clash</p>
-                <p className="text-[11px] leading-snug text-haze">Card battles vs. AI</p>
+                <p className="text-sm font-semibold text-white">Games</p>
+                <p className="text-[11px] leading-snug text-haze">Starspire, Astral Clash</p>
               </div>
             </Link>
           </div>
