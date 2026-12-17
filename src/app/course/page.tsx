@@ -70,11 +70,11 @@ export default function CoursePage() {
               <>
                 <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-mint" aria-hidden />
                 <span>
-                  Before each lab, open the matching simulator in the{' '}
-                  <Link href="/sandbox" className="font-semibold text-mint underline underline-offset-2">
-                    Free Lab
-                  </Link>
-                  . The telescope, Kepler orbit, star spectra and H-R diagram simulators match labs closely, and the{' '}
+                  Most labs below have a hands-on activity: try it before the lab. The parallax, crater and globular cluster{' '}
+                  <Link href="/course/labs" className="font-semibold text-mint underline underline-offset-2">
+                    lab activities
+                  </Link>{' '}
+                  work like the lab’s own exercises, and the others open the matching simulator in the Free Lab. The{' '}
                   <b className="text-white">Class</b> level practice problems are good prep for the lab quizzes. Your own section’s syllabus is in UA’s{' '}
                   <a href="https://syllabi.ua.edu/front/#/Browse" target="_blank" rel="noopener noreferrer" className="font-semibold text-mint underline underline-offset-2">
                     syllabus repository
@@ -201,9 +201,26 @@ export default function CoursePage() {
                   </summary>
                   <ul className="divide-y divide-card-line border-t border-card-line px-4">
                     {topics.map((t) => (
-                      <TopicRow key={t.reading} topic={t} done={isDone(t, completed)} mastered={isTopicMastered(t, state.completedModes)} />
+                      <TopicRow
+                        key={t.reading}
+                        topic={t}
+                        done={isDone(t, completed)}
+                        mastered={isTopicMastered(t, state.completedModes)}
+                        hasOtherActivity={!!m.activities?.length}
+                      />
                     ))}
                   </ul>
+                  {m.activities?.map((a) => (
+                    <Link
+                      key={a.href}
+                      href={a.href}
+                      onClick={() => play('tap')}
+                      className="flex min-h-12 items-center gap-2 border-t border-card-line px-4 text-sm font-semibold text-mint hover:text-mint-soft"
+                    >
+                      <FlaskConical className="h-4 w-4 shrink-0" aria-hidden />
+                      {a.label}
+                    </Link>
+                  ))}
                   {practice && (
                     <Link
                       href={`/course/practice#${practice.id}`}
