@@ -54,3 +54,24 @@ describe('AY 102 lab schedule', () => {
     expect(labs[11].title).toBe('The orbital motion of planets');
   });
 });
+
+describe('UA practice questions', () => {
+  it('every Study topic has at least two questions', async () => {
+    const { PRACTICE } = await import('../uaPractice');
+    for (const r of allReadings) expect(PRACTICE.filter((q) => q.reading === r).length, r).toBeGreaterThanOrEqual(2);
+  });
+  it('questions are well formed', async () => {
+    const { PRACTICE } = await import('../uaPractice');
+    expect(new Set(PRACTICE.map((q) => q.id)).size).toBe(PRACTICE.length);
+    for (const q of PRACTICE) {
+      expect(allReadings, q.id).toContain(q.reading);
+      expect(new Set(q.options).size, q.id).toBe(4);
+      expect(q.prompt.length && q.explanation.length, q.id).toBeTruthy();
+    }
+  });
+  it('every set has enough questions, and the lab quizzes cover their labs', async () => {
+    const { PRACTICE_SETS, questionsFor } = await import('../uaPractice');
+    expect(PRACTICE_SETS.filter((s) => s.course === 'AY 101')).toHaveLength(UA_COURSES[0].modules.length);
+    for (const s of PRACTICE_SETS) expect(questionsFor(s).length, s.id).toBeGreaterThanOrEqual(s.course === 'AY 102' ? 12 : 4);
+  });
+});

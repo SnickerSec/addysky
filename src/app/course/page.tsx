@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { ArrowLeft, BookOpen, Check, ChevronDown, ExternalLink, FlaskConical, GraduationCap, HelpCircle, Play } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, ExternalLink, FlaskConical, GraduationCap, HelpCircle, Play, Target } from 'lucide-react';
 import { useStore } from '@/components/StoreProvider';
 import { TopicRow, isDone, isTopicMastered } from '@/components/TopicRow';
 import { UA_COURSES, courseTopics, topicByReading, type Course } from '@/data/uaCourse';
+import { practiceSet, questionsFor } from '@/data/uaPractice';
 import { readingSection, readingUrl } from '@/data/units';
 import { play } from '@/lib/audio';
 
@@ -86,12 +87,36 @@ export default function CoursePage() {
                 <GraduationCap className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden />
                 <span>
                   AY 101 uses very little math, so the <b className="text-white">Intuition</b> level of each activity matches it best. Try{' '}
-                  <b className="text-white">Class</b> level when you want practice problems.
+                  <b className="text-white">Class</b> level when you want practice problems. For exam prep, see{' '}
+                  <a
+                    href="https://pages.astronomy.ua.edu/keel/ay101/hints.html"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-gold underline underline-offset-2"
+                  >
+                    how to study for AY 101, from a UA astronomy professor
+                  </a>
+                  .
                 </span>
               </>
             )}
           </p>
         </div>
+
+        <Link
+          href="/course/practice"
+          onClick={() => play('tap')}
+          className="mt-4 flex min-h-16 items-center gap-3 rounded-3xl border border-gold/40 bg-gradient-to-r from-gold/15 to-card p-4 transition hover:border-gold/70 active:scale-[0.99]"
+        >
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-gold/20 text-gold">
+            <Target className="h-5 w-5" aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold text-white">Practice questions</span>
+            <span className="block text-xs text-haze">{isLab ? 'Practice for Quiz 1, 2 and 3' : 'A practice set for every module'}</span>
+          </span>
+          <ArrowRight className="h-4 w-4 shrink-0 text-haze" aria-hidden />
+        </Link>
 
         {course.questions && (
           <section aria-labelledby="big-questions" className="mt-4 rounded-3xl border border-gold/30 bg-card p-4">
@@ -146,6 +171,8 @@ export default function CoursePage() {
             const activities = topics.filter((t) => t.nodeId);
             const done = activities.filter((t) => isDone(t, completed)).length;
             const complete = activities.length > 0 && done === activities.length;
+            const quiz = isLab ? m.note?.match(/^Quiz (\d)/)?.[1] : undefined;
+            const practice = practiceSet(isLab ? `ay102-quiz${quiz}` : `ay101-${i + 1}`);
             return (
               <li key={m.title}>
                 <details className={`group rounded-3xl border bg-card ${complete ? 'border-mint/35' : 'border-card-line'}`}>
@@ -176,6 +203,16 @@ export default function CoursePage() {
                       <TopicRow key={t.reading} topic={t} done={isDone(t, completed)} mastered={isTopicMastered(t, state.completedModes)} />
                     ))}
                   </ul>
+                  {practice && (
+                    <Link
+                      href={`/course/practice#${practice.id}`}
+                      onClick={() => play('tap')}
+                      className="flex min-h-12 items-center gap-2 border-t border-card-line px-4 text-sm font-semibold text-gold hover:text-gold-soft"
+                    >
+                      <Target className="h-4 w-4" aria-hidden />
+                      {isLab ? `${practice.title} (${practice.subtitle})` : 'Practice this module'} · {questionsFor(practice).length} questions
+                    </Link>
+                  )}
                 </details>
               </li>
             );
