@@ -47,6 +47,8 @@ export function hasProgress({ state, spire }: ProgressSave): boolean {
     state.bestStreak > 0 ||
     state.completedNodeIds.length > 0 ||
     state.missedConcepts.length > 0 ||
+    state.clash.packsOpened > 0 ||
+    Object.keys(state.clash.decks).length > 0 ||
     spire.activeRun !== null ||
     spire.career.runsPlayed > 0 ||
     spire.career.bestFloor > 0
@@ -93,12 +95,15 @@ const latestDate = (a?: string | null, b?: string | null): string | null =>
 
 /**
  * Combines two saves that changed separately, keeping the best of both. Spendable things (gems,
- * shields) come from the save that is further ahead, so merging can't refund or duplicate them.
+ * shields), and the Astral Clash cards bought with them, come from the save that is further ahead,
+ * so merging can't refund or duplicate them.
  */
 export function mergeSaves(local: ProgressSave, remote: ProgressSave, now: Date = new Date()): ProgressSave {
   if (!hasProgress(local)) return remote;
   if (!hasProgress(remote)) return local;
-  const localAhead = local.state.xp >= remote.state.xp;
+  // Opening a pack earns no XP, so packs settle a tie.
+  const ahead = local.state.xp - remote.state.xp || local.state.clash.packsOpened - remote.state.clash.packsOpened;
+  const localAhead = ahead >= 0;
   let base = rollover(localAhead ? local.state : remote.state, now);
   const other = rollover(localAhead ? remote.state : local.state, now);
 
