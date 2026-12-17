@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, ExternalLink, Flas
 import { useStore } from '@/components/StoreProvider';
 import { TopicRow, isDone, isTopicMastered } from '@/components/TopicRow';
 import { UA_COURSES, courseTopics, topicByReading, type Course } from '@/data/uaCourse';
-import { practiceSet, questionsFor } from '@/data/uaPractice';
+import { practiceSet, setProgress } from '@/data/uaPractice';
 import { readingSection, readingUrl } from '@/data/units';
 import { play } from '@/lib/audio';
 
@@ -173,6 +173,7 @@ export default function CoursePage() {
             const complete = activities.length > 0 && done === activities.length;
             const quiz = isLab ? m.note?.match(/^Quiz (\d)/)?.[1] : undefined;
             const practice = practiceSet(isLab ? `ay102-quiz${quiz}` : `ay101-${i + 1}`);
+            const pp = practice ? setProgress(practice, state.practice) : null;
             return (
               <li key={m.title}>
                 <details className={`group rounded-3xl border bg-card ${complete ? 'border-mint/35' : 'border-card-line'}`}>
@@ -210,7 +211,8 @@ export default function CoursePage() {
                       className="flex min-h-12 items-center gap-2 border-t border-card-line px-4 text-sm font-semibold text-gold hover:text-gold-soft"
                     >
                       <Target className="h-4 w-4" aria-hidden />
-                      {isLab ? `${practice.title} (${practice.subtitle})` : 'Practice this module'} · {questionsFor(practice).length} questions
+                      {isLab ? `${practice.title} (${practice.subtitle})` : 'Practice this module'} ·{' '}
+                      {pp && pp.answered > 0 ? `${pp.right}/${pp.total} right` : `${pp?.total} questions`}
                     </Link>
                   )}
                 </details>

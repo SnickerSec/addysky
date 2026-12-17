@@ -49,6 +49,8 @@ interface StoreApi {
   ) => { xpGained: number; gemsGained: number; streakExtended: boolean };
   awardSpireReward: (baseXp: number, gemsGained: number) => { xpGained: number; gemsGained: number; streakExtended: boolean };
   recordSpireCardPlayed: (count?: number) => void;
+  recordPracticeAnswer: (questionId: string, right: boolean) => void;
+  finishPracticeSet: () => { streakExtended: boolean };
   /** Returns the cards from the pack, or null if it couldn't be bought. */
   buyClashPack: (packId: string) => string[] | null;
   setClashDeck: (deckId: string, list: CardCounts | null) => void;
@@ -263,6 +265,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const r = S.awardSpireReward(ref.current, baseXp, gemsGained);
         commit(r.state);
         return { xpGained: r.xpGained, gemsGained: r.gemsGained, streakExtended: r.streakExtended };
+      },
+      recordPracticeAnswer: (questionId, right) => update((s) => S.recordPracticeAnswer(s, questionId, right)),
+      finishPracticeSet: () => {
+        const r = S.finishPracticeSet(ref.current);
+        commit(r.state);
+        return { streakExtended: r.streakExtended };
       },
       recordSpireCardPlayed: (count = 1) => {
         const q = ref.current.dailyQuests.find((x) => x.id === 'spire_cards');
