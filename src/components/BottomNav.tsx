@@ -12,7 +12,7 @@ export function BottomNav() {
   const { state } = useStore();
   const skyDue = state.dailySkyDate !== dateKey();
   const tabs = [
-    { href: '/', label: 'Study', Icon: BookOpen, dot: false, match: (p: string) => p === '/' || p.startsWith('/start') || p.startsWith('/case') },
+    { href: '/', label: 'Study', Icon: BookOpen, dot: false, match: (p: string) => p === '/' || p.startsWith('/start') || p.startsWith('/case') || p.startsWith('/course') },
     { href: '/atlas', label: 'Atlas', Icon: Map, dot: false, match: (p: string) => p.startsWith('/atlas') },
     { href: '/spire', label: 'Spire', Icon: Swords, dot: false, match: (p: string) => p.startsWith('/spire') },
     { href: '/daily', label: 'Daily', Icon: Telescope, dot: skyDue, match: (p: string) => p.startsWith('/daily') },
