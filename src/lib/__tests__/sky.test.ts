@@ -5,6 +5,8 @@ import {
   julianDay,
   localSiderealTime,
   project,
+  riseSet,
+  bodyHorizontal,
   skyVector,
   toHorizontal,
   turnView,
@@ -63,6 +65,25 @@ describe('Sun, Moon and planets', () => {
       const sinB = Math.sin(p.dec * r) * Math.cos(ecl) - Math.cos(p.dec * r) * Math.sin(ecl) * Math.sin(p.ra * r);
       expect(Math.abs(Math.asin(sinB) / r), id).toBeLessThan(8);
     }
+  });
+});
+
+describe('rising and setting', () => {
+  it('finds sunrise and sunset in London on the 2000 summer solstice', () => {
+    // Published times: sunrise 03:43 UT, sunset 20:21 UT.
+    const r = riseSet((d) => bodyHorizontal('sun', d, 51.4769, 0).alt, new Date(Date.UTC(2000, 5, 21, 0)), -0.833);
+    const minutes = (d: Date | null) => (d ? d.getUTCHours() * 60 + d.getUTCMinutes() : NaN);
+    near(minutes(r.rise), 3 * 60 + 43, 3);
+    near(minutes(r.set), 20 * 60 + 21, 3);
+    expect(r.always).toBeNull();
+  });
+
+  it('knows stars that never set or never rise', () => {
+    const date = new Date(Date.UTC(2026, 11, 17));
+    const polaris = (d: Date) => toHorizontal(37.95, 89.26, 33.2, localSiderealTime(d, -87.57)).alt;
+    expect(riseSet(polaris, date).always).toBe('up');
+    const southPole = (d: Date) => toHorizontal(0, -85, 33.2, localSiderealTime(d, -87.57)).alt;
+    expect(riseSet(southPole, date).always).toBe('down');
   });
 });
 
@@ -136,6 +157,9 @@ describe('star catalog', () => {
   it('has all 88 constellations, plus the Serpens split', () => {
     expect(CONSTELLATIONS.length).toBeGreaterThanOrEqual(88);
     expect(CONSTELLATIONS.find((c) => c.id === 'Ori')?.name).toBe('Orion');
+    const uma = CONSTELLATIONS.find((c) => c.id === 'UMa')!;
+    expect([uma.name, uma.en]).toEqual(['Ursa Major', 'Great Bear']);
+    for (const c of CONSTELLATIONS) expect(c.name + c.en).not.toMatch(/[\u2005\u2009]/);
     for (const c of CONSTELLATIONS) for (const l of c.lines) expect(l.length % 2).toBe(0);
   });
 });

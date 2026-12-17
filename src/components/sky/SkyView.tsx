@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Camera, CameraOff, Compass, Hand, MapPin, X } from 'lucide-react';
+import { ArrowLeft, Camera, CameraOff, Clock, Compass, Hand, MapPin, Search, X } from 'lucide-react';
 import { CONSTELLATIONS, STARS, STAR_CONSTELLATIONS, STAR_LABELS } from '@/data/skyCatalog';
 import {
   blendView,
   bodyHorizontal,
   localSiderealTime,
   project,
+  riseSet,
   skyVector,
   toHorizontal,
   turnView,
@@ -17,6 +18,7 @@ import {
   viewFromDevice,
   type BodyId,
   type Horizontal,
+  type RiseSet,
   type Vec3,
   type View,
 } from '@/lib/sky';
@@ -43,11 +45,13 @@ const LABEL_BY_STAR = new Map(STAR_LABELS.map(([i, name, desig]) => [i, { name, 
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 
 type Mode = 'drag' | 'sensor';
-type Picked = { kind: 'star'; index: number } | { kind: 'body'; id: BodyId };
+type Picked = { kind: 'star'; index: number } | { kind: 'body'; id: BodyId } | { kind: 'con'; index: number };
 
 interface Sky {
   stars: Float64Array;
   segments: Float64Array;
+  /** For each constellation, where its lines start and end in `segments`. */
+  segRanges: Array<[number, number]>;
   labels: Array<{ name: string; v: Vec3 }>;
   bodies: Array<{ id: BodyId; v: Vec3; h: Horizontal }>;
   sunAlt: number;
@@ -61,19 +65,23 @@ function computeSky(date: Date, lat: number, lon: number): Sky {
     stars.set(v, i * 3);
   }
   const segs: number[] = [];
+  const segRanges: Array<[number, number]> = [];
   for (const c of CONSTELLATIONS) {
+    const start = segs.length;
+    segRanges.push([start, start]);
     for (const line of c.lines) {
       for (let k = 0; k + 3 < line.length; k += 2) {
         segs.push(...skyVector(toHorizontal(line[k], line[k + 1], lat, lst)), ...skyVector(toHorizontal(line[k + 2], line[k + 3], lat, lst)));
       }
     }
+    segRanges[segRanges.length - 1][1] = segs.length;
   }
   const labels = CONSTELLATIONS.map((c) => ({ name: c.name, v: skyVector(toHorizontal(c.label[0], c.label[1], lat, lst)) }));
   const bodies = BODIES.map((b) => {
     const h = bodyHorizontal(b.id, date, lat, lon);
     return { id: b.id, h, v: skyVector(h) };
   });
-  return { stars, segments: Float64Array.from(segs), labels, bodies, sunAlt: bodies[0].h.alt };
+  return { stars, segments: Float64Array.from(segs), segRanges, labels, bodies, sunAlt: bodies[0].h.alt };
 }
 
 function starColor(bv: number): string {
@@ -89,6 +97,95 @@ function compassWord(az: number): string {
   return ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'][Math.round(az / 45) % 8];
 }
 
+/** Where something is in the sky, as a unit vector. */
+function vectorOf(s: Sky, p: Picked): Vec3 | null {
+  if (p.kind === 'star') return [s.stars[p.index * 3], s.stars[p.index * 3 + 1], s.stars[p.index * 3 + 2]];
+  if (p.kind === 'con') return s.labels[p.index]?.v ?? null;
+  return s.bodies.find((b) => b.id === p.id)?.v ?? null;
+}
+
+/** Altitude of something at any time, for working out when it rises and sets. */
+function altitudeFn(p: Picked, lat: number, lon: number): (d: Date) => number {
+  if (p.kind === 'body') return (d) => bodyHorizontal(p.id, d, lat, lon).alt;
+  const [ra, dec] = p.kind === 'star' ? [STARS[p.index * 4], STARS[p.index * 4 + 1]] : CONSTELLATIONS[p.index].label;
+  return (d) => toHorizontal(ra, dec, lat, localSiderealTime(d, lon)).alt;
+}
+
+/** Altitude and compass bearing of something at a given time. */
+function horizontalOf(p: Picked, date: Date, lat: number, lon: number): Horizontal {
+  if (p.kind === 'body') return bodyHorizontal(p.id, date, lat, lon);
+  const [ra, dec] = p.kind === 'star' ? [STARS[p.index * 4], STARS[p.index * 4 + 1]] : CONSTELLATIONS[p.index].label;
+  return toHorizontal(ra, dec, lat, localSiderealTime(date, lon));
+}
+
+interface Found {
+  label: string;
+  sub: string;
+  pick: Picked;
+}
+
+const plain = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+const SEARCHABLE: Found[] = [
+  ...BODIES.map((b) => ({ label: b.name, sub: b.id === 'sun' || b.id === 'moon' ? '' : 'Planet', pick: { kind: 'body', id: b.id } as Picked })),
+  ...CONSTELLATIONS.flatMap((c, i) =>
+    // Serpens is in two halves: list it once.
+    CONSTELLATIONS.findIndex((x) => x.id === c.id) === i
+      ? [{ label: c.name, sub: c.en !== c.name ? `Constellation, the ${c.en}` : 'Constellation', pick: { kind: 'con', index: i } as Picked }]
+      : [],
+  ),
+  ...STAR_LABELS.filter(([, name]) => name).map(([i, name, desig]) => ({
+    label: name,
+    sub: `Star, ${desig}${CON_NAMES.get(STAR_CONSTELLATIONS[i]) ? ` in ${CON_NAMES.get(STAR_CONSTELLATIONS[i])}` : ''}`,
+    pick: { kind: 'star', index: i } as Picked,
+  })),
+];
+
+function search(query: string): Found[] {
+  const q = plain(query.trim());
+  if (!q) return [];
+  const scored = SEARCHABLE.map((f) => {
+    const l = plain(f.label);
+    const score = l.startsWith(q) ? 0 : l.split(/\s+/).some((w) => w.startsWith(q)) ? 1 : l.includes(q) ? 2 : plain(f.sub).includes(q) ? 3 : 9;
+    return { f, score };
+  });
+  return scored
+    .filter((x) => x.score < 9)
+    .sort((a, b) => a.score - b.score || a.f.label.length - b.f.label.length)
+    .slice(0, 8)
+    .map((x) => x.f);
+}
+
+function riseSetWords(t: RiseSet): string {
+  if (t.always === 'up') return 'Never sets from here: up all day and night.';
+  if (t.always === 'down') return 'Never rises from here.';
+  const when = (d: Date) => `${d.toLocaleDateString([], { weekday: 'short' })} ${clockTime(d)}`;
+  const events: Array<[string, Date]> = [];
+  if (t.rise) events.push(['Rises', t.rise]);
+  if (t.set) events.push(['Sets', t.set]);
+  return events
+    .sort((a, b) => a[1].getTime() - b[1].getTime())
+    .map(([w, d]) => `${w} ${when(d)}`)
+    .join(' · ');
+}
+
+function clockTime(d: Date): string {
+  return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+/** Noon at the start of the night that `d` is in: nights run noon to noon. */
+function nightStart(d: Date): Date {
+  const n = new Date(d.getTime() - 12 * 3_600_000);
+  n.setHours(12, 0, 0, 0);
+  return n;
+}
+
+function withDays(d: Date, days: number): Date {
+  const n = new Date(d);
+  n.setDate(n.getDate() + days);
+  return n;
+}
+
 export function SkyView() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -99,6 +196,10 @@ export function SkyView() {
   const [picked, setPicked] = useState<Picked | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [aim, setAim] = useState<Horizontal>({ az: 180, alt: 25 });
+  const [panel, setPanel] = useState<'time' | 'find' | null>(null);
+  /** A chosen night (0 is tonight) and minutes after noon, or null for right now. */
+  const [chosen, setChosen] = useState<{ night: number; minutes: number } | null>(null);
+  const [query, setQuery] = useState('');
 
   const view = useRef<View>(viewFromAngles(180, 25));
   const target = useRef<View | null>(null);
@@ -110,6 +211,7 @@ export function SkyView() {
   const modeRef = useRef<Mode>('drag');
   const stream = useRef<MediaStream | null>(null);
   const dirty = useRef(true);
+  const glide = useRef<{ az: number; alt: number } | null>(null);
 
   pickedRef.current = picked;
   modeRef.current = mode;
@@ -121,11 +223,13 @@ export function SkyView() {
     const id = window.setInterval(tick, 30_000);
     return () => window.clearInterval(id);
   }, []);
+  const shownTime = !now ? null : chosen ? withDays(nightStart(now), chosen.night).getTime() + chosen.minutes * 60_000 : now.getTime();
+  const shown = useMemo(() => (shownTime === null ? null : new Date(shownTime)), [shownTime]);
   useEffect(() => {
-    if (!now) return;
-    sky.current = computeSky(now, place.lat, place.lon);
+    if (!shown) return;
+    sky.current = computeSky(shown, place.lat, place.lon);
     dirty.current = true;
-  }, [now, place]);
+  }, [shown, place]);
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
@@ -178,14 +282,17 @@ export function SkyView() {
     // One fill for every patch, so no seams show between them.
     ctx.fill('nonzero');
 
-    // Constellation figures.
-    ctx.lineWidth = 1;
+    // Constellation figures, with a chosen one in gold.
+    const pk = pickedRef.current;
+    const lit = pk?.kind === 'con' ? s.segRanges[pk.index] : null;
     for (let i = 0; i < s.segments.length; i += 6) {
       const a = P([s.segments[i], s.segments[i + 1], s.segments[i + 2]]);
       const b = P([s.segments[i + 3], s.segments[i + 4], s.segments[i + 5]]);
       if (!a || !b || Math.hypot(a[0] - b[0], a[1] - b[1]) > W * 1.5) continue;
       const below = s.segments[i + 2] < 0 && s.segments[i + 5] < 0;
-      ctx.strokeStyle = below ? 'rgba(129, 140, 248, 0.12)' : 'rgba(129, 140, 248, 0.45)';
+      const gold = lit && i >= lit[0] && i < lit[1];
+      ctx.lineWidth = gold ? 2 : 1;
+      ctx.strokeStyle = gold ? '#FBBF24' : below ? 'rgba(129, 140, 248, 0.12)' : 'rgba(129, 140, 248, 0.45)';
       ctx.beginPath();
       ctx.moveTo(a[0], a[1]);
       ctx.lineTo(b[0], b[1]);
@@ -262,16 +369,45 @@ export function SkyView() {
     });
     ctx.textAlign = 'start';
 
-    // Ring around what's tapped.
-    const pk = pickedRef.current;
-    const pv = pk ? (pk.kind === 'star' ? ([s.stars[pk.index * 3], s.stars[pk.index * 3 + 1], s.stars[pk.index * 3 + 2]] as Vec3) : s.bodies.find((b) => b.id === pk.id)?.v) : null;
-    const pp = pv && P(pv);
-    if (pp) {
+    // Ring around what's chosen, or an arrow toward it when it's off the screen.
+    const pv = pk ? vectorOf(s, pk) : null;
+    if (pv) {
+      const pp = P(pv);
+      const margin = 36;
+      const onScreen = pp && pp[0] > margin && pp[0] < W - margin && pp[1] > margin + 60 && pp[1] < H - margin - 150;
       ctx.strokeStyle = '#FBBF24';
+      ctx.fillStyle = '#FBBF24';
       ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(pp[0], pp[1], 14, 0, Math.PI * 2);
-      ctx.stroke();
+      if (onScreen && pk?.kind !== 'con') {
+        ctx.beginPath();
+        ctx.arc(pp[0], pp[1], 14, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (!onScreen) {
+        // Direction on the screen: right is +x, up is −y.
+        const dx = v.right[0] * pv[0] + v.right[1] * pv[1] + v.right[2] * pv[2];
+        const dy = -(v.up[0] * pv[0] + v.up[1] * pv[1] + v.up[2] * pv[2]);
+        const ang = Math.atan2(dy, dx);
+        // Keep the arrow between the header and the controls.
+        const top = 90;
+        const bottom = H - 190;
+        const midY = (top + bottom) / 2;
+        const rx = W / 2 - margin;
+        const ry = (bottom - top) / 2;
+        const t = Math.min(rx / Math.abs(Math.cos(ang) || 1e-9), ry / Math.abs(Math.sin(ang) || 1e-9));
+        const ax = cx + Math.cos(ang) * t;
+        const ay = midY + Math.sin(ang) * t;
+        ctx.save();
+        ctx.translate(ax, ay);
+        ctx.rotate(ang);
+        ctx.beginPath();
+        ctx.moveTo(14, 0);
+        ctx.lineTo(-8, -10);
+        ctx.lineTo(-3, 0);
+        ctx.lineTo(-8, 10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
     }
   }, []);
 
@@ -282,6 +418,15 @@ export function SkyView() {
     const loop = () => {
       if (modeRef.current === 'sensor' && target.current) {
         view.current = blendView(view.current, target.current, 0.25);
+        dirty.current = true;
+      } else if (glide.current) {
+        // Swing the view smoothly to something she searched for.
+        const g = glide.current;
+        const dAz = ((g.az - drag.current.az + 540) % 360) - 180;
+        const dAlt = g.alt - drag.current.alt;
+        if (Math.abs(dAz) < 0.2 && Math.abs(dAlt) < 0.2) glide.current = null;
+        drag.current = { az: (drag.current.az + dAz * 0.15 + 360) % 360, alt: drag.current.alt + dAlt * 0.15 };
+        view.current = viewFromAngles(drag.current.az, drag.current.alt);
         dirty.current = true;
       }
       if (dirty.current) {
@@ -348,6 +493,7 @@ export function SkyView() {
       // Sideways drags fix a compass that's off.
       offset.current += dx * degPerPx;
     } else {
+      glide.current = null;
       drag.current.az = (drag.current.az - dx * degPerPx + 360) % 360;
       drag.current.alt = Math.min(89, Math.max(-60, drag.current.alt + dy * degPerPx));
       view.current = viewFromAngles(drag.current.az, drag.current.alt);
@@ -515,28 +661,72 @@ export function SkyView() {
   // ---------- Words ----------
 
   const info = useMemo(() => {
-    const s = sky.current;
-    if (!picked || !s) return null;
+    if (!picked || !shown) return null;
+    const h = horizontalOf(picked, shown, place.lat, place.lon);
+    const times = riseSet(altitudeFn(picked, place.lat, place.lon), shown, picked.kind === 'body' && (picked.id === 'sun' || picked.id === 'moon') ? -0.833 : 0);
     if (picked.kind === 'body') {
-      const b = s.bodies.find((x) => x.id === picked.id)!;
       const meta = BODIES.find((x) => x.id === picked.id)!;
-      return { title: meta.name, sub: picked.id === 'sun' || picked.id === 'moon' ? '' : 'Planet', h: b.h, fact: meta.fact };
+      return { title: meta.name, sub: picked.id === 'sun' || picked.id === 'moon' ? '' : 'Planet', h, times, fact: meta.fact };
+    }
+    if (picked.kind === 'con') {
+      const c = CONSTELLATIONS[picked.index];
+      return { title: c.name, sub: c.en !== c.name ? `Constellation, the ${c.en}` : 'Constellation', h, times, fact: '' };
     }
     const i = picked.index;
     const label = LABEL_BY_STAR.get(i);
     const conName = CON_NAMES.get(STAR_CONSTELLATIONS[i]);
-    const h = { alt: (Math.asin(s.stars[i * 3 + 2]) * 180) / Math.PI, az: ((Math.atan2(s.stars[i * 3], s.stars[i * 3 + 1]) * 180) / Math.PI + 360) % 360 };
     return {
       title: label?.name || label?.desig || 'Star',
       sub: [label?.name ? label.desig : '', conName ? `in ${conName}` : '', `magnitude ${STARS[i * 4 + 2].toFixed(1)}`].filter(Boolean).join(' · '),
       h,
+      times,
       fact: '',
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [picked, now, place]);
+  }, [picked, shown, place]);
 
-  const sunAlt = sky.current?.sunAlt ?? -90;
-  const time = now ? now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+  const sunAlt = shown ? bodyHorizontal('sun', shown, place.lat, place.lon).alt : -90;
+  const time = shown ? (chosen ? `${shown.toLocaleDateString([], { weekday: 'short' })} ${clockTime(shown)}` : clockTime(shown)) : '';
+  const results = useMemo(() => search(query), [query]);
+
+  /** Choose something to find: name it, and swing the view to it unless the phone is doing the steering. */
+  const choose = (f: Found) => {
+    play('tap');
+    setPicked(f.pick);
+    setPanel(null);
+    setQuery('');
+    if (shown && modeRef.current === 'drag') {
+      const h = horizontalOf(f.pick, shown, place.lat, place.lon);
+      glide.current = { az: h.az, alt: Math.max(-20, Math.min(80, h.alt)) };
+    }
+    dirty.current = true;
+  };
+
+  // When she changes the time, follow what she found (the phone does its own steering).
+  const chosenKey = chosen ? `${chosen.night}-${chosen.minutes}` : 'now';
+  useEffect(() => {
+    const pk = pickedRef.current;
+    if (!pk || !shown || modeRef.current !== 'drag') return;
+    const h = horizontalOf(pk, shown, place.lat, place.lon);
+    glide.current = { az: h.az, alt: Math.max(-20, Math.min(80, h.alt)) };
+    // Only when the chosen time changes, not every 30-second tick.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chosenKey]);
+
+  /** Up now, for the Find panel before she types. */
+  const upNow = useMemo(() => {
+    if (!shown) return [];
+    const alt = (f: Found) => horizontalOf(f.pick, shown, place.lat, place.lon).alt;
+    const bodies = SEARCHABLE.filter((f) => f.pick.kind === 'body' && alt(f) > 0);
+    const cons = SEARCHABLE.filter((f) => f.pick.kind === 'con')
+      .map((f) => ({ f, up: alt(f) }))
+      .filter((x) => x.up > 20)
+      .sort((a, b) => b.up - a.up)
+      .slice(0, 6)
+      .map((x) => x.f);
+    return [...bodies, ...cons];
+  }, [shown, place]);
+
+  const night0 = now ? nightStart(now) : null;
 
   return (
     <div className="fixed inset-0 z-[70] select-none overflow-hidden bg-ink-900 text-white">
@@ -558,17 +748,124 @@ export function SkyView() {
           <ArrowLeft className="h-5 w-5" aria-hidden />
         </Link>
         <div className="min-w-0 flex-1">
-          <h1 className="font-display text-xl leading-tight">Sky now</h1>
+          <h1 className="font-display text-xl leading-tight">{chosen ? 'Sky at' : 'Sky now'}</h1>
           <p className="truncate text-xs text-haze">
-            {place.label} · {time} · looking {compassWord(aim.az)}, {Math.round(aim.alt)}° up
+            {place.label} · <span className={chosen ? 'font-semibold text-gold' : ''}>{time}</span> · looking {compassWord(aim.az)}, {Math.round(aim.alt)}° up
           </p>
         </div>
+        <button
+          type="button"
+          aria-pressed={panel === 'time'}
+          aria-label="Change the time"
+          onClick={() => {
+            play('toggle');
+            setPanel((p) => (p === 'time' ? null : 'time'));
+          }}
+          className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${panel === 'time' || chosen ? 'bg-gold text-ink' : 'bg-ink-700/80 text-white'}`}
+        >
+          <Clock className="h-5 w-5" aria-hidden />
+        </button>
+        <button
+          type="button"
+          aria-pressed={panel === 'find'}
+          aria-label="Find a star, planet or constellation"
+          onClick={() => {
+            play('toggle');
+            setPanel((p) => (p === 'find' ? null : 'find'));
+          }}
+          className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${panel === 'find' ? 'bg-gold text-ink' : 'bg-ink-700/80 text-white'}`}
+        >
+          <Search className="h-5 w-5" aria-hidden />
+        </button>
       </header>
+
+      {panel === 'find' && (
+        <div className="absolute inset-x-3 top-[calc(var(--safe-top)+66px)] rounded-2xl border border-card-line bg-ink-700/95 p-3 shadow-xl">
+          <input
+            autoFocus
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Jupiter, Orion, Polaris…"
+            aria-label="Search the sky"
+            className="min-h-11 w-full rounded-xl border border-card-line bg-ink-900 px-3 text-base text-white outline-none placeholder:text-haze focus:border-gold"
+          />
+          {!query.trim() && upNow.length > 0 && <p className="mt-3 text-[11px] font-bold uppercase tracking-wider text-haze">Up {chosen ? 'then' : 'now'}</p>}
+          <ul className="mt-1 max-h-[45dvh] overflow-y-auto">
+            {(query.trim() ? results : upNow).map((f) => (
+              <li key={`${f.pick.kind}-${'id' in f.pick ? f.pick.id : f.pick.index}`}>
+                <button type="button" onClick={() => choose(f)} className="flex min-h-11 w-full flex-col justify-center rounded-lg px-2 py-1.5 text-left hover:bg-white/5">
+                  <span className="text-sm font-semibold text-white">{f.label}</span>
+                  {f.sub && <span className="text-xs text-haze">{f.sub}</span>}
+                </button>
+              </li>
+            ))}
+            {query.trim() && results.length === 0 && <li className="px-2 py-2 text-sm text-haze">Nothing by that name. Try a planet, a bright star or a constellation.</li>}
+          </ul>
+        </div>
+      )}
+
+      {panel === 'time' && night0 && (
+        <div className="absolute inset-x-3 top-[calc(var(--safe-top)+66px)] rounded-2xl border border-card-line bg-ink-700/95 p-3 shadow-xl">
+          <div className="flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Night">
+            {Array.from({ length: 7 }, (_, n) => {
+              const day = withDays(night0, n);
+              const on = (chosen?.night ?? 0) === n && !!chosen;
+              return (
+                <button
+                  key={n}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => {
+                    play('toggle');
+                    const nowMin = Math.round((now!.getTime() - night0.getTime()) / 60_000 / 15) * 15;
+                    // Default to 9 PM on other nights, or keep the time already picked.
+                    setChosen((c) => ({ night: n, minutes: c?.minutes ?? (n === 0 ? Math.min(Math.max(nowMin, 0), 1425) : 540) }));
+                  }}
+                  className={`min-h-10 shrink-0 rounded-xl px-3 text-xs font-bold ${on ? 'bg-gold text-ink' : 'border border-card-line text-slate-200'}`}
+                >
+                  {n === 0 ? 'Tonight' : n === 1 ? 'Tomorrow' : day.toLocaleDateString([], { weekday: 'short' })}
+                </button>
+              );
+            })}
+          </div>
+          <label className="mt-2 block text-sm font-semibold text-white">
+            {shown ? `${shown.toLocaleDateString([], { weekday: 'long' })} ${clockTime(shown)}` : ''}
+            <input
+              type="range"
+              min={0}
+              max={1425}
+              step={15}
+              value={chosen?.minutes ?? Math.min(Math.max(Math.round((now!.getTime() - night0.getTime()) / 60_000 / 15) * 15, 0), 1425)}
+              onChange={(e) => setChosen((c) => ({ night: c?.night ?? 0, minutes: Number(e.target.value) }))}
+              aria-label="Time of night"
+              className="mt-1 block w-full accent-gold"
+            />
+          </label>
+          <div className="flex justify-between text-[11px] text-haze">
+            <span>Noon</span>
+            <span>6 PM</span>
+            <span>Midnight</span>
+            <span>6 AM</span>
+            <span>Noon</span>
+          </div>
+          <button
+            type="button"
+            disabled={!chosen}
+            onClick={() => {
+              play('tap');
+              setChosen(null);
+            }}
+            className="mt-2 min-h-10 rounded-xl border border-slate-500 px-4 text-sm font-semibold text-slate-200 disabled:opacity-40"
+          >
+            Back to now
+          </button>
+        </div>
+      )}
 
       <div className="absolute inset-x-0 bottom-0 space-y-2 bg-gradient-to-t from-ink-900/95 via-ink-900/70 to-transparent px-3 pb-[calc(var(--safe-bottom)+12px)] pt-10">
         {sunAlt > -6 && !info && !notice && (
           <p className="rounded-2xl bg-ink-700/85 px-3 py-2 text-xs leading-relaxed text-slate-300">
-            {sunAlt > 0 ? 'The Sun is up, so daylight hides the stars, but this shows where they are.' : 'It’s twilight: only the brightest stars and planets show yet.'}
+            {sunAlt > 0 ? `The Sun is up${chosen ? ' then' : ''}, so daylight hides the stars, but this shows where they are.` : `It’s twilight${chosen ? ' then' : ''}: only the brightest stars and planets show.`}
           </p>
         )}
         {mode === 'sensor' && !info && !notice && (
@@ -592,8 +889,9 @@ export function SkyView() {
               <p className="mt-1 text-sm text-slate-300">
                 {info.h.alt >= 0
                   ? `${Math.round(info.h.alt)}° above the horizon, toward the ${compassWord(info.h.az)}.`
-                  : `Below the horizon right now, ${Math.round(-info.h.alt)}° down, toward the ${compassWord(info.h.az)}.`}
+                  : `Below the horizon ${chosen ? 'then' : 'right now'}, ${Math.round(-info.h.alt)}° down, toward the ${compassWord(info.h.az)}.`}
               </p>
+              <p className="mt-0.5 text-xs text-gold-soft">{riseSetWords(info.times)}</p>
               {info.fact && <p className="mt-1 text-sm text-slate-300">{info.fact}</p>}
             </div>
             <button type="button" onClick={() => setPicked(null)} aria-label="Close" className="-m-1 p-1 text-haze">

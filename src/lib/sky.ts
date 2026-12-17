@@ -224,3 +224,46 @@ function unit(v: Vec3): Vec3 {
   const n = Math.hypot(v[0], v[1], v[2]) || 1;
   return [v[0] / n, v[1] / n, v[2] / n];
 }
+
+// ---------- Rising and setting ----------
+
+export interface RiseSet {
+  /** Next time it comes up over the horizon, within the window. */
+  rise: Date | null;
+  /** Next time it goes down. */
+  set: Date | null;
+  /** When it neither rises nor sets in the window: up all the time, or never up. */
+  always: 'up' | 'down' | null;
+}
+
+/**
+ * Finds the next rising and setting within `hours` of `start`. `altAt` gives the altitude at a time;
+ * `h0` is the altitude that counts as the horizon (−0.833° for the Sun's top edge with refraction).
+ */
+export function riseSet(altAt: (d: Date) => number, start: Date, h0 = 0, hours = 24): RiseSet {
+  const STEP = 10 * 60_000;
+  const t0 = start.getTime();
+  let prevT = t0;
+  let prev = altAt(start) - h0;
+  let rise: Date | null = null;
+  let set: Date | null = null;
+  for (let t = t0 + STEP; t <= t0 + hours * 3_600_000 && !(rise && set); t += STEP) {
+    const cur = altAt(new Date(t)) - h0;
+    if ((prev < 0 && cur >= 0 && !rise) || (prev >= 0 && cur < 0 && !set)) {
+      let lo = prevT;
+      let hi = t;
+      for (let k = 0; k < 14; k++) {
+        const mid = (lo + hi) / 2;
+        const m = altAt(new Date(mid)) - h0;
+        if (m >= 0 === prev >= 0) lo = mid;
+        else hi = mid;
+      }
+      if (prev < 0) rise = new Date(hi);
+      else set = new Date(hi);
+    }
+    prev = cur;
+    prevT = t;
+  }
+  const always = !rise && !set ? (altAt(start) >= h0 ? 'up' : 'down') : null;
+  return { rise, set, always };
+}

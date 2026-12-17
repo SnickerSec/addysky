@@ -56,18 +56,35 @@ out.append("")
 out.append("/** [index into STARS, proper name, Bayer or Flamsteed designation]. */")
 out.append("export const STAR_LABELS: ReadonlyArray<readonly [number, string, string]> = " + json.dumps(labels, ensure_ascii=False, separators=(",", ":")) + ";")
 out.append("")
-by_id = {c["id"]: c for c in cons}
+# Serpens comes in two halves (head and tail) under one id: match them up in order.
+by_id = {}
+for c in cons:
+    by_id.setdefault(c["id"], []).append(c)
+# d3-celestial gives the asterisms as the English names for these two.
+EN_FIX = {"UMa": "Great Bear", "UMi": "Little Bear"}
+NAME_FIX = {"Ser": "Serpens"}
+clean = lambda t: t.replace("\u2005", " ").replace("\u2009", " ")
 figures = []
 for f in lines:
-    c = by_id.get(f["id"])
-    if not c:
+    found = by_id.get(f["id"])
+    if not found:
         continue
+    c = found.pop(0) if len(found) > 1 else found[0]
     lon, dec = c["geometry"]["coordinates"]
     polys = [[v for pt in line for v in (ra(pt[0]), round(pt[1], 2))] for line in f["geometry"]["coordinates"]]
-    figures.append({"id": f["id"], "name": c["properties"]["en"], "label": [ra(lon), round(dec, 2)], "lines": polys})
+    figures.append({
+        "id": f["id"],
+        "name": NAME_FIX.get(f["id"], clean(c["properties"]["name"])),
+        "en": EN_FIX.get(f["id"], clean(c["properties"]["en"])),
+        "label": [ra(lon), round(dec, 2)],
+        "lines": polys,
+    })
 out.append("export interface ConstellationFigure {")
 out.append("  id: string;")
+out.append("  /** The official (Latin) name, like Ursa Major. */")
 out.append("  name: string;")
+out.append("  /** What the name means in English, like Great Bear. */")
+out.append("  en: string;")
 out.append("  /** Where to put the name: right ascension and declination in degrees. */")
 out.append("  label: readonly [number, number];")
 out.append("  /** Stick figure lines, each a flat list of right ascension, declination pairs in degrees. */")
