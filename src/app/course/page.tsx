@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, ExternalLink, FlaskConical, GraduationCap, HelpCircle, Play, Target } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, ChevronDown, ExternalLink, FlaskConical, GraduationCap, HelpCircle, Play, Target } from 'lucide-react';
 import { useStore } from '@/components/StoreProvider';
 import { TopicRow, isDone, isTopicMastered } from '@/components/TopicRow';
 import { UA_COURSES, courseTopics, topicByReading, type Course } from '@/data/uaCourse';
@@ -19,11 +19,7 @@ export default function CoursePage() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 pb-8 pt-5 md:pt-8">
-      <Link href="/" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-haze hover:text-white">
-        <ArrowLeft className="h-4 w-4" aria-hidden /> Study
-      </Link>
-
-      <section className="mt-1 rounded-3xl border border-[#9e1b32]/50 bg-gradient-to-b from-[#9e1b32]/20 via-card to-card p-5">
+      <section className="rounded-3xl border border-[#9e1b32]/50 bg-gradient-to-b from-[#9e1b32]/20 via-card to-card p-5">
         <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.2em] text-coral-soft">
           <GraduationCap className="h-4 w-4" aria-hidden /> University of Alabama
         </p>
