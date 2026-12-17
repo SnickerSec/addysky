@@ -175,7 +175,7 @@ export function HUD() {
           </Link>
           <nav className="hidden items-center gap-0.5 md:flex xl:gap-1" aria-label="Primary">
             {NAV.map(({ href, label, Icon }) => {
-              const on = href === '/' ? pathname === '/' || pathname.startsWith('/case') || pathname.startsWith('/start') : pathname.startsWith(href);
+              const on = href === '/' ? pathname === '/' || pathname.startsWith('/case') || pathname.startsWith('/start') || pathname.startsWith('/course') : pathname.startsWith(href);
               const showDot = href === '/daily' && skyDue;
               return (
                 <Link
