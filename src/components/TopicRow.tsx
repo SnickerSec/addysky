@@ -21,11 +21,14 @@ export function TopicRow({
   unitTitle,
   done,
   mastered,
+  hasOtherActivity = false,
 }: {
   topic: Topic;
   unitTitle?: string;
   done: boolean;
   mastered: boolean;
+  /** The list shows another activity for this topic, so don't say one is coming. */
+  hasOtherActivity?: boolean;
 }) {
   const node = topic.nodeId ? getNode(topic.nodeId) : undefined;
   return (
@@ -74,7 +77,7 @@ export function TopicRow({
             <Compass className="h-3.5 w-3.5 text-mint" aria-hidden /> Lab
           </Link>
         )}
-        {!node && <span className="text-xs text-haze">Activity coming soon</span>}
+        {!node && !hasOtherActivity && <span className="text-xs text-haze">Activity coming soon</span>}
       </div>
     </li>
   );

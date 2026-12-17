@@ -6,6 +6,7 @@ const tabFor = (path: string) => NAV_ITEMS.filter((t) => t.match(path)).map((t) 
 describe('main menu', () => {
   it.each([
     ['/course', 'Course'],
+    ['/course/labs', 'Course'],
     ['/course/practice', 'Practice'],
     ['/', 'Topics'],
     ['/case/1.1', 'Topics'],

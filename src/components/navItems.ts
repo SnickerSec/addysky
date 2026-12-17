@@ -18,7 +18,8 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Course',
     longLabel: 'AY 101 & 102',
     Icon: GraduationCap,
-    match: (p) => p === '/course',
+    // The guide and its lab activities; Practice has its own tab.
+    match: (p) => p.startsWith('/course') && !p.startsWith('/course/practice'),
   },
   {
     href: '/course/practice',
