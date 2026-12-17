@@ -7,7 +7,13 @@ import {
   clusterRound,
   craterField,
   distanceParsecs,
+  ellipticalClass,
+  galaxyDeck,
+  GALAXY_TYPES,
   parallaxRound,
+  sunspotDegPerDay,
+  sunspotLongitude,
+  sunspotRound,
 } from '../labActivities';
 import { AY102 } from '@/data/uaCourse';
 import { isSimulatorType } from '../sandboxUrl';
@@ -93,6 +99,49 @@ describe('globular cluster lab', () => {
   });
 });
 
+describe('sunspot lab', () => {
+  it('turns about once in 26 days at the equator, slower farther north or south', () => {
+    expect(360 / sunspotDegPerDay(0)).toBeGreaterThan(25.8);
+    expect(360 / sunspotDegPerDay(0)).toBeLessThan(26.6);
+    expect(360 / sunspotDegPerDay(30)).toBeCloseTo(27.6, 0);
+    expect(sunspotDegPerDay(30)).toBeLessThan(sunspotDegPerDay(10));
+    expect(sunspotDegPerDay(-20)).toBeCloseTo(sunspotDegPerDay(20));
+  });
+
+  it('keeps the spot on the visible disk for every day', () => {
+    for (const r of ROUNDS) {
+      const s = sunspotRound(r);
+      expect(Math.abs(s.latitude)).toBeGreaterThanOrEqual(5);
+      expect(Math.abs(s.latitude)).toBeLessThanOrEqual(30);
+      for (let d = 0; d <= s.days; d++) {
+        const lon = sunspotLongitude(s, d);
+        expect(lon).toBeGreaterThanOrEqual(-70);
+        expect(lon).toBeLessThanOrEqual(70);
+      }
+    }
+  });
+});
+
+describe('galaxy lab', () => {
+  it('deals two of each type', () => {
+    for (const r of ROUNDS) {
+      const deck = galaxyDeck(r);
+      expect(deck).toHaveLength(8);
+      for (const t of GALAXY_TYPES) expect(deck.filter((g) => g.type === t)).toHaveLength(2);
+    }
+  });
+
+  it('gives ellipticals E numbers from E0 to E7', () => {
+    expect(ellipticalClass(1)).toBe('E0');
+    expect(ellipticalClass(0.3)).toBe('E7');
+    for (const r of ROUNDS) {
+      for (const g of galaxyDeck(r).filter((x) => x.type === 'Elliptical')) {
+        expect(ellipticalClass(g.axisRatio)).toMatch(/^E[0-7]$/);
+      }
+    }
+  });
+});
+
 describe('AY 102 lab activity links', () => {
   const labsPage = readFileSync(path.join(__dirname, '../../app/course/labs/page.tsx'), 'utf8');
 
@@ -106,6 +155,10 @@ describe('AY 102 lab activity links', () => {
       if (sim) expect(isSimulatorType(sim), href).toBe(true);
       if (lab) expect(labsPage, href).toContain(`id: '${lab}'`);
     }
+  });
+
+  it('give every lab at least one activity', () => {
+    for (const m of AY102.modules) expect(m.activities?.length, m.title).toBeGreaterThan(0);
   });
 
   it('give the parallax, crater and cluster labs their activities', () => {

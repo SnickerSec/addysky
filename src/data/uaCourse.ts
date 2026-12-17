@@ -261,6 +261,7 @@ export const AY102: Course = {
       title: 'The Sun and solar activity',
       summary: 'Sunspots, the solar cycle, flares and the corona.',
       readings: ['15-1-the-structure-and-composition-of-the-sun', '15-2-the-solar-cycle', '15-3-solar-activity-above-the-photosphere'],
+      activities: [lab('Time the Sun’s spin with a sunspot', 'sunspots')],
     },
     {
       title: 'Parallax',
@@ -285,11 +286,13 @@ export const AY102: Course = {
       title: 'The Milky Way',
       summary: 'Our galaxy’s disk, bulge and halo, and the dust that hides parts of it.',
       readings: ['25-1-the-architecture-of-the-galaxy', '20-1-the-interstellar-medium'],
+      activities: [lab('Map the Milky Way and see through its dust', 'milkyway')],
     },
     {
       title: 'Galaxies and clusters of galaxies',
       summary: 'Classify galaxies by shape and see how they gather into clusters.',
       readings: ['26-2-types-of-galaxies', '28-3-the-distribution-of-galaxies-in-space'],
+      activities: [lab('Sort galaxies by shape', 'galaxies')],
     },
     {
       title: 'Galactic redshifts and cosmology',

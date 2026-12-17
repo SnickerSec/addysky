@@ -106,6 +106,92 @@ export function clusterRound(round: number): ClusterRound {
 /** The part of the galaxy the cluster map shows, in kiloparsecs. */
 export const CLUSTER_VIEW = { minX: -4, maxX: 20, maxY: 10 } as const;
 
+// ---------- Sunspots ----------
+
+/** How far Earth moves around the Sun in a day, in degrees. Spots seen from Earth lag by this much. */
+const EARTH_DEG_PER_DAY = 360 / 365.25;
+
+/**
+ * The Sun's spin as seen from Earth at a latitude, in degrees per day. It spins faster at the equator
+ * (differential rotation; Snodgrass & Ulrich 1990 fit for the sidereal rate).
+ */
+export function sunspotDegPerDay(latitude: number): number {
+  const s2 = Math.sin((latitude * Math.PI) / 180) ** 2;
+  return 14.713 - 2.396 * s2 - 1.787 * s2 * s2 - EARTH_DEG_PER_DAY;
+}
+
+export interface SunspotRound {
+  /** Degrees north (+) or south (−) of the Sun's equator. */
+  latitude: number;
+  /** Longitude on day 0, degrees from the center of the disk (negative is the left, east, limb). */
+  startLongitude: number;
+  /** Days between the first and last photo. */
+  days: number;
+  degPerDay: number;
+}
+
+export function sunspotRound(round: number): SunspotRound {
+  const rng = mulberry32(hashString(`lab-sunspots:${round}`));
+  const latitude = Math.round((rng() < 0.5 ? -1 : 1) * (5 + rng() * 25));
+  const days = 4 + Math.floor(rng() * 3);
+  const degPerDay = sunspotDegPerDay(latitude);
+  // Start far enough left that the spot is still on the disk on the last day.
+  const startLongitude = Math.round(-70 + rng() * (140 - degPerDay * days) * 0.8);
+  return { latitude, startLongitude, days, degPerDay };
+}
+
+export function sunspotLongitude(r: SunspotRound, day: number): number {
+  return r.startLongitude + r.degPerDay * day;
+}
+
+// ---------- Milky Way ----------
+
+export const MILKY_WAY_PARTS = ['Bulge', 'Disk', 'Halo', 'Sun', 'Globular cluster'] as const;
+export type MilkyWayPart = (typeof MILKY_WAY_PARTS)[number];
+
+// ---------- Galaxy classification ----------
+
+export type GalaxyType = 'Elliptical' | 'Spiral' | 'Barred spiral' | 'Irregular';
+export const GALAXY_TYPES: readonly GalaxyType[] = ['Elliptical', 'Spiral', 'Barred spiral', 'Irregular'];
+
+export interface Galaxy {
+  type: GalaxyType;
+  /** Picture rotation in degrees. */
+  angle: number;
+  /** Short over long axis, 0.3–1. For ellipticals this sets the E number. */
+  axisRatio: number;
+  /** For spirals: how tightly the arms wind, and how big the bulge is (0–1). */
+  winding: number;
+  bulge: number;
+  /** Seed for the picture's details. */
+  seed: number;
+}
+
+/** Hubble's E number: 10 × (1 − short/long), rounded. */
+export function ellipticalClass(axisRatio: number): string {
+  return `E${Math.round(10 * (1 - axisRatio))}`;
+}
+
+/** Eight galaxies, two of each type, in a shuffled order. */
+export function galaxyDeck(round: number): Galaxy[] {
+  const rng = mulberry32(hashString(`lab-galaxies:${round}`));
+  const deck: Galaxy[] = GALAXY_TYPES.flatMap((type) =>
+    [0, 1].map(() => ({
+      type,
+      angle: Math.round(rng() * 180),
+      axisRatio: type === 'Elliptical' ? 0.3 + Math.round(rng() * 7) / 10 : 0.55 + rng() * 0.45,
+      winding: 0.18 + rng() * 0.22,
+      bulge: 0.3 + rng() * 0.7,
+      seed: Math.floor(rng() * 1e9),
+    })),
+  );
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
