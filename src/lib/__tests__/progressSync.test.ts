@@ -483,6 +483,32 @@ describe('mergeSaves', () => {
     }
   });
 
+  it('keeps the newer read choice and the latest open from either device', () => {
+    const laptop = played(300, {
+      readings: {
+        a: { openedAt: 100, read: true, readChangedAt: 100 },
+        b: { openedAt: 50, read: true, readChangedAt: 50 },
+      },
+    });
+    const phone = played(200, {
+      readings: {
+        // Opened later on the phone, which didn't know it was ticked: still read.
+        a: { openedAt: 300, read: false, readChangedAt: null },
+        // Unticked on the phone after it was ticked on the laptop.
+        b: { openedAt: 50, read: false, readChangedAt: 80 },
+        c: { openedAt: 10, read: false, readChangedAt: null },
+      },
+    });
+    for (const m of [mergeSaves(laptop, phone), mergeSaves(phone, laptop)]) {
+      expect(m.state.readings).toEqual({
+        a: { openedAt: 300, read: true, readChangedAt: 100 },
+        b: { openedAt: 50, read: false, readChangedAt: 80 },
+        c: { openedAt: 10, read: false, readChangedAt: null },
+      });
+    }
+    expect(hasProgress(save({ readings: { c: { openedAt: 10, read: false, readChangedAt: null } } }))).toBe(true);
+  });
+
   it('treats practice answers alone as progress worth keeping', () => {
     expect(hasProgress(save({ practice: { q1: { right: true, at: 1 } } }))).toBe(true);
   });

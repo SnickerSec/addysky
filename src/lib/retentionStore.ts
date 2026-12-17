@@ -58,7 +58,20 @@ export interface RetentionState {
   clash: ClashCollection;
   /** The latest answer to each course-guide practice question, by question ID. */
   practice: Record<string, PracticeAnswer>;
+  /** Textbook readings opened from the app or marked as read, by OpenStax reading slug. */
+  readings: Record<string, ReadingProgress>;
 }
+
+export interface ReadingProgress {
+  /** When the reading was last opened from the app, epoch ms. Opening alone doesn't mark it read. */
+  openedAt: number | null;
+  /** Ticked by the player. */
+  read: boolean;
+  /** When `read` was last changed, so two devices keep the newer choice. */
+  readChangedAt: number | null;
+}
+
+export const MAX_READINGS = 500;
 
 export interface PracticeAnswer {
   right: boolean;
@@ -197,6 +210,7 @@ export function createInitialState(now: Date = new Date()): RetentionState {
     profile: null,
     clash: emptyCollection(),
     practice: {},
+    readings: {},
   };
 }
 
@@ -248,6 +262,43 @@ export function sanitizePractice(raw: unknown): Record<string, PracticeAnswer> {
   return Object.fromEntries(ok.slice(0, MAX_PRACTICE_ANSWERS).map(([id, a]) => [id, { right: a.right, at: a.at }]));
 }
 
+const asTime = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null);
+
+export function sanitizeReadings(raw: unknown): Record<string, ReadingProgress> {
+  if (!isObject(raw)) return {};
+  const out: Array<[string, ReadingProgress]> = [];
+  for (const [slug, r] of Object.entries(raw)) {
+    if (slug.length > 120 || !isObject(r)) continue;
+    const entry = { openedAt: asTime(r.openedAt), read: r.read === true, readChangedAt: asTime(r.readChangedAt) };
+    if (entry.openedAt !== null || entry.readChangedAt !== null) out.push([slug, entry]);
+  }
+  const latest = (r: ReadingProgress) => Math.max(r.openedAt ?? 0, r.readChangedAt ?? 0);
+  out.sort((a, b) => latest(b[1]) - latest(a[1]));
+  return Object.fromEntries(out.slice(0, MAX_READINGS));
+}
+
+/** The latest open from either device, and the newer read/unread choice. */
+export function mergeReadings(
+  a: Record<string, ReadingProgress>,
+  b: Record<string, ReadingProgress>,
+): Record<string, ReadingProgress> {
+  const out = { ...a };
+  for (const [slug, r] of Object.entries(b)) {
+    const mine = out[slug];
+    if (!mine) {
+      out[slug] = r;
+      continue;
+    }
+    const newerChoice = (r.readChangedAt ?? 0) > (mine.readChangedAt ?? 0) ? r : mine;
+    out[slug] = {
+      openedAt: Math.max(mine.openedAt ?? 0, r.openedAt ?? 0) || null,
+      read: newerChoice.read,
+      readChangedAt: newerChoice.readChangedAt,
+    };
+  }
+  return sanitizeReadings(out);
+}
+
 /** Keeps the newer answer to each question. */
 export function mergePractice(a: Record<string, PracticeAnswer>, b: Record<string, PracticeAnswer>): Record<string, PracticeAnswer> {
   const out = { ...a };
@@ -287,6 +338,7 @@ export function sanitizeLoadedState(parsed: Partial<RetentionState>, now: Date =
     profile: sanitizeProfile(parsed.profile),
     clash: sanitizeCollection(parsed.clash),
     practice: sanitizePractice(parsed.practice),
+    readings: sanitizeReadings(parsed.readings),
     mathMode: savedMode ?? base.mathMode,
     xp: typeof parsed.xp === 'number' && Number.isFinite(parsed.xp) ? Math.max(0, Math.round(parsed.xp)) : base.xp,
     gems: typeof parsed.gems === 'number' && Number.isFinite(parsed.gems) ? Math.max(0, Math.round(parsed.gems)) : base.gems,
@@ -625,6 +677,16 @@ export function repairStreak(s: RetentionState): RetentionState {
 /** Remembers the answer to one practice question. Doesn't count as the day's practice on its own. */
 export function recordPracticeAnswer(s: RetentionState, questionId: string, right: boolean, now: Date = new Date()): RetentionState {
   return { ...s, practice: sanitizePractice({ ...s.practice, [questionId]: { right, at: now.getTime() } }) };
+}
+
+export function recordReadingOpened(s: RetentionState, slug: string, now: Date = new Date()): RetentionState {
+  const prev = s.readings[slug] ?? { openedAt: null, read: false, readChangedAt: null };
+  return { ...s, readings: sanitizeReadings({ ...s.readings, [slug]: { ...prev, openedAt: now.getTime() } }) };
+}
+
+export function setReadingRead(s: RetentionState, slug: string, read: boolean, now: Date = new Date()): RetentionState {
+  const prev = s.readings[slug] ?? { openedAt: null, read: false, readChangedAt: null };
+  return { ...s, readings: sanitizeReadings({ ...s.readings, [slug]: { ...prev, read, readChangedAt: now.getTime() } }) };
 }
 
 /** Finishing a practice set counts as studying today, like the Daily Sky. */

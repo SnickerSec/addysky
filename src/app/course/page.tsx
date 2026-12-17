@@ -7,7 +7,8 @@ import { useStore } from '@/components/StoreProvider';
 import { TopicRow, isDone, isTopicMastered } from '@/components/TopicRow';
 import { UA_COURSES, courseTopics, topicByReading, type Course } from '@/data/uaCourse';
 import { practiceSet, setProgress } from '@/data/uaPractice';
-import { readingSection, readingUrl } from '@/data/units';
+import { readingSection } from '@/data/units';
+import { ReadingLink } from '@/components/ReadingLink';
 import { play } from '@/lib/audio';
 
 export default function CoursePage() {
@@ -143,15 +144,13 @@ export default function CoursePage() {
                         <Play className="h-3.5 w-3.5 fill-ink" aria-hidden /> {done ? 'Redo' : 'Activity'}
                       </Link>
                     ) : (
-                      <a
-                        href={readingUrl(reading)}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                      <ReadingLink
+                        reading={reading}
                         aria-label={`Read about: ${prompt}, OpenStax section ${readingSection(reading)}, opens in a new tab`}
                         className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-slate-500 px-3 text-xs font-semibold text-slate-200 transition hover:border-white"
                       >
                         <BookOpen className="h-3.5 w-3.5" aria-hidden /> Read {readingSection(reading)}
-                      </a>
+                      </ReadingLink>
                     )}
                   </li>
                 );
@@ -166,6 +165,7 @@ export default function CoursePage() {
             const topics = courseTopics(m);
             const activities = topics.filter((t) => t.nodeId);
             const done = activities.filter((t) => isDone(t, completed)).length;
+            const readCount = topics.filter((t) => state.readings[t.reading]?.read).length;
             const complete = activities.length > 0 && done === activities.length;
             const quiz = isLab ? m.note?.match(/^Quiz (\d)/)?.[1] : undefined;
             const practice = practiceSet(isLab ? `ay102-quiz${quiz}` : `ay101-${i + 1}`);
@@ -191,6 +191,7 @@ export default function CoursePage() {
                       <span className="mt-1 block text-xs font-semibold text-mint-soft">
                         {topics.length} {topics.length === 1 ? 'topic' : 'topics'}
                         {activities.length > 0 && ` · ${done}/${activities.length} activities done`}
+                        {readCount > 0 && ` · ${readCount}/${topics.length} read`}
                       </span>
                     </span>
                     <ChevronDown className="h-5 w-5 shrink-0 text-haze transition group-open:rotate-180" aria-hidden />

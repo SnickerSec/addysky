@@ -51,6 +51,8 @@ interface StoreApi {
   recordSpireCardPlayed: (count?: number) => void;
   recordPracticeAnswer: (questionId: string, right: boolean) => void;
   finishPracticeSet: () => { streakExtended: boolean };
+  recordReadingOpened: (slug: string) => void;
+  setReadingRead: (slug: string, read: boolean) => void;
   /** Returns the cards from the pack, or null if it couldn't be bought. */
   buyClashPack: (packId: string) => string[] | null;
   setClashDeck: (deckId: string, list: CardCounts | null) => void;
@@ -266,6 +268,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         commit(r.state);
         return { xpGained: r.xpGained, gemsGained: r.gemsGained, streakExtended: r.streakExtended };
       },
+      recordReadingOpened: (slug) => update((s) => S.recordReadingOpened(s, slug)),
+      setReadingRead: (slug, read) => update((s) => S.setReadingRead(s, slug, read)),
       recordPracticeAnswer: (questionId, right) => update((s) => S.recordPracticeAnswer(s, questionId, right)),
       finishPracticeSet: () => {
         const r = S.finishPracticeSet(ref.current);

@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { Award, BookOpen, Check, Compass, Play } from 'lucide-react';
 import { getNode } from '@/data/curriculum';
-import { readingSection, readingUrl, type Topic } from '@/data/units';
+import { readingSection, type Topic } from '@/data/units';
+import { ReadToggle, ReadingLink } from './ReadingLink';
 import { isMastered, type MathMode } from '@/lib/retentionStore';
 import { buildSandboxUrl } from '@/lib/sandboxUrl';
 import { play } from '@/lib/audio';
@@ -58,15 +59,14 @@ export function TopicRow({
             <Play className="h-4 w-4 fill-ink" aria-hidden /> {done ? 'Redo activity' : 'Start activity'}
           </Link>
         )}
-        <a
-          href={readingUrl(topic.reading)}
-          target="_blank"
-          rel="noopener noreferrer"
+        <ReadingLink
+          reading={topic.reading}
           aria-label={`Read about ${topic.title}, OpenStax section ${readingSection(topic.reading)}, opens in a new tab`}
           className="flex min-h-11 items-center gap-2 rounded-xl border border-slate-500 px-4 text-sm font-semibold text-slate-200 transition hover:border-white"
         >
           <BookOpen className="h-4 w-4" aria-hidden /> Read {readingSection(topic.reading)}
-        </a>
+        </ReadingLink>
+        <ReadToggle reading={topic.reading} title={topic.title} />
         {node && (
           <Link
             href={buildSandboxUrl(node.simulator)}
