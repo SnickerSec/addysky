@@ -26,7 +26,7 @@ import { play } from '@/lib/audio';
 import { loadPlace, savePlace } from '@/lib/skyPlace';
 
 /** Used until she shares her location: the University of Alabama. */
-// She lives on Oʻahu and takes her UA courses online, so the map starts from Honolulu.
+// Where the map starts until she shares her location.
 const DEFAULT_PLACE = { lat: 21.3069, lon: -157.8583, label: 'Oʻahu' };
 /** About what a phone's main camera covers top to bottom, held upright. */
 const CAMERA_FOV = 62;
