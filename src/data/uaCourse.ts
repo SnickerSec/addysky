@@ -2,8 +2,8 @@ import { UNITS, type Topic, type Unit } from './units';
 
 /**
  * University of Alabama AY 101 (Introductory Astronomy) and AY 102 (its lab), laid out over the topics
- * on the Study page. AY 102's labs and both courses' details follow the department's course pages;
- * AY 101's order follows past syllabi. Section calendars and exam dates are in Blackboard, so this
+ * on the Study page. Course details, AY 101's questions and AY 102's lab subjects are from the
+ * department's course pages; AY 101's module order follows past syllabi. Section calendars and exam dates are in Blackboard, so this
  * is a guide, not her actual schedule.
  *
  * Topics are referenced by their OpenStax `reading` slug in units.ts.
@@ -22,8 +22,12 @@ export interface Course {
   catalog: string;
   /** Department course page with the official syllabus. */
   officialUrl: string;
+  /** The syllabus as a PDF. */
+  pdfUrl: string;
   /** How the course runs, one fact per line. */
   details: string[];
+  /** The course's own "basic questions", each with the topic that answers it. */
+  questions?: Array<{ prompt: string; reading: string }>;
   modules: CourseModule[];
 }
 
@@ -32,14 +36,29 @@ export const AY101: Course = {
   name: 'Introductory Astronomy',
   credits: '3 credit hours',
   catalog:
-    'A one-semester survey for non-majors: the history of astronomy, the Solar System and other planetary systems, and how stars, galaxies and the Universe change over time. Mostly descriptive, with little math.',
+    'A one-semester survey of the history of astronomy, planetary systems (especially our own Solar System), and the nature and evolution of stars, galaxies and the Universe. Mostly descriptive, with little math.',
   officialUrl:
     'https://astronomy.ua.edu/undergraduate-program/course-resources-astronomy/astronomy-course-descriptions/ay-101-introductory-astronomy/',
+  pdfUrl: 'https://astronomy.ua.edu/wp-content/uploads/sites/2/2016/04/Astronomy-101-Syllabus-1.pdf',
   details: [
     'Meets 2–3 times a week, 3 hours in total.',
     'Lectures use images from telescopes on the ground and in space.',
     'Includes rooftop observing sessions at Gallalee Hall.',
-    'Counts toward the N (natural science) core requirement when taken with AY 102.',
+    'Counts toward the N (natural science) core requirement only when AY 102 is also taken.',
+    'Want more depth and math? AY 204 and AY 206 cover the same topics over two semesters, using algebra and trigonometry.',
+  ],
+  questions: [
+    { prompt: 'Why does the Earth have seasons?', reading: '4-2-the-seasons' },
+    { prompt: 'Why does the Moon have phases?', reading: '4-5-phases-and-motions-of-the-moon' },
+    { prompt: 'Why did ancient people believe the Earth is not moving?', reading: '2-2-ancient-astronomy' },
+    { prompt: 'Why are there different kinds of planets in our Solar System?', reading: '14-3-formation-of-the-solar-system' },
+    { prompt: 'How do stars shine?', reading: '16-2-mass-energy-and-the-theory-of-relativity' },
+    { prompt: 'How do stars evolve and die?', reading: '22-1-evolution-from-the-main-sequence-to-red-giants' },
+    { prompt: 'What are black holes?', reading: '24-5-black-holes' },
+    { prompt: 'How do we know our Universe is expanding?', reading: '26-5-the-expanding-universe' },
+    { prompt: 'Why is the sky dark at night?', reading: '29-1-the-age-of-the-universe' },
+    { prompt: 'What is the nature of “dark matter” and “dark energy”?', reading: '29-5-what-is-the-universe-really-made-of' },
+    { prompt: 'Is there life elsewhere in the Universe?', reading: '30-3-searching-for-life-beyond-earth' },
   ],
   modules: [
     {
@@ -178,20 +197,21 @@ export const AY102: Course = {
   name: 'Introductory Astronomy Lab',
   credits: '1 credit hour, with AY 101',
   catalog:
-    'Hands-on indoor labs on the sky, telescopes, the Moon, the Sun, stars, star clusters and galaxies. Take it with AY 101 or after it.',
+    'The lab that goes with AY 101: observing the Sun, the Moon and daytime sky, plus indoor work analyzing stellar spectra, exploring the celestial sphere and studying astronomical photographs. Take it with AY 101 or after it.',
   officialUrl:
     'https://astronomy.ua.edu/undergraduate-program/course-resources-astronomy/astronomy-course-descriptions/ay-102-introductory-astronomy-laboratory/',
+  pdfUrl: 'https://astronomy.ua.edu/wp-content/uploads/sites/2/2016/04/Astronomy-102-Syllabus.pdf',
   details: [
-    'Meets once a week for 3 hours in Gallalee Hall.',
-    'Plan on about an hour of prep before each lab.',
-    'Each session: a short intro, group work, then a lab report due before you leave.',
-    'Bring the AY 102 lab manual, a scientific calculator, a registered clicker, and your AY 101 book and notes.',
-    'Grade: 60% lab exercises, 40% three quizzes.',
+    'Meets once a week for 3 hours.',
+    'Each lab starts with 10–15 minutes of background from the instructor.',
+    'Then you work in small groups and turn in a report at the end of the lab.',
+    'The exercises are in a lab manual from the SupeStore.',
+    'Several quizzes on the lab content during the semester.',
   ],
   modules: [
     {
       title: 'The sky and the Sun’s yearly path',
-      summary: 'How the sky looks from Tuscaloosa, and how the Sun’s path shifts with the seasons.',
+      summary: 'How the sky looks, and how the Sun’s path shifts with the seasons.',
       readings: ['2-1-the-sky-above', '4-2-the-seasons'],
     },
     {
@@ -205,7 +225,7 @@ export const AY102: Course = {
       readings: ['19-2-surveying-the-stars'],
     },
     {
-      title: 'The Moon’s surface',
+      title: 'Lunar surface features',
       summary: 'Maria, highlands and craters, and dating a surface by counting craters.',
       readings: ['9-2-the-lunar-surface', '9-3-impact-craters', '4-5-phases-and-motions-of-the-moon'],
     },
@@ -220,24 +240,34 @@ export const AY102: Course = {
       readings: ['15-1-the-structure-and-composition-of-the-sun', '15-2-the-solar-cycle', '15-3-solar-activity-above-the-photosphere'],
     },
     {
-      title: 'How the planets move',
+      title: 'How the planets orbit',
       summary: 'Retrograde motion, Kepler’s laws and Newton’s gravity.',
       readings: ['2-2-ancient-astronomy', '3-1-the-laws-of-planetary-motion', '3-2-newtons-great-synthesis'],
     },
     {
-      title: 'Brightness, H-R diagrams and spectral types',
-      summary: 'Sort stars by brightness, temperature and spectral class.',
+      title: 'Stellar brightness and spectral types',
+      summary: 'Compare how bright stars are, sort them O B A F G K M, and place them on the H-R diagram.',
       readings: ['17-1-the-brightness-of-stars', '17-3-the-spectra-of-stars-and-brown-dwarfs', '18-4-the-h-r-diagram'],
     },
     {
-      title: 'Globular clusters and the Milky Way',
+      title: 'Where the globular clusters are',
       summary: 'Use where globular clusters sit to find the center of our galaxy.',
       readings: ['22-2-star-clusters', '25-1-the-architecture-of-the-galaxy'],
     },
     {
-      title: 'Galaxies and cosmic expansion',
-      summary: 'Classify galaxies, find clusters, and measure how fast galaxies move away.',
-      readings: ['26-2-types-of-galaxies', '28-3-the-distribution-of-galaxies-in-space', '5-6-the-doppler-effect', '26-5-the-expanding-universe'],
+      title: 'Observing the Milky Way',
+      summary: 'Our galaxy’s disk, bulge and halo, and the dust that hides parts of it.',
+      readings: ['25-1-the-architecture-of-the-galaxy', '20-1-the-interstellar-medium'],
+    },
+    {
+      title: 'Galaxies and clusters of galaxies',
+      summary: 'Classify galaxies by shape and see how they gather into clusters.',
+      readings: ['26-2-types-of-galaxies', '28-3-the-distribution-of-galaxies-in-space'],
+    },
+    {
+      title: 'Galaxy motions and the expanding universe',
+      summary: 'Measure redshifts and find how fast galaxies move away.',
+      readings: ['5-6-the-doppler-effect', '26-5-the-expanding-universe', '26-4-the-extragalactic-distance-scale'],
     },
   ],
 };

@@ -29,10 +29,19 @@ describe('UA course guide', () => {
 });
 
 describe('AY 102 labs', () => {
-  it('lists all ten department labs', () => {
-    expect(UA_COURSES[1].modules).toHaveLength(10);
+  it('lists all twelve lab subjects from the course page', () => {
+    expect(UA_COURSES[1].modules).toHaveLength(12);
   });
   it('Olbers’ paradox is searchable', () => {
     expect(searchTopics('olbers')[0].topic.title).toBe('Why is the sky dark at night?');
+  });
+});
+
+describe('AY 101 course questions', () => {
+  it('has all eleven, each answered by a topic in the course', () => {
+    const qs = UA_COURSES[0].questions!;
+    expect(qs).toHaveLength(11);
+    const covered = new Set(UA_COURSES[0].modules.flatMap((m) => m.readings));
+    for (const q of qs) expect(covered).toContain(q.reading);
   });
 });

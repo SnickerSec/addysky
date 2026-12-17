@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { ArrowLeft, Check, ChevronDown, ExternalLink, FlaskConical, GraduationCap } from 'lucide-react';
+import { ArrowLeft, BookOpen, Check, ChevronDown, ExternalLink, FlaskConical, GraduationCap, HelpCircle, Play } from 'lucide-react';
 import { useStore } from '@/components/StoreProvider';
 import { TopicRow, isDone, isTopicMastered } from '@/components/TopicRow';
-import { UA_COURSES, courseTopics, type Course } from '@/data/uaCourse';
+import { UA_COURSES, courseTopics, topicByReading, type Course } from '@/data/uaCourse';
+import { readingSection, readingUrl } from '@/data/units';
 import { play } from '@/lib/audio';
 
 export default function CoursePage() {
@@ -72,8 +73,8 @@ export default function CoursePage() {
                   <Link href="/sandbox" className="font-semibold text-mint underline underline-offset-2">
                     Free Lab
                   </Link>
-                  . The telescope, Kepler orbit, star spectra and H-R diagram simulators match labs closely. Labs use a calculator, so
-                  try the <b className="text-white">Class</b> level practice problems too.
+                  . The telescope, Kepler orbit, star spectra and H-R diagram simulators match labs closely, and the{' '}
+                  <b className="text-white">Class</b> level practice problems are good prep for the lab quizzes.
                 </span>
               </>
             ) : (
@@ -87,6 +88,52 @@ export default function CoursePage() {
             )}
           </p>
         </div>
+
+        {course.questions && (
+          <section aria-labelledby="big-questions" className="mt-4 rounded-3xl border border-gold/30 bg-card p-4">
+            <h2 id="big-questions" className="flex items-center gap-2 font-display text-xl text-white">
+              <HelpCircle className="h-5 w-5 text-gold" aria-hidden /> Questions {course.code} answers
+            </h2>
+            <p className="mt-1 text-sm text-haze">From the course profile. If she can explain each one, she knows the course.</p>
+            <ul className="mt-2 divide-y divide-card-line">
+              {course.questions.map(({ prompt, reading }) => {
+                const topic = topicByReading(reading);
+                if (!topic) return null;
+                const done = isDone(topic, completed);
+                return (
+                  <li key={prompt} className="flex items-center gap-3 py-2.5">
+                    <span className="min-w-0 flex-1 text-sm font-medium leading-snug text-white">
+                      {prompt}
+                      {done && (
+                        <Check className="ml-1.5 inline h-4 w-4 text-mint" strokeWidth={2.75} aria-label="Activity done" />
+                      )}
+                    </span>
+                    {topic.nodeId ? (
+                      <Link
+                        href={`/case/${topic.nodeId}`}
+                        onClick={() => play('tap')}
+                        aria-label={`Activity for: ${prompt}`}
+                        className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-gold px-3 text-xs font-bold text-ink transition hover:brightness-105"
+                      >
+                        <Play className="h-3.5 w-3.5 fill-ink" aria-hidden /> {done ? 'Redo' : 'Activity'}
+                      </Link>
+                    ) : (
+                      <a
+                        href={readingUrl(reading)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Read about: ${prompt}, OpenStax section ${readingSection(reading)}, opens in a new tab`}
+                        className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-slate-500 px-3 text-xs font-semibold text-slate-200 transition hover:border-white"
+                      >
+                        <BookOpen className="h-3.5 w-3.5" aria-hidden /> Read {readingSection(reading)}
+                      </a>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
 
         <ol className="mt-4 space-y-3">
           {course.modules.map((m, i) => {
@@ -126,16 +173,16 @@ export default function CoursePage() {
           })}
         </ol>
 
-        <a
-          href={course.officialUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-500 px-4 text-sm font-semibold text-slate-200 transition hover:border-white"
-        >
-          <ExternalLink className="h-4 w-4" aria-hidden /> Official {course.code} course page
-        </a>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <a href={course.officialUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-500 px-4 text-sm font-semibold text-slate-200 transition hover:border-white">
+            <ExternalLink className="h-4 w-4" aria-hidden /> Official {course.code} course page
+          </a>
+          <a href={course.pdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-500 px-4 text-sm font-semibold text-slate-200 transition hover:border-white">
+            <ExternalLink className="h-4 w-4" aria-hidden /> Syllabus PDF
+          </a>
+        </div>
         <p className="mt-3 text-sm leading-relaxed text-haze">
-          Built from the Physics &amp; Astronomy department’s course pages and past syllabi. Each instructor posts the section’s calendar,
+          Built from the Physics &amp; Astronomy department’s course pages; AY 101’s module order follows past syllabi. Each instructor posts the section’s calendar,
           exam dates and grading in Blackboard Learn, so go by that for dates.
         </p>
       </div>
