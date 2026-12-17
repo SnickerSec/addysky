@@ -60,7 +60,18 @@ export interface RetentionState {
   practice: Record<string, PracticeAnswer>;
   /** Textbook readings opened from the app or marked as read, by OpenStax reading slug. */
   readings: Record<string, ReadingProgress>;
+  /** AY 102 lab activities on /course/labs, by activity ID, once a round has been checked. */
+  labs: Record<string, LabResult>;
 }
+
+export interface LabResult {
+  /** When a round was last checked, epoch ms. */
+  doneAt: number;
+  /** Whether any round has been answered completely right. */
+  allRight: boolean;
+}
+
+const MAX_LABS = 50;
 
 export interface ReadingProgress {
   /** When the reading was last opened from the app, epoch ms. Opening alone doesn't mark it read. */
@@ -211,6 +222,7 @@ export function createInitialState(now: Date = new Date()): RetentionState {
     clash: emptyCollection(),
     practice: {},
     readings: {},
+    labs: {},
   };
 }
 
@@ -299,6 +311,26 @@ export function mergeReadings(
   return sanitizeReadings(out);
 }
 
+export function sanitizeLabs(raw: unknown): Record<string, LabResult> {
+  if (!isObject(raw)) return {};
+  const ok: Array<[string, LabResult]> = [];
+  for (const [id, r] of Object.entries(raw)) {
+    const doneAt = isObject(r) ? asTime(r.doneAt) : null;
+    if (id.length <= 40 && isObject(r) && doneAt !== null) ok.push([id, { doneAt, allRight: r.allRight === true }]);
+  }
+  return Object.fromEntries(ok.sort((a, b) => b[1].doneAt - a[1].doneAt).slice(0, MAX_LABS));
+}
+
+/** A lab done on either device is done, and right on either is right. */
+export function mergeLabs(a: Record<string, LabResult>, b: Record<string, LabResult>): Record<string, LabResult> {
+  const out = { ...a };
+  for (const [id, r] of Object.entries(b)) {
+    const mine = out[id];
+    out[id] = mine ? { doneAt: Math.max(mine.doneAt, r.doneAt), allRight: mine.allRight || r.allRight } : r;
+  }
+  return sanitizeLabs(out);
+}
+
 /** Keeps the newer answer to each question. */
 export function mergePractice(a: Record<string, PracticeAnswer>, b: Record<string, PracticeAnswer>): Record<string, PracticeAnswer> {
   const out = { ...a };
@@ -339,6 +371,7 @@ export function sanitizeLoadedState(parsed: Partial<RetentionState>, now: Date =
     clash: sanitizeCollection(parsed.clash),
     practice: sanitizePractice(parsed.practice),
     readings: sanitizeReadings(parsed.readings),
+    labs: sanitizeLabs(parsed.labs),
     mathMode: savedMode ?? base.mathMode,
     xp: typeof parsed.xp === 'number' && Number.isFinite(parsed.xp) ? Math.max(0, Math.round(parsed.xp)) : base.xp,
     gems: typeof parsed.gems === 'number' && Number.isFinite(parsed.gems) ? Math.max(0, Math.round(parsed.gems)) : base.gems,
@@ -677,6 +710,19 @@ export function repairStreak(s: RetentionState): RetentionState {
 /** Remembers the answer to one practice question. Doesn't count as the day's practice on its own. */
 export function recordPracticeAnswer(s: RetentionState, questionId: string, right: boolean, now: Date = new Date()): RetentionState {
   return { ...s, practice: sanitizePractice({ ...s.practice, [questionId]: { right, at: now.getTime() } }) };
+}
+
+/** A lab activity round was checked. Like an investigation, it counts as studying today. */
+export function recordLabDone(
+  s: RetentionState,
+  id: string,
+  allRight: boolean,
+  now: Date = new Date(),
+): { state: RetentionState; streakExtended: boolean } {
+  const prev = s.labs[id];
+  const labs = sanitizeLabs({ ...s.labs, [id]: { doneAt: now.getTime(), allRight: allRight || !!prev?.allRight } });
+  const act = recordActivity({ ...s, labs }, now);
+  return { state: act.state, streakExtended: act.extended };
 }
 
 export function recordReadingOpened(s: RetentionState, slug: string, now: Date = new Date()): RetentionState {

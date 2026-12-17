@@ -10,7 +10,8 @@ const LOOK: Record<Terrain, { ground: string; floor: string; rim: string }> = {
   mare: { ground: '#5E5D5A', floor: '#45443F', rim: '#8A8985' },
 };
 
-export function CraterLab() {
+/** Called when she checks a round; `allRight` says whether every answer was right. */
+export function CraterLab({ onDone }: { onDone?: (allRight: boolean) => void } = {}) {
   const [round, setRound] = useState(0);
   const [marked, setMarked] = useState<Set<string>>(new Set());
   const [pick, setPick] = useState<'A' | 'B' | null>(null);
@@ -76,6 +77,7 @@ export function CraterLab() {
             onClick={() => {
               setPick(name);
               play(name === older.name ? 'correct' : 'wrong');
+              onDone?.(name === older.name);
             }}
             className={`min-h-11 rounded-xl px-5 text-sm font-bold transition ${
               pick === name ? (name === older.name ? 'bg-mint text-ink' : 'bg-coral text-ink') : 'bg-gold text-ink disabled:opacity-50'

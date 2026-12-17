@@ -28,11 +28,29 @@ import {
   sanitizeReadings,
   recordReadingOpened,
   setReadingRead,
+  recordLabDone,
+  sanitizeLabs,
   rollover,
   sanitizeLoadedState,
   saveState,
   shiftKey,
 } from '../retentionStore';
+
+describe('lab activities', () => {
+  it('records a checked round, remembers ever getting it all right, and counts as studying', () => {
+    const day = new Date(2026, 5, 1, 12);
+    let r = recordLabDone(createInitialState(), 'parallax', true, day);
+    expect(r.streakExtended).toBe(true);
+    r = recordLabDone(r.state, 'parallax', false, new Date(day.getTime() + 1000));
+    expect(r.state.labs.parallax).toEqual({ doneAt: day.getTime() + 1000, allRight: true });
+    expect(r.state.activeDays).toEqual(['2026-06-01']);
+  });
+
+  it('drops damaged entries when loading', () => {
+    expect(sanitizeLabs({ a: { doneAt: 5, allRight: 1 }, b: { allRight: true }, c: 'x' })).toEqual({ a: { doneAt: 5, allRight: false } });
+    expect(sanitizeLoadedState({}).labs).toEqual({});
+  });
+});
 
 describe('readings', () => {
   it('remembers opening a reading without marking it read', () => {

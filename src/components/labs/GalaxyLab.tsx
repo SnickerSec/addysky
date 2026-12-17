@@ -13,7 +13,8 @@ const HINT: Record<GalaxyType, string> = {
   Irregular: 'No clear shape: patchy clumps, often with bright blue knots of new stars.',
 };
 
-export function GalaxyLab() {
+/** Called when she checks a round; `allRight` says whether every answer was right. */
+export function GalaxyLab({ onDone }: { onDone?: (allRight: boolean) => void } = {}) {
   const [round, setRound] = useState(0);
   const [index, setIndex] = useState(0);
   const [picks, setPicks] = useState<GalaxyType[]>([]);
@@ -67,6 +68,8 @@ export function GalaxyLab() {
                       return n;
                     });
                     play(right ? 'correct' : 'wrong');
+                    // The round is done with the last galaxy.
+                    if (index === deck.length - 1) onDone?.(score + (right ? 1 : 0) === deck.length);
                   }}
                   className={`min-h-12 rounded-xl border px-3 text-sm font-bold transition ${
                     chosen

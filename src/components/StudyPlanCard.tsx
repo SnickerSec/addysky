@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { BookOpen, PartyPopper, Play, Target } from 'lucide-react';
+import { BookOpen, FlaskConical, PartyPopper, Play, Target } from 'lucide-react';
 import { useStore } from './StoreProvider';
 import { ReadToggle, ReadingLink } from './ReadingLink';
 import { courseProgress, nextStep, type Tally } from '@/data/studyPlan';
@@ -88,6 +88,19 @@ export function StudyPlanCard({ course }: { course: Course }) {
                 </Link>
               </>
             )}
+            {step.kind === 'lab' && (
+              <>
+                <p className="mt-1 font-semibold text-white">Lab activity: {step.activity.label}</p>
+                <p className="text-sm text-slate-300">A hands-on version of this lab. Try it before the real one.</p>
+                <Link
+                  href={step.activity.href}
+                  onClick={() => play('tap')}
+                  className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-gold px-4 text-sm font-bold text-ink transition hover:brightness-105"
+                >
+                  <FlaskConical className="h-4 w-4" aria-hidden /> Start lab activity
+                </Link>
+              </>
+            )}
             {step.kind === 'practice' && (
               <>
                 <p className="mt-1 font-semibold text-white">
@@ -114,9 +127,6 @@ export function StudyPlanCard({ course }: { course: Course }) {
           </p>
         )}
       </div>
-      {course.code === 'AY 102' && (
-        <p className="mt-2 text-xs text-haze">The lab activities on the Labs page aren’t counted here yet.</p>
-      )}
     </section>
   );
 }

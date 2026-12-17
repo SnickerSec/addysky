@@ -509,6 +509,19 @@ describe('mergeSaves', () => {
     expect(hasProgress(save({ readings: { c: { openedAt: 10, read: false, readChangedAt: null } } }))).toBe(true);
   });
 
+  it('keeps a lab done on either device, and all right if it was on either', () => {
+    const laptop = played(300, { labs: { parallax: { doneAt: 100, allRight: true }, craters: { doneAt: 5, allRight: false } } });
+    const phone = played(200, { labs: { parallax: { doneAt: 200, allRight: false }, galaxies: { doneAt: 7, allRight: false } } });
+    for (const m of [mergeSaves(laptop, phone), mergeSaves(phone, laptop)]) {
+      expect(m.state.labs).toEqual({
+        parallax: { doneAt: 200, allRight: true },
+        craters: { doneAt: 5, allRight: false },
+        galaxies: { doneAt: 7, allRight: false },
+      });
+    }
+    expect(hasProgress(save({ labs: { craters: { doneAt: 5, allRight: false } } }))).toBe(true);
+  });
+
   it('treats practice answers alone as progress worth keeping', () => {
     expect(hasProgress(save({ practice: { q1: { right: true, at: 1 } } }))).toBe(true);
   });
