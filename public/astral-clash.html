@@ -182,6 +182,7 @@ dialog .row { display: flex; gap: 10px; margin-top: 20px; align-items: center; f
 .pack span { flex: 1; } .pack .rare { color: var(--dim); display: block; margin-top: 6px; font-size: 12px; } .pack .only { display: inline; font-size: inherit; color: var(--gold); font-weight: 650; } .pack .buy { flex: none; padding: 10px 12px; border-top: 1px solid var(--line); font-weight: 700; font-size: 13px; color: var(--ink); display: flex; gap: 5px; align-items: center; }
 .pack .buy .ico { color: #7dd3fc; } .pack:disabled { cursor: not-allowed; } .pack:disabled canvas { opacity: .45; } .pack:disabled:hover { border-color: var(--line); } .pack:disabled .buy { color: var(--dim); font-weight: 600; }
 .pulls { justify-content: center; } .pull { display: grid; gap: 6px; text-align: center; font-size: 12.5px; color: var(--dim); animation: flip .5s calc(var(--i) * .16s) both cubic-bezier(.2, .8, .3, 1); } .pull b { color: var(--good); } .pull .r { color: var(--gold); font-weight: 700; }
+#cards .pull { animation: none; } #cards .pull.missing .card { filter: grayscale(1) brightness(.5); } #cards .pull.missing { color: #8890a8; } #cards h3 { width: 100%; margin: 18px 0 0; } #cards .pick { margin-top: 10px; display: grid; grid-template-columns: repeat(auto-fill, var(--cw)); justify-content: center; align-items: start; } .pull .all { color: var(--gold); font-weight: 700; }
 .pull.rare .card { box-shadow: 0 0 0 2px var(--gold), 0 0 26px rgba(255, 212, 121, .45); }
 @keyframes flip { from { opacity: 0; transform: perspective(700px) rotateY(90deg) scale(.9); } }
 #editor { width: 640px; padding-bottom: 0; } #editor h3 { margin: 16px 0 6px; } .erow { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid #1f2640; }
@@ -279,7 +280,7 @@ dialog .row { display: flex; gap: 10px; margin-top: 20px; align-items: center; f
   <aside id="side"><h2>Telemetry Log<button class="btn sm phone" data-act="closelog">Close</button></h2><div id="log" role="log" tabindex="0" aria-label="Telemetry Log"></div></aside>
 </div>
 <div id="fx" aria-hidden="true"></div><div id="zoom" aria-hidden="true"></div>
-<dialog id="lobby"></dialog><dialog id="packs"></dialog><dialog id="editor"></dialog><dialog id="rules"></dialog><dialog id="choose"></dialog><dialog id="inspect"></dialog><dialog id="result"></dialog>
+<dialog id="lobby"></dialog><dialog id="packs"></dialog><dialog id="editor"></dialog><dialog id="cards"></dialog><dialog id="rules"></dialog><dialog id="choose"></dialog><dialog id="inspect"></dialog><dialog id="result"></dialog>
 <script id="engine">
 /* ============================================================================
    ASTRAL CLASH: rules engine. No DOM access, so it can be run headless.
@@ -1303,7 +1304,7 @@ function result() {
   if (won && store && !G.claimed) { G.claimed = true; tell({ type: 'won' }); } // once per match, however often this is reopened
 }
 function lobby(focus = true) {
-  $('#lobby').innerHTML = `<div class="headrow"><h2>Astral Clash</h2>${store ? gemCount() : ''}</div><p>Battle with stars, planets, galaxies and the remains of dead suns. Knock out 3 enemy bodies to win. Choose a research program:</p><div class="decks" role="radiogroup" aria-label="Deck">${Object.entries(DECKS).map(([id, d]) => `<button class="deck t-${d.type}" role="radio" aria-checked="${id === myDeck}" data-act="deck" data-deck="${id}"><canvas width="400" height="250" data-art="${d.cover}" data-live></canvas><span><b>${d.name}${customDeck(id) ? ' <i class="tagged">Edited</i>' : ''}</b><em>${ico(d.type)}${TYPES[d.type].name}</em>${d.blurb}</span></button>`).join('')}</div><div class="row"><button class="btn go" data-act="start">Start match</button>${store ? '<button class="btn" data-act="packs">Booster packs</button><button class="btn" data-act="edit">Edit deck</button>' : ''}<button class="btn" data-act="rules">How to play</button>${G ? '<button class="btn" data-act="close">Back to match</button>' : ''}<a class="btn home" href="/" target="_top">Back to AddySky</a></div>`;
+  $('#lobby').innerHTML = `<div class="headrow"><h2>Astral Clash</h2>${store ? gemCount() : ''}</div><p>Battle with stars, planets, galaxies and the remains of dead suns. Knock out 3 enemy bodies to win. Choose a research program:</p><div class="decks" role="radiogroup" aria-label="Deck">${Object.entries(DECKS).map(([id, d]) => `<button class="deck t-${d.type}" role="radio" aria-checked="${id === myDeck}" data-act="deck" data-deck="${id}"><canvas width="400" height="250" data-art="${d.cover}" data-live></canvas><span><b>${d.name}${customDeck(id) ? ' <i class="tagged">Edited</i>' : ''}</b><em>${ico(d.type)}${TYPES[d.type].name}</em>${d.blurb}</span></button>`).join('')}</div><div class="row"><button class="btn go" data-act="start">Start match</button>${store ? '<button class="btn" data-act="packs">Booster packs</button><button class="btn" data-act="cards">Collection</button><button class="btn" data-act="edit">Edit deck</button>' : ''}<button class="btn" data-act="rules">How to play</button>${G ? '<button class="btn" data-act="close">Back to match</button>' : ''}<a class="btn home" href="/" target="_top">Back to AddySky</a></div>`;
   paintStills($('#lobby')); if (!$('#lobby').open) $('#lobby').showModal(); if (focus) $('.deck[aria-checked=true]').focus();
 }
 
@@ -1324,7 +1325,7 @@ if (embedded) addEventListener('message', e => {
     const el = $('#reward'); if (el) el.innerHTML = G.reward; if (gems) tone([784, 988, 1319], 0.16);
   }
   if (e.data.type === 'state') {
-    store = e.data; if ($('#lobby').open) lobby(!$('#packs').open && !$('#editor').open);
+    store = e.data; if ($('#lobby').open) lobby(!$('#packs').open && !$('#editor').open && !$('#cards').open); if ($('#cards').open) collection();
     if (opened) { const cards = opened; opened = null; reveal(cards); } else if ($('#packs').open && !$('#packs .pulls')) packs();
   }
 });
@@ -1343,6 +1344,21 @@ function reveal(cards) {
     <div class="pick pulls">${cards.map((id, i) => { seen[id] = (seen[id] || 0) + 1; const n = store.clash.cards[id] - count(id) + seen[id]; return `<div class="pull ${rare.has(id) ? 'rare' : ''}" style="--i:${i}">${mini('', id, { act: 'event' })}<span>${rare.has(id) ? '<span class="r">Rare</span> · ' : ''}${packOnly(id) ? 'Pack only · ' : ''}${n === 1 ? '<b>New</b>' : `${n} of ${MAX_COPIES}`}</span></div>`; }).join('')}</div>
     <div class="row"><button class="btn go" data-act="edit">Add to ${DECKS[myDeck].name}</button><button class="btn" data-act="packs">More packs</button><button class="btn" data-act="close">Close</button></div>`;
   paintStills(dlg); if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; dlg.querySelector('.row .go').focus(); tone([392, 494, 587, 784, 988], 0.22);
+}
+function collection() {
+  const dlg = $('#cards'), owned = store.clash.cards, rare = new Set(store.packs.flatMap(p => p.rare)), top = dlg.open ? dlg.scrollTop : 0; hideZoom();
+  const ids = Object.keys(CARDS).filter(id => CARDS[id].kind !== 'energy'), starter = id => Object.values(DECKS).some(d => d.list[id]), found = id => starter(id) || owned[id] > 0;
+  const where = id => store.packs.filter(p => p.common.concat(p.rare).includes(id)).map(p => p.name), have = ids.filter(found).length;
+  const tile = id => {
+    const n = owned[id] || 0, tags = (rare.has(id) ? '<span class="r">Rare</span> · ' : '') + (packOnly(id) ? 'Pack only · ' : '');
+    const note = !found(id) ? `In ${where(id).join(' or ') || 'no pack'}` : n >= MAX_COPIES ? `<span class="all">All ${MAX_COPIES} from packs</span>` : n ? `${n} of ${MAX_COPIES} from packs` : 'Starter deck';
+    return `<div class="pull ${found(id) ? '' : 'missing'} ${rare.has(id) && found(id) ? 'rare' : ''}">${mini('', id, { act: 'event', label: found(id) ? '' : 'Not found yet: ' })}<span>${tags}${note}</span></div>`;
+  };
+  const group = (title, list) => list.length ? `<h3>${title}</h3><div class="pick pulls">${list.map(tile).join('')}</div>` : '';
+  dlg.innerHTML = `<div class="headrow"><h2>Collection</h2>${gemCount()}</div><p>${have === ids.length ? `You’ve found all ${ids.length} cards.` : `You’ve found ${have} of ${ids.length} cards. The grey ones are waiting in booster packs.`} Select a card to read it.</p>
+    ${group('Basic Bodies', ids.filter(isBasicCard))}${group('Evolutions', ids.filter(id => CARDS[id].stage))}${group('Tech and Events', ids.filter(id => ['tech', 'event'].includes(CARDS[id].kind)))}
+    <div class="row"><button class="btn go" data-act="packs">Booster packs</button><button class="btn" data-act="close">Close</button></div>`;
+  paintStills(dlg); if (!dlg.open) dlg.showModal(); dlg.scrollTop = top;
 }
 function editDeck() { $('#packs').close(); draft = { ...(customDeck(myDeck) || DECKS[myDeck].list) }; editor(); $('#editor').scrollTop = 0; }
 function editor() {
@@ -1387,7 +1403,7 @@ document.addEventListener('click', e => {
     case 'rules': return rules(); case 'new': $('#result').close(); return lobby(); case 'again': $('#result').close(); return newMatch(); case 'result': return result();
     case 'deck': myDeck = b.dataset.deck; document.querySelectorAll('.deck').forEach(d => d.setAttribute('aria-checked', d === b)); return;
     case 'start': $('#lobby').close(); return newMatch();
-    case 'packs': return packs(); case 'edit': return editDeck(); case 'savedeck': return saveDeck(); case 'step': return step(b.dataset.card, +b.dataset.by);
+    case 'packs': if ($('#cards').open) $('#cards').close(); return packs(); case 'cards': return collection(); case 'edit': return editDeck(); case 'savedeck': return saveDeck(); case 'step': return step(b.dataset.card, +b.dataset.by);
     case 'starter': draft = { ...DECKS[myDeck].list }; return editor();
     case 'buy': if (!buying) { buying = true; tell({ type: 'buyPack', pack: b.dataset.pack }); } return;
     case 'log': return showLog(true); case 'closelog': showLog(false); $('#last')?.focus(); return;
