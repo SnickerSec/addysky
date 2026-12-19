@@ -30,13 +30,13 @@ export const metadata: Metadata = {
     siteName: 'AddySky',
     title: 'AddySky — Astronomy Investigations',
     description: 'Solve cosmic mysteries with hands-on orbital, spectral, and exoplanet transit simulations.',
-    images: [{ url: '/icons/icon-512.png', width: 512, height: 512, alt: 'AddySky emblem' }],
+    images: [{ url: '/icons/icon-512.png?v=2', width: 512, height: 512, alt: 'AddySky emblem' }],
   },
   twitter: {
     card: 'summary',
     title: 'AddySky — Astronomy Investigations',
     description: 'Solve cosmic mysteries with hands-on simulations. Visual first, math second.',
-    images: ['/icons/icon-512.png'],
+    images: ['/icons/icon-512.png?v=2'],
   },
   appleWebApp: {
     capable: true,
@@ -45,10 +45,10 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-      { url: '/icons/icon.svg', type: 'image/svg+xml' },
+      { url: '/icons/icon-192.png?v=2', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon.svg?v=2', type: 'image/svg+xml' },
     ],
-    apple: [{ url: '/icons/apple-touch-icon.png', sizes: '180x180' }],
+    apple: [{ url: '/icons/apple-touch-icon.png?v=2', sizes: '180x180' }],
   },
   formatDetection: { telephone: false },
   other: { 'mobile-web-app-capable': 'yes' },

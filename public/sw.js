@@ -1,6 +1,6 @@
 // AddySky service worker: network-first for pages, cache-first for static build assets,
 // so the installed app opens offline after one online visit.
-const CACHE = 'addysky-v11';
+const CACHE = 'addysky-v12';
 const SHELL = ['/', '/atlas', '/spire', '/daily', '/sandbox', '/start', '/course', '/course/practice', '/course/labs', '/explore', '/sky', '/clash', '/astral-clash.html', '/manifest.json', '/icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {
