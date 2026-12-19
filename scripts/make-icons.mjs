@@ -1,116 +1,86 @@
-// Generates AddySky PWA icons as PNGs with zero dependencies (pure zlib PNG encoder).
-import { deflateSync } from 'node:zlib';
-import { writeFileSync, mkdirSync } from 'node:fs';
+// Draws the AddySky app icon (a ringed planet with the AddySky sparkle) and writes every size.
+//
+//   npm run icons
+//
+// The SVG is written directly. The PNGs are rendered in headless Chromium, so this needs
+// Playwright, which isn't a project dependency: `npx -y playwright@1 install chromium` once,
+// or set PLAYWRIGHT_MODULE to an existing playwright install's index.mjs.
+// Maskable icons shrink the artwork to 80% so Android's round and squircle masks don't clip it.
+import { writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
-const CRC_TABLE = new Uint32Array(256).map((_, n) => {
-  let c = n;
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-  return c >>> 0;
-});
-const crc32 = (buf) => {
-  let c = 0xffffffff;
-  for (const b of buf) c = CRC_TABLE[(c ^ b) & 0xff] ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-};
-const chunk = (type, data) => {
-  const len = Buffer.alloc(4);
-  len.writeUInt32BE(data.length);
-  const td = Buffer.concat([Buffer.from(type), data]);
-  const crc = Buffer.alloc(4);
-  crc.writeUInt32BE(crc32(td));
-  return Buffer.concat([len, td, crc]);
-};
+const art = (scale = 1) => `
+<defs>
+  <radialGradient id="bg" cx="70%" cy="22%" r="95%">
+    <stop offset="0" stop-color="#2B2F72"/><stop offset=".45" stop-color="#141838"/><stop offset="1" stop-color="#080A14"/>
+  </radialGradient>
+  <radialGradient id="neb" cx="20%" cy="85%" r="55%">
+    <stop offset="0" stop-color="#F472B6" stop-opacity=".22"/><stop offset="1" stop-color="#F472B6" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="planet" cx="34%" cy="30%" r="80%">
+    <stop offset="0" stop-color="#E0E7FF"/><stop offset=".22" stop-color="#A5B4FC"/><stop offset=".55" stop-color="#5B5BD6"/><stop offset=".85" stop-color="#23206B"/><stop offset="1" stop-color="#120F3A"/>
+  </radialGradient>
+  <linearGradient id="ring" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#F59E0B"/><stop offset=".35" stop-color="#FDE68A"/><stop offset=".6" stop-color="#FBBF24"/><stop offset="1" stop-color="#B45309"/>
+  </linearGradient>
+  <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#FBBF24" stop-opacity=".35"/><stop offset="1" stop-color="#FBBF24" stop-opacity="0"/>
+  </radialGradient>
+  <clipPath id="front"><rect x="-600" y="0" width="1200" height="600"/></clipPath>
+  <clipPath id="disc"><circle cx="0" cy="0" r="215"/></clipPath>
+</defs>
+<rect width="1024" height="1024" fill="url(#bg)"/>
+<rect width="1024" height="1024" fill="url(#neb)"/>
+<g fill="#fff">
+  <circle cx="150" cy="190" r="5" opacity=".8"/><circle cx="260" cy="120" r="3" opacity=".6"/>
+  <circle cx="880" cy="560" r="4" opacity=".7"/><circle cx="120" cy="620" r="3.5" opacity=".6"/>
+  <circle cx="820" cy="880" r="5" opacity=".75"/><circle cx="300" cy="900" r="3" opacity=".5"/>
+  <circle cx="930" cy="330" r="3" opacity=".55"/><circle cx="560" cy="110" r="2.5" opacity=".5"/>
+</g>
+<g transform="translate(512 512) scale(${scale}) translate(-512 -512)">
+  <circle cx="512" cy="540" r="330" fill="url(#glow)"/>
+  <g transform="translate(512 548) rotate(-18)">
+    <!-- back of the ring -->
+    <ellipse rx="372" ry="96" fill="none" stroke="url(#ring)" stroke-width="34" opacity=".55"/>
+    <!-- planet -->
+    <g transform="rotate(18)">
+      <circle r="215" fill="url(#planet)"/>
+      <g clip-path="url(#disc)" fill="none" stroke="#C7D2FE" stroke-opacity=".16" stroke-width="16">
+        <path d="M-240 -70 Q0 -40 240 -110"/><path d="M-240 10 Q0 40 240 -30"/><path d="M-240 95 Q0 120 240 55"/>
+      </g>
+    </g>
+    <!-- front of the ring, over the planet -->
+    <ellipse rx="372" ry="96" fill="none" stroke="url(#ring)" stroke-width="34" clip-path="url(#front)"/>
+    <ellipse rx="372" ry="96" fill="none" stroke="#FFF7D6" stroke-opacity=".55" stroke-width="5" clip-path="url(#front)"/>
+  </g>
+  <!-- the AddySky sparkle -->
+  <g transform="translate(770 245)">
+    <circle r="70" fill="url(#glow)"/>
+    <path d="M0 -92 C9 -26 26 -9 92 0 C26 9 9 26 0 92 C-9 26 -26 9 -92 0 C-26 -9 -9 -26 0 -92Z" fill="#FDE68A"/>
+    <circle r="12" fill="#FFFBEB"/>
+  </g>
+</g>`;
+const svg = (scale = 1, rounded = false) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">${rounded ? '<clipPath id="r"><rect width="1024" height="1024" rx="224"/></clipPath><g clip-path="url(#r)">' : ''}${art(scale)}${rounded ? '</g>' : ''}</svg>`;
 
-function sample(u, v) {
-  // u, v in [0,1]; returns [r,g,b]
-  const x = u - 0.5;
-  const y = v - 0.5;
-  const r = Math.hypot(x, y);
-  // background: midnight indigo with violet nebula glow
-  let R = 11 + 40 * Math.max(0, 0.6 - Math.hypot(x - 0.18, y + 0.2)) ;
-  let G = 14 + 30 * Math.max(0, 0.6 - Math.hypot(x - 0.18, y + 0.2));
-  let B = 23 + 110 * Math.max(0, 0.6 - Math.hypot(x - 0.18, y + 0.2));
-  // orbit ring
-  const ring = Math.abs(Math.hypot(x / 1.0, y / 0.42) - 0.33);
-  const rot = 0;
-  void rot;
-  if (ring < 0.012) {
-    const a = 1 - ring / 0.012;
-    R += (129 - R) * a * 0.8;
-    G += (140 - G) * a * 0.8;
-    B += (248 - B) * a * 0.8;
-  }
-  // four-point star (astroid-like)
-  const s = Math.pow(Math.abs(x), 0.5) + Math.pow(Math.abs(y), 0.5);
-  const starEdge = 0.62;
-  const glow = Math.max(0, 1 - r / 0.32);
-  R += (251 - R) * glow * glow * 0.55;
-  G += (191 - G) * glow * glow * 0.55;
-  B += (36 - B) * glow * glow * 0.55;
-  if (s < starEdge) {
-    const t = Math.min(1, (starEdge - s) / 0.04);
-    const core = Math.max(0, 1 - r / 0.09);
-    const cr = 251 + (255 - 251) * core;
-    const cg = 191 + (250 - 191) * core;
-    const cb = 36 + (230 - 36) * core;
-    R += (cr - R) * t;
-    G += (cg - G) * t;
-    B += (cb - B) * t;
-  }
-  // tiny stars
-  const pts = [
-    [0.2, 0.22, 0.012],
-    [0.8, 0.18, 0.009],
-    [0.78, 0.8, 0.011],
-    [0.15, 0.75, 0.008],
-  ];
-  for (const [px, py, pr] of pts) {
-    const d = Math.hypot(u - px, v - py);
-    if (d < pr) {
-      const a = 1 - d / pr;
-      R += (255 - R) * a;
-      G += (255 - G) * a;
-      B += (255 - B) * a;
-    }
-  }
-  return [R, G, B];
-}
+const dir = new URL('../public/icons/', import.meta.url);
+writeFileSync(new URL('icon.svg', dir), svg(1, true));
 
-function png(size, file) {
-  const SS = 3;
-  const raw = Buffer.alloc((size * 4 + 1) * size);
-  for (let y = 0; y < size; y++) {
-    raw[y * (size * 4 + 1)] = 0;
-    for (let x = 0; x < size; x++) {
-      let r = 0, g = 0, b = 0;
-      for (let sy = 0; sy < SS; sy++)
-        for (let sx = 0; sx < SS; sx++) {
-          const [R, G, B] = sample((x + (sx + 0.5) / SS) / size, (y + (sy + 0.5) / SS) / size);
-          r += R; g += G; b += B;
-        }
-      const o = y * (size * 4 + 1) + 1 + x * 4;
-      raw[o] = Math.min(255, r / (SS * SS));
-      raw[o + 1] = Math.min(255, g / (SS * SS));
-      raw[o + 2] = Math.min(255, b / (SS * SS));
-      raw[o + 3] = 255;
-    }
-  }
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(size, 0);
-  ihdr.writeUInt32BE(size, 4);
-  ihdr[8] = 8; ihdr[9] = 6; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
-  const out = Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk('IHDR', ihdr),
-    chunk('IDAT', deflateSync(raw, { level: 9 })),
-    chunk('IEND', Buffer.alloc(0)),
-  ]);
-  writeFileSync(file, out);
+const PNGS = [
+  { file: 'icon-192.png', size: 192, scale: 1 },
+  { file: 'icon-512.png', size: 512, scale: 1 },
+  { file: 'apple-touch-icon.png', size: 180, scale: 1 },
+  { file: 'maskable-512.png', size: 512, scale: 0.8 },
+];
+
+const mod = process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright';
+const { chromium } = await import(mod);
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+for (const { file, size, scale } of PNGS) {
+  const page = await browser.newPage({ viewport: { width: size, height: size } });
+  await page.setContent(`<body style="margin:0">${svg(scale).replace('<svg ', `<svg width="${size}" height="${size}" `)}</body>`);
+  await page.screenshot({ path: new URL(file, dir).pathname });
+  await page.close();
   console.log('wrote', file);
 }
-
-mkdirSync('public/icons', { recursive: true });
-png(192, 'public/icons/icon-192.png');
-png(512, 'public/icons/icon-512.png');
-png(512, 'public/icons/maskable-512.png');
-png(180, 'public/icons/apple-touch-icon.png');
+await browser.close();
