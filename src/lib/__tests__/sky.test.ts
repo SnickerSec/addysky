@@ -4,6 +4,7 @@ import {
   dot,
   julianDay,
   localSiderealTime,
+  precession,
   project,
   riseSet,
   bodyHorizontal,
@@ -33,6 +34,33 @@ describe('time and coordinates', () => {
     near(h.alt, 15.1249, 0.02);
     // Meeus measures azimuth from the south: 68.0337° west of south is 248.03° from north.
     angleNear(h.az, 248.0337, 0.02);
+  });
+});
+
+describe('precession', () => {
+  it('leaves J2000 positions alone at J2000', () => {
+    const [ra, dec] = precession(new Date(Date.UTC(2000, 0, 1, 12)))(68.98, 16.509);
+    near(ra, 68.98, 1e-9);
+    near(dec, 16.509, 1e-9);
+  });
+
+  it('matches Meeus (example 21.b, Theta Persei in 2028)', () => {
+    const [ra, dec] = precession(new Date(Date.UTC(2028, 10, 13, 4, 33, 36)))(41.054063, 49.22775);
+    near(ra, 41.547214, 0.0001);
+    near(dec, 49.348483, 0.0001);
+  });
+
+  it('matches JPL Horizons, which gives both J2000 and current coordinates', () => {
+    const cases = [
+      [Date.UTC(2026, 11, 26), 60.052976, 20.441284, 60.455272, 20.518974],
+      [Date.UTC(2036, 11, 25), 109.173651, 22.714656, 109.730438, 22.644162],
+    ];
+    for (const [time, ra0, dec0, ra1, dec1] of cases) {
+      const [ra, dec] = precession(new Date(time))(ra0, dec0);
+      // What's left is nutation and aberration, about 0.01°.
+      angleNear(ra, ra1, 0.015);
+      near(dec, dec1, 0.015);
+    }
   });
 });
 

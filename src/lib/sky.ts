@@ -1,8 +1,8 @@
 /**
  * Where things are in the sky, for the star map. Angles are in degrees.
  *
- * Star positions are J2000 and aren't precessed: by the 2020s that's off by about 0.4°, much less than a
- * phone compass's error. The Sun, Moon and planets use Paul Schlyter's low-precision orbits
+ * The star catalog is J2000, so `precession` turns star positions to the date shown, to match the planets.
+ * The Sun, Moon and planets use Paul Schlyter's low-precision orbits
  * ("How to compute planetary positions"), good to a few arcminutes.
  */
 
@@ -20,6 +20,26 @@ export function julianDay(date: Date): number {
 export function localSiderealTime(date: Date, longitude: number): number {
   const d = julianDay(date) - 2451545.0;
   return norm(280.46061837 + 360.98564736629 * d + longitude);
+}
+
+/**
+ * Turns J2000 right ascension and declination into the coordinates of `date`, allowing for the slow
+ * wobble of Earth's axis (Meeus, Astronomical Algorithms, chapter 21). It changes by about 0.014° a
+ * year, so one of these is good for a whole night.
+ */
+export function precession(date: Date): (ra: number, dec: number) => [number, number] {
+  const t = (julianDay(date) - 2451545.0) / 36525;
+  const zeta = (2306.2181 * t + 0.30188 * t * t + 0.017998 * t ** 3) / 3600;
+  const z = (2306.2181 * t + 1.09468 * t * t + 0.018203 * t ** 3) / 3600;
+  const theta = (2004.3109 * t - 0.42665 * t * t - 0.041833 * t ** 3) / 3600;
+  const ct = cos(theta);
+  const st = sin(theta);
+  return (ra, dec) => {
+    const a = cos(dec) * sin(ra + zeta);
+    const b = ct * cos(dec) * cos(ra + zeta) - st * sin(dec);
+    const c = st * cos(dec) * cos(ra + zeta) + ct * sin(dec);
+    return [norm(atan2(a, b) + z), atan2(c, Math.hypot(a, b))];
+  };
 }
 
 export interface Horizontal {

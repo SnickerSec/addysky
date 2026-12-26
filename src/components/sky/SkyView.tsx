@@ -8,6 +8,7 @@ import {
   blendView,
   bodyHorizontal,
   localSiderealTime,
+  precession,
   project,
   riseSet,
   skyVector,
@@ -66,10 +67,11 @@ interface Sky {
 
 function computeSky(date: Date, lat: number, lon: number): Sky {
   const lst = localSiderealTime(date, lon);
+  const toDate = precession(date);
+  const place = (ra: number, dec: number) => skyVector(toHorizontal(...toDate(ra, dec), lat, lst));
   const stars = new Float64Array(STAR_COUNT * 3);
   for (let i = 0; i < STAR_COUNT; i++) {
-    const v = skyVector(toHorizontal(STARS[i * 4], STARS[i * 4 + 1], lat, lst));
-    stars.set(v, i * 3);
+    stars.set(place(STARS[i * 4], STARS[i * 4 + 1]), i * 3);
   }
   const segs: number[] = [];
   const segRanges: Array<[number, number]> = [];
@@ -78,12 +80,12 @@ function computeSky(date: Date, lat: number, lon: number): Sky {
     segRanges.push([start, start]);
     for (const line of c.lines) {
       for (let k = 0; k + 3 < line.length; k += 2) {
-        segs.push(...skyVector(toHorizontal(line[k], line[k + 1], lat, lst)), ...skyVector(toHorizontal(line[k + 2], line[k + 3], lat, lst)));
+        segs.push(...place(line[k], line[k + 1]), ...place(line[k + 2], line[k + 3]));
       }
     }
     segRanges[segRanges.length - 1][1] = segs.length;
   }
-  const labels = CONSTELLATIONS.map((c) => ({ name: c.name, v: skyVector(toHorizontal(c.label[0], c.label[1], lat, lst)) }));
+  const labels = CONSTELLATIONS.map((c) => ({ name: c.name, v: place(c.label[0], c.label[1]) }));
   const bodies = BODIES.map((b) => {
     const h = bodyHorizontal(b.id, date, lat, lon);
     return { id: b.id, h, v: skyVector(h) };
@@ -111,17 +113,23 @@ function vectorOf(s: Sky, p: Picked): Vec3 | null {
   return s.bodies.find((b) => b.id === p.id)?.v ?? null;
 }
 
-/** Altitude of something at any time, for working out when it rises and sets. */
-function altitudeFn(p: Picked, lat: number, lon: number): (d: Date) => number {
-  if (p.kind === 'body') return (d) => bodyHorizontal(p.id, d, lat, lon).alt;
+/** Right ascension and declination of a star or constellation name, for the date. */
+function fixedPosition(p: Exclude<Picked, { kind: 'body' }>, date: Date): [number, number] {
   const [ra, dec] = p.kind === 'star' ? [STARS[p.index * 4], STARS[p.index * 4 + 1]] : CONSTELLATIONS[p.index].label;
+  return precession(date)(ra, dec);
+}
+
+/** Altitude of something at times around `date`, for working out when it rises and sets. */
+function altitudeFn(p: Picked, date: Date, lat: number, lon: number): (d: Date) => number {
+  if (p.kind === 'body') return (d) => bodyHorizontal(p.id, d, lat, lon).alt;
+  const [ra, dec] = fixedPosition(p, date);
   return (d) => toHorizontal(ra, dec, lat, localSiderealTime(d, lon)).alt;
 }
 
 /** Altitude and compass bearing of something at a given time. */
 function horizontalOf(p: Picked, date: Date, lat: number, lon: number): Horizontal {
   if (p.kind === 'body') return bodyHorizontal(p.id, date, lat, lon);
-  const [ra, dec] = p.kind === 'star' ? [STARS[p.index * 4], STARS[p.index * 4 + 1]] : CONSTELLATIONS[p.index].label;
+  const [ra, dec] = fixedPosition(p, date);
   return toHorizontal(ra, dec, lat, localSiderealTime(date, lon));
 }
 
@@ -677,7 +685,7 @@ export function SkyView() {
   const info = useMemo(() => {
     if (!picked || !shown) return null;
     const h = horizontalOf(picked, shown, place.lat, place.lon);
-    const times = riseSet(altitudeFn(picked, place.lat, place.lon), shown, picked.kind === 'body' && (picked.id === 'sun' || picked.id === 'moon') ? -0.833 : 0);
+    const times = riseSet(altitudeFn(picked, shown, place.lat, place.lon), shown, picked.kind === 'body' && (picked.id === 'sun' || picked.id === 'moon') ? -0.833 : 0);
     if (picked.kind === 'body') {
       const meta = BODIES.find((x) => x.id === picked.id)!;
       return { title: meta.name, sub: picked.id === 'sun' || picked.id === 'moon' ? '' : 'Planet', h, times, fact: meta.fact };
