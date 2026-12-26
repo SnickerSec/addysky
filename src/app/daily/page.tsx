@@ -56,7 +56,23 @@ function saveDailyResult(entry: SavedDailyResult): void {
   }
 }
 
+/**
+ * The page is built ahead of time, when neither the reader's date nor their save is known. Wait for
+ * both, so the date and Moon are never the server's and the quiz knows which concepts were missed.
+ */
 export default function DailySkyPage() {
+  const { hydrated } = useStore();
+  if (hydrated) return <DailySky />;
+  return (
+    <div className="mx-auto max-w-3xl px-4 pb-8 pt-4" aria-busy="true">
+      <p className="text-xs font-bold uppercase tracking-[0.2em] text-nebula">Daily Sky</p>
+      <h1 className="mt-1 font-display text-3xl text-white">What’s up there tonight?</h1>
+      <div className="mt-5 h-80 rounded-3xl border border-card-line bg-card" aria-hidden />
+    </div>
+  );
+}
+
+function DailySky() {
   const { state, finishDailySky } = useStore();
   const today = dateKey();
   const now = useNow(1000);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PRACTICE_SETS, missedQuestions, nextPracticeSet, questionsFor } from '../uaPractice';
+import { PRACTICE, PRACTICE_SETS, missedQuestions, nextPracticeSet, questionsFor } from '../uaPractice';
 
 const ay101 = PRACTICE_SETS.filter((s) => s.course === 'AY 101');
 const right = (at: number) => ({ right: true, at });
@@ -60,5 +60,25 @@ describe('missedQuestions', () => {
 
   it('ignores answers to questions that no longer exist', () => {
     expect(missedQuestions({ 'ua-99.9-1': wrong(1) })).toEqual([]);
+  });
+});
+
+describe('answer options', () => {
+  const lengths = PRACTICE.map((q) => ({ id: q.id, right: q.options[0].length, wrong: q.options.slice(1).map((o) => o.length) }));
+
+  it('has four different options for every question', () => {
+    expect(PRACTICE.filter((q) => new Set(q.options).size !== 4).map((q) => q.id)).toEqual([]);
+  });
+
+  it('doesn’t give the right answer away by its length', () => {
+    // Guessing among four gets about a quarter right, so neither rule of thumb should do much better.
+    const longest = lengths.filter((l) => l.right > Math.max(...l.wrong)).length;
+    const shortest = lengths.filter((l) => l.right < Math.min(...l.wrong)).length;
+    expect(longest / PRACTICE.length).toBeLessThan(0.3);
+    expect(shortest / PRACTICE.length).toBeLessThan(0.3);
+  });
+
+  it('has no right answer that is much longer than the others', () => {
+    expect(lengths.filter((l) => l.right > Math.max(...l.wrong) * 1.25 + 3).map((l) => l.id)).toEqual([]);
   });
 });
