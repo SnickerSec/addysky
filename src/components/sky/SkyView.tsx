@@ -31,6 +31,9 @@ const DEFAULT_PLACE = { lat: 21.3069, lon: -157.8583, label: 'Oʻahu', zone: 'Pa
 /** About what a phone's main camera covers top to bottom, held upright. */
 const CAMERA_FOV = 62;
 const STAR_COUNT = STARS.length / 4;
+/** Radius of the ring around what's chosen, and how far from the middle its name must start to clear it. */
+const RING = 14;
+const RING_CLEAR = RING + 6;
 
 const BODIES: Array<{ id: BodyId; name: string; color: string; size: number; fact: string }> = [
   { id: 'sun', name: 'Sun', color: '#FBBF24', size: 9, fact: 'Never look at it directly, and never through binoculars or a telescope.' },
@@ -301,7 +304,8 @@ export function SkyView() {
         ctx.fillStyle = 'rgba(226, 232, 240, 0.8)';
         ctx.font = '600 11px system-ui, sans-serif';
         const label = LABEL_BY_STAR.get(i)?.name;
-        if (label) ctx.fillText(label, p[0] + r + 4, p[1] + 4);
+        const ringed = pk?.kind === 'star' && pk.index === i;
+        if (label) ctx.fillText(label, p[0] + Math.max(r + 4, ringed ? RING_CLEAR : 0), p[1] + 4);
       }
     }
     ctx.globalAlpha = 1;
@@ -327,7 +331,8 @@ export function SkyView() {
       ctx.beginPath();
       ctx.arc(p[0], p[1], meta.size * zoom, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillText(meta.name, p[0], p[1] - meta.size * zoom - 6);
+      const ringed = pk?.kind === 'body' && pk.id === b.id;
+      ctx.fillText(meta.name, p[0], p[1] - Math.max(meta.size * zoom + 6, ringed ? RING_CLEAR : 0));
     }
     ctx.globalAlpha = 1;
 
@@ -367,7 +372,7 @@ export function SkyView() {
       ctx.lineWidth = 2;
       if (onScreen && pk?.kind !== 'con') {
         ctx.beginPath();
-        ctx.arc(pp[0], pp[1], 14, 0, Math.PI * 2);
+        ctx.arc(pp[0], pp[1], RING, 0, Math.PI * 2);
         ctx.stroke();
       } else if (!onScreen) {
         // Direction on the screen: right is +x, up is −y.
