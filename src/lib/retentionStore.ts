@@ -88,7 +88,23 @@ export interface PracticeAnswer {
   right: boolean;
   /** Epoch ms, so two devices' answers can be merged by keeping the newer one. */
   at: number;
+  /**
+   * How many reviews in a row were right, each after its gap had passed; sets the next gap in
+   * REVIEW_GAP_DAYS. Left out for 1, which is also what answers saved before reviews existed mean.
+   */
+  step?: number;
 }
+
+/** Days until a question comes back: after a first right answer, a second, and so on. */
+export const REVIEW_GAP_DAYS = [3, 7, 16, 35, 75] as const;
+
+/** The first day an answered question should be asked again. Wrong answers come back the next day. */
+export function reviewDueDay(a: PracticeAnswer): string {
+  const gap = a.right ? REVIEW_GAP_DAYS[Math.min(a.step ?? 1, REVIEW_GAP_DAYS.length) - 1] : 1;
+  return shiftKey(dateKey(new Date(a.at)), gap);
+}
+
+export const isReviewDue = (a: PracticeAnswer, now: Date = new Date()): boolean => reviewDueDay(a) <= dateKey(now);
 
 /** More than the question bank holds, so a damaged save can't grow without limit. */
 export const MAX_PRACTICE_ANSWERS = 1000;
@@ -269,9 +285,11 @@ export function sanitizePractice(raw: unknown): Record<string, PracticeAnswer> {
     (e): e is [string, PracticeAnswer] =>
       e[0].length <= 80 && isObject(e[1]) && typeof e[1].right === 'boolean' && Number.isFinite(e[1].at),
   );
+  const clean = ({ right, at, step }: PracticeAnswer): PracticeAnswer =>
+    right && Number.isInteger(step) && step! > 1 ? { right, at, step: Math.min(step!, REVIEW_GAP_DAYS.length) } : { right, at };
   // Keep the newest answers if there are too many.
   ok.sort((a, b) => b[1].at - a[1].at);
-  return Object.fromEntries(ok.slice(0, MAX_PRACTICE_ANSWERS).map(([id, a]) => [id, { right: a.right, at: a.at }]));
+  return Object.fromEntries(ok.slice(0, MAX_PRACTICE_ANSWERS).map(([id, a]) => [id, clean(a)]));
 }
 
 const asTime = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null);
@@ -707,9 +725,15 @@ export function repairStreak(s: RetentionState): RetentionState {
   };
 }
 
-/** Remembers the answer to one practice question. Doesn't count as the day's practice on its own. */
+/**
+ * Remembers the answer to one practice question. Doesn't count as the day's practice on its own.
+ * A right answer lengthens the gap only when the question was due: repeating a set straight away
+ * doesn't show it will be remembered. A wrong answer starts the gaps over.
+ */
 export function recordPracticeAnswer(s: RetentionState, questionId: string, right: boolean, now: Date = new Date()): RetentionState {
-  return { ...s, practice: sanitizePractice({ ...s.practice, [questionId]: { right, at: now.getTime() } }) };
+  const prev = s.practice[questionId];
+  const step = right && prev?.right ? (prev.step ?? 1) + (isReviewDue(prev, now) ? 1 : 0) : 1;
+  return { ...s, practice: sanitizePractice({ ...s.practice, [questionId]: { right, at: now.getTime(), step } }) };
 }
 
 /** A lab activity round was checked. Like an investigation, it counts as studying today. */

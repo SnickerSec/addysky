@@ -1,10 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { CURRICULUM } from '@/data/curriculum';
+import { CURRICULUM, REVIEW_BANK } from '@/data/curriculum';
 import { dailySkyQuestions, generateProceduralQuestions, optionOrder, pickReviewQuestion } from '../review';
 
 const VALID_NODE_IDS = new Set(CURRICULUM.map((n) => n.id));
 
 describe('review bank & procedural question generator', () => {
+  it('doesn’t give written questions’ answers away by their length', () => {
+    const lengths = REVIEW_BANK.map((q) => ({
+      id: q.id,
+      right: q.options[q.correct].length,
+      wrong: q.options.filter((_, i) => i !== q.correct).map((o) => o.length),
+    }));
+    const share = (test: (l: (typeof lengths)[number]) => boolean) => lengths.filter(test).length / lengths.length;
+    expect(share((l) => l.right > Math.max(...l.wrong))).toBeLessThan(0.3);
+    expect(share((l) => l.right < Math.min(...l.wrong))).toBeLessThan(0.3);
+    expect(lengths.filter((l) => l.right > Math.max(...l.wrong) * 1.25 + 3).map((l) => l.id)).toEqual([]);
+  });
+
   it('generates 16 deterministic procedural questions spanning all 9 cases', () => {
     const a = generateProceduralQuestions('2026-12-16');
     const b = generateProceduralQuestions('2026-12-16');
