@@ -2,14 +2,16 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ArrowLeft, BookOpen, Check, ChevronRight, Flame, Play, RotateCcw, Target, Undo2 } from 'lucide-react';
+import { ArrowLeft, BookOpen, CalendarClock, Check, ChevronRight, Flame, Play, RotateCcw, Target, Undo2 } from 'lucide-react';
 import { useStore } from '@/components/StoreProvider';
 import { QuizCard } from '@/components/QuizCard';
 import { topicByReading } from '@/data/uaCourse';
 import {
   PRACTICE,
   PRACTICE_SETS,
+  REVIEW_SESSION_SIZE,
   asReviewQuestion,
+  dueQuestions,
   missedQuestions,
   nextPracticeSet,
   practiceSet,
@@ -24,7 +26,7 @@ import { ReadingLink } from '@/components/ReadingLink';
 import { play } from '@/lib/audio';
 
 interface Session {
-  /** A set ID, or 'missed' for the review of wrong answers across every set. */
+  /** A set ID, 'missed' for the review of wrong answers across every set, or 'due' for spaced review. */
   key: string;
   eyebrow: string;
   title: string;
@@ -68,6 +70,7 @@ export default function PracticePage() {
     pool: questionsFor(set),
   });
   const missedBase = (qs: PracticeQuestion[]) => ({ key: 'missed', eyebrow: 'Review', title: 'Questions you missed', pool: qs });
+  const dueBase = (qs: PracticeQuestion[]) => ({ key: 'due', eyebrow: 'Review', title: 'Due for review', pool: qs });
   const pickSet = (set: PracticeSet, questions = questionsFor(set)) => {
     play('tap');
     begin(setSessionBase(set), questions);
@@ -75,6 +78,11 @@ export default function PracticePage() {
   const pickMissed = (qs: PracticeQuestion[]) => {
     play('tap');
     begin(missedBase(qs), qs);
+  };
+
+  const pickDue = (qs: PracticeQuestion[]) => {
+    play('tap');
+    begin(dueBase(qs), qs);
   };
 
   // /course/practice#ay101-3 opens that set straight away; #ay101-3/todo opens only the questions
@@ -95,7 +103,7 @@ export default function PracticePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated]);
 
-  if (!session) return <SetPicker onPick={pickSet} onReviewMissed={pickMissed} />;
+  if (!session) return <SetPicker onPick={pickSet} onReviewMissed={pickMissed} onReviewDue={pickDue} />;
 
   const { questions, index, missed, attempt } = session;
   const done = index >= questions.length;
@@ -162,7 +170,7 @@ function Results({
   const { state } = useStore();
   const { pool, questions, missed } = session;
   const progress = progressOf(pool, state.practice);
-  const review = session.key === 'missed';
+  const review = session.key === 'missed' || session.key === 'due';
   const score = questions.length - missed.length;
   const perfect = missed.length === 0;
   const missedReadings = [...new Set(missed.map((q) => q.reading))];
@@ -173,7 +181,7 @@ function Results({
           {score}/{questions.length}
         </p>
         <p className="mt-1 text-sm text-slate-300">
-          {perfect ? 'Every one right. You could explain this module to someone else.' : 'Review the topics below, then try the ones you missed again.'}
+          {perfect ? (session.key === 'due' ? 'Every one right. They’ll come back after a longer gap.' : 'Every one right. You could explain this module to someone else.') : 'Review the topics below, then try the ones you missed again.'}
         </p>
         {(questions.length !== progress.total || progress.right !== score) && (
           <p className="mt-2 text-xs text-haze">
@@ -243,15 +251,19 @@ function lastPractised(at: number, now = Date.now()): string {
 function SetPicker({
   onPick,
   onReviewMissed,
+  onReviewDue,
 }: {
   onPick: (s: PracticeSet, questions?: PracticeQuestion[]) => void;
   onReviewMissed: (questions: PracticeQuestion[]) => void;
+  onReviewDue: (questions: PracticeQuestion[]) => void;
 }) {
   const { state, hydrated } = useStore();
   const [course, setCourse] = useState<PracticeSet['course']>('AY 101');
   const answers = hydrated ? state.practice : {};
   const overall = progressOf(PRACTICE, answers);
   const missed = missedQuestions(answers);
+  const due = dueQuestions(answers);
+  const dueNow = due.slice(0, REVIEW_SESSION_SIZE);
   const next = nextPracticeSet(answers);
   const nextLeft = next?.progress.toDo.length ?? 0;
   const nextStarted = (next?.progress.answered ?? 0) > 0;
@@ -303,7 +315,20 @@ function SetPicker({
             <ChevronRight className="h-5 w-5 shrink-0" aria-hidden />
           </button>
         ) : (
-          <p className="mt-3 text-sm text-slate-200">Every set answered right. Run any of them again to keep it fresh.</p>
+          <p className="mt-3 text-sm text-slate-200">Every set answered right. Questions come back here for review as they’re due.</p>
+        )}
+        {due.length > 0 && (
+          <button
+            type="button"
+            onClick={() => onReviewDue(dueNow)}
+            className="mt-2 flex min-h-11 w-full items-center gap-2 rounded-2xl border border-mint/50 bg-mint/10 px-4 text-sm font-semibold text-mint-soft hover:border-mint"
+          >
+            <CalendarClock className="h-4 w-4 shrink-0" aria-hidden />
+            <span className="flex-1 text-left">
+              Review {dueNow.length} due {dueNow.length === 1 ? 'question' : 'questions'}
+            </span>
+            <span className="text-xs text-haze">{due.length > dueNow.length ? `${due.length} due in all` : 'keep them fresh'}</span>
+          </button>
         )}
         {missed.length > 0 && (
           <button

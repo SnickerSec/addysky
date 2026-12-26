@@ -12,6 +12,7 @@ import { ReminderButton } from '@/components/ReminderButton';
 import { ShareButton } from '@/components/ShareButton';
 import { dailySkyCard, formatElapsed } from '@/lib/shareCard';
 import { dailySkyQuestions } from '@/lib/review';
+import { asReviewQuestion, dailyCourseQuestions } from '@/data/uaPractice';
 import { dateKey, msUntilMidnight } from '@/lib/retentionStore';
 import { activeMeteorShower, moonPhaseInfo, skySeasonInfo, tonightHighlights } from '@/lib/physics/ephemeris';
 import { computeObservatorySummary } from '@/lib/observatory';
@@ -19,7 +20,7 @@ import { SPIRE_SYNC_EVENT, loadSpireCareer } from '@/lib/spire/engine';
 import type { SpireCareer } from '@/lib/spire/types';
 import { play } from '@/lib/audio';
 
-type Result = { id: string; nodeId: string; correct: boolean };
+type Result = { id: string; nodeId: string; correct: boolean; course: boolean };
 type Tab = 'sky' | 'observatory';
 type SavedDailyResult = { date: string; marks: boolean[]; seconds: number };
 
@@ -73,14 +74,19 @@ export default function DailySkyPage() {
 }
 
 function DailySky() {
-  const { state, finishDailySky } = useStore();
+  const { state, finishDailySky, recordPracticeAnswer } = useStore();
   const today = dateKey();
   const now = useNow(1000);
   const [tab, setTab] = useState<Tab>('sky');
   const [spireCareer, setSpireCareer] = useState<SpireCareer>({ runsPlayed: 0, wins: 0, bestFloor: 0 });
   const [savedResult, setSavedResult] = useState<SavedDailyResult | null>(null);
   // Freeze today's set at mount so answering doesn't reshuffle it.
-  const [questions] = useState(() => dailySkyQuestions(today, state.missedConcepts, state.completedNodeIds));
+  const [{ questions, courseIds }] = useState(() => {
+    // One or two course questions due for review take the last places; the sky questions put missed concepts first.
+    const course = dailyCourseQuestions(state.practice);
+    const sky = dailySkyQuestions(today, state.missedConcepts, state.completedNodeIds).slice(0, 3 - course.length);
+    return { questions: [...sky, ...course.map(asReviewQuestion)], courseIds: new Set(course.map((q) => q.id)) };
+  });
   const [phase, setPhase] = useState<'intro' | 'quiz' | 'done'>('intro');
   const [idx, setIdx] = useState(0);
   const [results, setResults] = useState<Result[]>([]);
@@ -304,7 +310,9 @@ function DailySky() {
                       <div>
                         <h2 className="font-display text-xl text-white">Daily Sky Challenge</h2>
                         <p className="mt-1 text-sm leading-relaxed text-slate-300">
-                          Three rapid-fire questions about tonight’s sky, tailored to reinforce concepts you’ve missed. Takes under 3 minutes.
+                          {courseIds.size > 0
+                            ? `Three rapid-fire questions: ${3 - courseIds.size} about the sky and ${courseIds.size} from your course that ${courseIds.size === 1 ? 'is' : 'are'} due for review. Takes under 3 minutes.`
+                            : 'Three rapid-fire questions about tonight’s sky, tailored to reinforce concepts you’ve missed. Takes under 3 minutes.'}
                         </p>
                       </div>
                     </div>
@@ -355,20 +363,30 @@ function DailySky() {
                     </span>
                   </div>
                   <div className="rounded-3xl border border-card-line bg-card p-4">
+                    {courseIds.has(questions[idx].id) && (
+                      <p className="mb-2 text-xs font-bold uppercase tracking-wider text-gold">From your course · review</p>
+                    )}
                     <QuizCard
                       key={questions[idx].id}
                       question={questions[idx]}
                       salt={today}
                       focusOnMount
-                      onAnswered={(ok) => setResults((r) => [...r, { id: questions[idx].id, nodeId: questions[idx].nodeId, correct: ok }])}
+                      onAnswered={(ok) => {
+                        const { id, nodeId } = questions[idx];
+                        const course = courseIds.has(id);
+                        setResults((r) => [...r, { id, nodeId, correct: ok, course }]);
+                        if (course) recordPracticeAnswer(id, ok);
+                      }}
                       continueLabel={() => (idx < questions.length - 1 ? 'Next question' : 'See results')}
                       onContinue={() => {
                         if (idx < questions.length - 1) {
                           setIdx(idx + 1);
                           return;
                         }
-                        const missed = results.filter((r) => !r.correct).map((r) => r.nodeId);
-                        const cleared = results.filter((r) => r.correct).map((r) => r.nodeId);
+                        // Course answers are already saved by question; missed concepts are investigations only.
+                        const sky = results.filter((r) => !r.course);
+                        const missed = sky.filter((r) => !r.correct).map((r) => r.nodeId);
+                        const cleared = sky.filter((r) => r.correct).map((r) => r.nodeId);
                         const totalSec = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
                         setReward(finishDailySky(correctCount, missed, cleared));
                         const entry: SavedDailyResult = { date: today, marks: results.map((r) => r.correct), seconds: totalSec };
