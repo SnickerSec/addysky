@@ -40,6 +40,8 @@ const BODIES: Array<{ id: BodyId; name: string; color: string; size: number; fac
   { id: 'mars', name: 'Mars', color: '#FB923C', size: 4, fact: 'Its reddish color comes from iron oxide, rust, in its dust.' },
   { id: 'jupiter', name: 'Jupiter', color: '#FDE68A', size: 4.5, fact: 'Binoculars held steady show up to four of its moons in a line.' },
   { id: 'saturn', name: 'Saturn', color: '#FCD34D', size: 4, fact: 'A small telescope shows its rings.' },
+  { id: 'uranus', name: 'Uranus', color: '#67E8F9', size: 3, fact: 'Just barely visible to the eye in a very dark sky, so use binoculars. It spins tipped on its side.' },
+  { id: 'neptune', name: 'Neptune', color: '#60A5FA', size: 3, fact: 'Too faint to see without binoculars or a telescope. It takes 165 years to orbit the Sun.' },
 ];
 
 const CON_NAMES = new Map(CONSTELLATIONS.map((c) => [c.id, c.name]));

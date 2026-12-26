@@ -55,9 +55,23 @@ describe('Sun, Moon and planets', () => {
     near(p.dec, -18.8880, 0.1);
   });
 
+  it('puts Uranus and Neptune where JPL Horizons does', () => {
+    const cases = [
+      ['uranus', Date.UTC(2026, 11, 26), 60.45527, 20.51897],
+      ['uranus', Date.UTC(2036, 11, 25), 109.73044, 22.64416],
+      ['neptune', Date.UTC(2026, 11, 26), 2.07477, -0.60655],
+      ['neptune', Date.UTC(2036, 11, 25), 22.94301, 7.74569],
+    ] as const;
+    for (const [id, time, ra, dec] of cases) {
+      const p = bodyPosition(id, new Date(time));
+      angleNear(p.ra, ra, 0.1);
+      near(p.dec, dec, 0.1);
+    }
+  });
+
   it('keeps the planets near the ecliptic', () => {
     const date = new Date(Date.UTC(2026, 11, 17, 3));
-    for (const id of ['mercury', 'venus', 'mars', 'jupiter', 'saturn'] as const) {
+    for (const id of ['mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'] as const) {
       const p = bodyPosition(id, date);
       // Ecliptic latitude from RA/Dec.
       const r = Math.PI / 180;
