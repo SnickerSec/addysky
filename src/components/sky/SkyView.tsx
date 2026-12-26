@@ -24,10 +24,10 @@ import {
 } from '@/lib/sky';
 import { play } from '@/lib/audio';
 import { loadPlace, savePlace } from '@/lib/skyPlace';
+import { clockTime, deviceZone, nightStart, weekday, zoneNote } from '@/lib/zoneTime';
 
-/** Used until she shares her location: the University of Alabama. */
 // Where the map starts until she shares her location.
-const DEFAULT_PLACE = { lat: 21.3069, lon: -157.8583, label: 'Oʻahu' };
+const DEFAULT_PLACE = { lat: 21.3069, lon: -157.8583, label: 'Oʻahu', zone: 'Pacific/Honolulu' };
 /** About what a phone's main camera covers top to bottom, held upright. */
 const CAMERA_FOV = 62;
 const STAR_COUNT = STARS.length / 4;
@@ -160,10 +160,10 @@ function search(query: string): Found[] {
     .map((x) => x.f);
 }
 
-function riseSetWords(t: RiseSet): string {
+function riseSetWords(t: RiseSet, zone: string): string {
   if (t.always === 'up') return 'Never sets from here: up all day and night.';
   if (t.always === 'down') return 'Never rises from here.';
-  const when = (d: Date) => `${d.toLocaleDateString([], { weekday: 'short' })} ${clockTime(d)}`;
+  const when = (d: Date) => `${weekday(d, zone)} ${clockTime(d, zone)}`;
   const events: Array<[string, Date]> = [];
   if (t.rise) events.push(['Rises', t.rise]);
   if (t.set) events.push(['Sets', t.set]);
@@ -171,23 +171,6 @@ function riseSetWords(t: RiseSet): string {
     .sort((a, b) => a[1].getTime() - b[1].getTime())
     .map(([w, d]) => `${w} ${when(d)}`)
     .join(' · ');
-}
-
-function clockTime(d: Date): string {
-  return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-}
-
-/** Noon at the start of the night that `d` is in: nights run noon to noon. */
-function nightStart(d: Date): Date {
-  const n = new Date(d.getTime() - 12 * 3_600_000);
-  n.setHours(12, 0, 0, 0);
-  return n;
-}
-
-function withDays(d: Date, days: number): Date {
-  const n = new Date(d);
-  n.setDate(n.getDate() + days);
-  return n;
 }
 
 export function SkyView() {
@@ -227,7 +210,7 @@ export function SkyView() {
     const id = window.setInterval(tick, 30_000);
     return () => window.clearInterval(id);
   }, []);
-  const shownTime = !now ? null : chosen ? withDays(nightStart(now), chosen.night).getTime() + chosen.minutes * 60_000 : now.getTime();
+  const shownTime = !now ? null : chosen ? nightStart(now, place.zone, chosen.night).getTime() + chosen.minutes * 60_000 : now.getTime();
   const shown = useMemo(() => (shownTime === null ? null : new Date(shownTime)), [shownTime]);
   useEffect(() => {
     if (!shown) return;
@@ -654,8 +637,9 @@ export function SkyView() {
     }
     navigator.geolocation.getCurrentPosition(
       (p) => {
-        setPlace({ lat: p.coords.latitude, lon: p.coords.longitude, label: 'Your location' });
-        savePlace(p.coords.latitude, p.coords.longitude);
+        const zone = deviceZone();
+        setPlace({ lat: p.coords.latitude, lon: p.coords.longitude, label: 'Your location', zone });
+        savePlace(p.coords.latitude, p.coords.longitude, zone);
         setNotice(null);
         if (!quiet) play('chime');
       },
@@ -670,7 +654,7 @@ export function SkyView() {
   // allowed location. A first-time visitor sees Oʻahu and gets asked only on tapping the button.
   useEffect(() => {
     const saved = loadPlace();
-    if (saved) setPlace({ ...saved, label: 'Your location' });
+    if (saved) setPlace({ zone: deviceZone(), ...saved, label: 'Your location' });
     let cancelled = false;
     navigator.permissions
       ?.query({ name: 'geolocation' })
@@ -710,7 +694,9 @@ export function SkyView() {
   }, [picked, shown, place]);
 
   const sunAlt = shown ? bodyHorizontal('sun', shown, place.lat, place.lon).alt : -90;
-  const time = shown ? (chosen ? `${shown.toLocaleDateString([], { weekday: 'short' })} ${clockTime(shown)}` : clockTime(shown)) : '';
+  const time = shown ? (chosen ? `${weekday(shown, place.zone)} ${clockTime(shown, place.zone)}` : clockTime(shown, place.zone)) : '';
+  // Say which clock it is when it isn't the one on her phone.
+  const zoneLabel = shown ? zoneNote(shown, place.zone) : '';
   const results = useMemo(() => search(query), [query]);
 
   /** Choose something to find: name it, and swing the view to it unless the phone is doing the steering. */
@@ -751,7 +737,7 @@ export function SkyView() {
     return [...bodies, ...cons];
   }, [shown, place]);
 
-  const night0 = now ? nightStart(now) : null;
+  const night0 = now ? nightStart(now, place.zone) : null;
 
   return (
     <div className="fixed inset-0 z-[70] select-none overflow-hidden bg-ink-900 text-white">
@@ -775,7 +761,7 @@ export function SkyView() {
         <div className="min-w-0 flex-1">
           <h1 className="font-display text-xl leading-tight">{chosen ? 'Sky at' : 'Sky now'}</h1>
           <p className="truncate text-xs text-haze">
-            {place.label} · <span className={chosen ? 'font-semibold text-gold' : ''}>{time}</span> · looking {compassWord(aim.az)}, {Math.round(aim.alt)}° up
+            {place.label} · <span className={chosen ? 'font-semibold text-gold' : ''}>{time}{zoneLabel && ` ${zoneLabel}`}</span> · looking {compassWord(aim.az)}, {Math.round(aim.alt)}° up
           </p>
         </div>
         <button
@@ -833,7 +819,7 @@ export function SkyView() {
         <div className="absolute inset-x-3 top-[calc(var(--safe-top)+66px)] rounded-2xl border border-card-line bg-ink-700/95 p-3 shadow-xl">
           <div className="flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Night">
             {Array.from({ length: 7 }, (_, n) => {
-              const day = withDays(night0, n);
+              const day = nightStart(now!, place.zone, n);
               const on = (chosen?.night ?? 0) === n && !!chosen;
               return (
                 <button
@@ -848,13 +834,13 @@ export function SkyView() {
                   }}
                   className={`min-h-10 shrink-0 rounded-xl px-3 text-xs font-bold ${on ? 'bg-gold text-ink' : 'border border-card-line text-slate-200'}`}
                 >
-                  {n === 0 ? 'Tonight' : n === 1 ? 'Tomorrow' : day.toLocaleDateString([], { weekday: 'short' })}
+                  {n === 0 ? 'Tonight' : n === 1 ? 'Tomorrow' : weekday(day, place.zone)}
                 </button>
               );
             })}
           </div>
           <label className="mt-2 block text-sm font-semibold text-white">
-            {shown ? `${shown.toLocaleDateString([], { weekday: 'long' })} ${clockTime(shown)}` : ''}
+            {shown ? `${weekday(shown, place.zone, 'long')} ${clockTime(shown, place.zone)} ${zoneLabel}` : ''}
             <input
               type="range"
               min={0}
@@ -916,7 +902,7 @@ export function SkyView() {
                   ? `${Math.round(info.h.alt)}° above the horizon, toward the ${compassWord(info.h.az)}.`
                   : `Below the horizon ${chosen ? 'then' : 'right now'}, ${Math.round(-info.h.alt)}° down, toward the ${compassWord(info.h.az)}.`}
               </p>
-              <p className="mt-0.5 text-xs text-gold-soft">{riseSetWords(info.times)}</p>
+              <p className="mt-0.5 text-xs text-gold-soft">{riseSetWords(info.times, place.zone)}{zoneLabel && !info.times.always && ` (${zoneLabel})`}</p>
               {info.fact && <p className="mt-1 text-sm text-slate-300">{info.fact}</p>}
             </div>
             <button type="button" onClick={() => setPicked(null)} aria-label="Close" className="-m-1 p-1 text-haze">
