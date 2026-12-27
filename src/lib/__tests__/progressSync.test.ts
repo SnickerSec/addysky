@@ -522,6 +522,14 @@ describe('mergeSaves', () => {
     expect(hasProgress(save({ labs: { craters: { doneAt: 5, allRight: false } } }))).toBe(true);
   });
 
+  it('keeps the review step with the newer answer', () => {
+    const laptop = played(300, { practice: { q1: { right: true, at: 100, step: 2 } } });
+    const phone = played(200, { practice: { q1: { right: true, at: 200, step: 3 } } });
+    for (const m of [mergeSaves(laptop, phone), mergeSaves(phone, laptop)]) {
+      expect(m.state.practice).toEqual({ q1: { right: true, at: 200, step: 3 } });
+    }
+  });
+
   it('treats practice answers alone as progress worth keeping', () => {
     expect(hasProgress(save({ practice: { q1: { right: true, at: 1 } } }))).toBe(true);
   });

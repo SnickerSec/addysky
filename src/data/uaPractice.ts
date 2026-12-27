@@ -1,5 +1,5 @@
 import type { ReviewQuestion } from './curriculum';
-import type { PracticeAnswer } from '@/lib/retentionStore';
+import { isReviewDue, reviewDueDay, type PracticeAnswer } from '@/lib/retentionStore';
 import { AY101, AY102, type CourseModule } from './uaCourse';
 
 /**
@@ -253,6 +253,27 @@ export function progressOf(qs: PracticeQuestion[], answers: Record<string, Pract
 /** Questions whose latest answer was wrong, across every set, most recently missed first. */
 export function missedQuestions(answers: Record<string, PracticeAnswer>): PracticeQuestion[] {
   return PRACTICE.filter((q) => answers[q.id] && !answers[q.id].right).sort((a, b) => answers[b.id].at - answers[a.id].at);
+}
+
+/** Longest-waiting first, so the ones most likely to be fading come up soonest. */
+function dueFirst(qs: PracticeQuestion[], answers: Record<string, PracticeAnswer>): PracticeQuestion[] {
+  return qs.sort((a, b) => reviewDueDay(answers[a.id]).localeCompare(reviewDueDay(answers[b.id])) || answers[a.id].at - answers[b.id].at);
+}
+
+/**
+ * Questions answered right long enough ago to be worth asking again. Wrong answers aren't here:
+ * missedQuestions lists those.
+ */
+export function dueQuestions(answers: Record<string, PracticeAnswer>, now: Date = new Date()): PracticeQuestion[] {
+  return dueFirst(PRACTICE.filter((q) => answers[q.id]?.right && isReviewDue(answers[q.id], now)), answers);
+}
+
+/** The most reviews offered in one go, so a long break doesn't come back as one huge set. */
+export const REVIEW_SESSION_SIZE = 10;
+
+/** Course questions to mix into the Daily quiz: ones due again, including any missed before today. */
+export function dailyCourseQuestions(answers: Record<string, PracticeAnswer>, now: Date = new Date(), max = 2): PracticeQuestion[] {
+  return dueFirst(PRACTICE.filter((q) => answers[q.id] && isReviewDue(answers[q.id], now)), answers).slice(0, max);
 }
 
 /** Answers within this long of the latest one count as the same sitting. */

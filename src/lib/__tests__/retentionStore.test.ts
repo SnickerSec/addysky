@@ -23,6 +23,7 @@ import {
   repairStreak,
   recordActivity,
   recordPracticeAnswer,
+  reviewDueDay,
   finishPracticeSet,
   sanitizePractice,
   sanitizeReadings,
@@ -86,6 +87,40 @@ describe('practice answers', () => {
     const done = finishPracticeSet(s, new Date(2026, 5, 1, 12));
     expect(done.streakExtended).toBe(true);
     expect(done.state.activeDays).toEqual(['2026-06-01']);
+  });
+
+  it('brings right answers back after growing gaps, up to a limit', () => {
+    let s = createInitialState();
+    const day = new Date(2026, 0, 1, 21);
+    const gaps: number[] = [];
+    for (let i = 0; i < 7; i++) {
+      s = recordPracticeAnswer(s, 'q', true, day);
+      const due = new Date(`${reviewDueDay(s.practice.q)}T08:00:00`);
+      gaps.push(Math.round((due.getTime() - new Date(day).setHours(8, 0, 0, 0)) / 86_400_000));
+      day.setTime(due.getTime());
+    }
+    expect(gaps).toEqual([3, 7, 16, 35, 75, 75, 75]);
+  });
+
+  it('doesn’t lengthen the gap for repeating a question early, and starts over after a miss', () => {
+    const at = (d: number, h = 12) => new Date(2026, 5, d, h);
+    let s = recordPracticeAnswer(createInitialState(), 'q', true, at(1));
+    s = recordPracticeAnswer(s, 'q', true, at(1, 13));
+    expect(reviewDueDay(s.practice.q)).toBe('2026-06-04');
+    s = recordPracticeAnswer(s, 'q', true, at(4));
+    expect(s.practice.q.step).toBe(2);
+    expect(reviewDueDay(s.practice.q)).toBe('2026-06-11');
+    s = recordPracticeAnswer(s, 'q', false, at(11));
+    expect(reviewDueDay(s.practice.q)).toBe('2026-06-12');
+    s = recordPracticeAnswer(s, 'q', true, at(12));
+    expect(reviewDueDay(s.practice.q)).toBe('2026-06-15');
+  });
+
+  it('keeps review steps through a save, and cleans damaged ones', () => {
+    const loaded = sanitizeLoadedState({
+      practice: { a: { right: true, at: 5, step: 3 }, b: { right: true, at: 5, step: 99 }, c: { right: true, at: 5, step: 'x' }, d: { right: false, at: 5, step: 4 } },
+    } as never);
+    expect(loaded.practice).toEqual({ a: { right: true, at: 5, step: 3 }, b: { right: true, at: 5, step: 5 }, c: { right: true, at: 5 }, d: { right: false, at: 5 } });
   });
 
   it('drops damaged answers when loading', () => {
