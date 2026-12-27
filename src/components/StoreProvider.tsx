@@ -50,6 +50,8 @@ interface StoreApi {
   awardSpireReward: (baseXp: number, gemsGained: number) => { xpGained: number; gemsGained: number; streakExtended: boolean };
   recordSpireCardPlayed: (count?: number) => void;
   recordPracticeAnswer: (questionId: string, right: boolean) => void;
+  /** Saves a finished exam's answers together. */
+  recordPracticeAnswers: (answers: Array<{ id: string; right: boolean }>) => void;
   finishPracticeSet: () => { streakExtended: boolean };
   recordReadingOpened: (slug: string) => void;
   recordLabDone: (id: string, allRight: boolean) => void;
@@ -275,6 +277,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       recordReadingOpened: (slug) => update((s) => S.recordReadingOpened(s, slug)),
       setReadingRead: (slug, read) => update((s) => S.setReadingRead(s, slug, read)),
       recordPracticeAnswer: (questionId, right) => update((s) => S.recordPracticeAnswer(s, questionId, right)),
+      recordPracticeAnswers: (answers) => update((s) => answers.reduce((next, a) => S.recordPracticeAnswer(next, a.id, a.right), s)),
       finishPracticeSet: () => {
         const r = S.finishPracticeSet(ref.current);
         commit(r.state);

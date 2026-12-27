@@ -8,6 +8,7 @@ describe('main menu', () => {
     ['/course', 'Course'],
     ['/course/labs', 'Course'],
     ['/course/practice', 'Practice'],
+    ['/course/exam', 'Practice'],
     ['/', 'Topics'],
     ['/case/1.1', 'Topics'],
     ['/start', 'Topics'],
