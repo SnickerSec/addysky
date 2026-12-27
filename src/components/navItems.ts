@@ -11,6 +11,8 @@ export interface NavItem {
   match: (pathname: string) => boolean;
 }
 
+const isPractice = (p: string) => ['/course/practice', '/course/exam'].some((r) => p.startsWith(r));
+
 /** The main menu, shared by the phone tab bar and the desktop header. The UA course comes first. */
 export const NAV_ITEMS: NavItem[] = [
   {
@@ -18,15 +20,15 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Course',
     longLabel: 'AY 101 & 102',
     Icon: GraduationCap,
-    // The guide and its lab activities; Practice has its own tab.
-    match: (p) => p.startsWith('/course') && !p.startsWith('/course/practice'),
+    // The guide and its lab activities; practice sets and exams have their own tab.
+    match: (p) => p.startsWith('/course') && !isPractice(p),
   },
   {
     href: '/course/practice',
     label: 'Practice',
     longLabel: 'Practice',
     Icon: Target,
-    match: (p) => p.startsWith('/course/practice'),
+    match: isPractice,
   },
   {
     href: '/',

@@ -2,10 +2,10 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ArrowLeft, BookOpen, CalendarClock, Check, ChevronRight, Flame, Play, RotateCcw, Target, Undo2 } from 'lucide-react';
+import { ArrowLeft, CalendarClock, Check, ChevronRight, ClipboardCheck, Flame, Play, RotateCcw, Target, Undo2 } from 'lucide-react';
 import { useStore } from '@/components/StoreProvider';
 import { QuizCard } from '@/components/QuizCard';
-import { topicByReading } from '@/data/uaCourse';
+import { TopicsToReview } from '@/components/TopicsToReview';
 import {
   PRACTICE,
   PRACTICE_SETS,
@@ -21,8 +21,6 @@ import {
   type PracticeQuestion,
   type PracticeSet,
 } from '@/data/uaPractice';
-import { readingSection } from '@/data/units';
-import { ReadingLink } from '@/components/ReadingLink';
 import { play } from '@/lib/audio';
 
 interface Session {
@@ -209,33 +207,7 @@ function Results({
         </div>
       </div>
 
-      {missedReadings.length > 0 && (
-        <div className="rounded-3xl border border-card-line bg-card p-4">
-          <h2 className="font-semibold text-white">Topics to review</h2>
-          <ul className="mt-2 divide-y divide-card-line">
-            {missedReadings.map((r) => {
-              const topic = topicByReading(r);
-              return (
-                <li key={r} className="flex items-center gap-3 py-2.5">
-                  <span className="min-w-0 flex-1 text-sm text-slate-200">{topic?.title ?? r}</span>
-                  {topic?.nodeId && (
-                    <Link href={`/case/${topic.nodeId}`} className="min-h-10 shrink-0 rounded-xl bg-gold/15 px-3 py-2.5 text-xs font-bold text-gold">
-                      Activity
-                    </Link>
-                  )}
-                  <ReadingLink
-                    reading={r}
-                    aria-label={`Read about ${topic?.title ?? r}, OpenStax section ${readingSection(r)}, opens in a new tab`}
-                    className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-slate-500 px-3 text-xs font-semibold text-slate-200 hover:border-white"
-                  >
-                    <BookOpen className="h-3.5 w-3.5" aria-hidden /> Read {readingSection(r)}
-                  </ReadingLink>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
+      <TopicsToReview readings={missedReadings} />
     </section>
   );
 }
@@ -342,6 +314,19 @@ function SetPicker({
           </button>
         )}
       </section>
+
+      <Link
+        href="/course/exam"
+        onClick={() => play('tap')}
+        className="mt-3 flex min-h-14 items-center gap-3 rounded-3xl border border-card-line bg-card px-4 py-2.5 hover:border-slate-500"
+      >
+        <ClipboardCheck className="h-5 w-5 shrink-0 text-gold" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold text-white">Practice exam</span>
+          <span className="block text-xs text-haze">Pick modules and a length. Answers at the end.</span>
+        </span>
+        <ChevronRight className="h-5 w-5 shrink-0 text-haze" aria-hidden />
+      </Link>
 
       <div role="tablist" aria-label="Course" className="mt-5 grid grid-cols-2 gap-1 rounded-2xl border border-card-line bg-ink-700 p-1">
         {(['AY 101', 'AY 102'] as const).map((c) => {
